@@ -640,9 +640,17 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     yield* Console.log(
       `  Background service still running ${running}. Run \`vibecodinger service restart\` when you are ready to switch it to ${targetVersion}.`,
     );
+  } else if (status.installed && status.installedBaseDir === undefined) {
+    yield* Console.log(
+      `  A background service definition was found, but its T3 home could not be determined, so it was left unchanged. Check ${status.unitPath}.`,
+    );
   } else if (status.installed && !servesThisHome) {
     yield* Console.log(
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       `  The background service serves ${status.installedBaseDir ?? "another VibeCodinger data directory"} and was left unchanged.`,
+=======
+      `  The background service serves ${status.installedBaseDir} and was left unchanged.`,
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
     );
   }
   if (foreground !== undefined) {

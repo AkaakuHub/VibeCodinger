@@ -7,9 +7,11 @@ import {
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
@@ -249,6 +251,7 @@ export const make = Effect.gen(function* () {
       projectProviderInstanceOverrides: true,
       threadSnooze: true,
       threadForceStop: true,
+      hostPressure: true,
       environmentThemes: true,
       usageLimitSources: true,
       providerWorkspaceSnapshotsOnDemand: true,
@@ -307,9 +310,49 @@ export const make = Effect.gen(function* () {
     },
   };
 
+  // Publishing opt-in and relay links change at runtime (also from the `t3 connect` CLI), so the
+  // capability is read per request. The descriptor is the clients' liveness probe: when file I/O
+  // stalls, answer with the last value read and keep one shared read in flight instead of hanging.
+  const scope = yield* Effect.scope;
+  let lastAgentActivityPublishing = false;
+  let pendingRead: Deferred.Deferred<boolean> | undefined;
+  const startRead = Effect.suspend(() => {
+    if (pendingRead !== undefined) return Effect.succeed(pendingRead);
+    const read = Deferred.makeUnsafe<boolean>();
+    pendingRead = read;
+    return readAgentActivityPublishingActive(secrets).pipe(
+      Effect.tap((active) =>
+        Effect.sync(() => {
+          lastAgentActivityPublishing = active;
+        }),
+      ),
+      Effect.ensuring(
+        Effect.sync(() => {
+          pendingRead = undefined;
+        }),
+      ),
+      Deferred.into(read),
+      Effect.forkIn(scope),
+      Effect.as(read),
+    );
+  }).pipe(Effect.uninterruptible);
+  const agentActivityPublishing = startRead.pipe(
+    Effect.flatMap((read) => Deferred.await(read).pipe(Effect.timeoutOption("1 second"))),
+    Effect.map(Option.getOrElse(() => lastAgentActivityPublishing)),
+  );
+
   return ServerEnvironment.of({
     getEnvironmentId: Effect.succeed(environmentId),
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
     getDescriptor: Effect.succeed(descriptor),
+=======
+    getDescriptor: agentActivityPublishing.pipe(
+      Effect.map((agentActivityPublishing) => ({
+        ...descriptor,
+        capabilities: { ...descriptor.capabilities, agentActivityPublishing },
+      })),
+    ),
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
   });
 });
 

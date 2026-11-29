@@ -140,7 +140,16 @@ import {
   PairingClientsList,
 } from "./AuthorizedClientsSettings";
 import { ITEM_ROW_CLASSNAME } from "./itemRows";
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
 import { SavedBackendListRow, EmptyRemoteEnvironments } from "./SavedEnvironmentRows";
+=======
+import {
+  CloudLinkRow,
+  CloudRemoteEnvironmentRows,
+  LocalEnvironmentMcpUrlRow,
+  SavedBackendListRow,
+} from "./SavedEnvironmentRows";
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
 import { AddEnvironmentDialog } from "./AddEnvironmentDialog";
 const DEFAULT_TAILSCALE_SERVE_PORT = 443;
 const EMPTY_ADVERTISED_ENDPOINTS: ReadonlyArray<AdvertisedEndpoint> = [];
@@ -1317,6 +1326,27 @@ function ConnectionsSettingsContent({
             ) : canManageLocalBackend ? (
               renderDisabledNetworkAccessRow()
             ) : null}
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
+=======
+            {canReadRelay || canManageRelay ? (
+              <CloudLinkRow
+                environmentId={accessEnvironmentId}
+                canReadRelay={canReadRelay}
+                canManageRelay={canManageRelay}
+                connectDeviceApproval={
+                  accessServerConfig?.settings.requireConnectDeviceApproval === undefined
+                    ? null
+                    : {
+                        required: accessServerConfig.settings.requireConnectDeviceApproval,
+                        canManage: canWriteAccess,
+                      }
+                }
+              />
+            ) : null}
+            {isPrimaryAccess && accessEnvironment ? (
+              <LocalEnvironmentMcpUrlRow entry={accessEnvironment.entry} />
+            ) : null}
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
             {accessServerConfig?.environment.capabilities.previewTunnelSetting ? (
               <SettingsRow
                 title={searchableSetting("preview-tunnel").title}

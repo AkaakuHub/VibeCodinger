@@ -34,8 +34,13 @@ describe("T3 device instructions", () => {
   it("keep the failure rule from taking over or closing a session another thread holds", () => {
     // agent-device's DEVICE_IN_USE advice is to rerun with the owner's --session or close it first.
     assert.include(
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS,
       "follow its advice once, but never reuse or close another session; if it still fails,",
+=======
+      T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
+      "follow its advice once, but never reuse or close another session unless the user explicitly asked; if it still fails,",
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
     );
   });
 
@@ -99,9 +104,20 @@ describe("T3 device instructions", () => {
       vcAcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
     assert.notInclude(
       vcAcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## VibeCodinger devices",
     );
+=======
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
   });
 });

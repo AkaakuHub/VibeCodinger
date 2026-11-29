@@ -14,6 +14,7 @@ describe("codexAppServerArgs", () => {
     {
       name: "preserves escaped TOML quotes in config values",
       launchArgs: String.raw`--config model=\"gpt-6.1-sol\" --strict-config`,
+      version: "0.167.0",
       expected: ["--config", 'model="gpt-6.1-sol"', "--strict-config"],
     },
     {
@@ -30,18 +31,33 @@ describe("codexAppServerArgs", () => {
     {
       name: "uses configured arguments when the environment override is blank",
       launchArgs: "--strict-config",
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       environment: { VIBECODINGER_CODEX_LAUNCH_ARGS: " \t " },
+=======
+      environment: { T3CODE_CODEX_LAUNCH_ARGS: " \t " },
+      version: "0.167.0",
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
       expected: ["--strict-config"],
     },
   ])("asks Codex to unload unsubscribed threads immediately and $name", (row) => {
     const launchArgs = resolveCodexLaunchArgs(row.launchArgs, row.environment ?? {});
-    NodeAssert.deepStrictEqual(codexAppServerArgs(launchArgs), [
+    NodeAssert.deepStrictEqual(codexAppServerArgs(launchArgs, row.version), [
       "app-server",
       "-c",
       "thread_unload_delay_secs=0",
       ...row.expected,
     ]);
   });
+
+  it.each(["0.153.0", null])(
+    "keeps strict config on Codex %s without adding an unknown key",
+    (version) => {
+      NodeAssert.deepStrictEqual(codexAppServerArgs("--strict-config", version), [
+        "app-server",
+        "--strict-config",
+      ]);
+    },
+  );
 });
 
 describe("codexExecLaunchArgs", () => {
