@@ -16,6 +16,7 @@ import { resolveAttachmentPath } from "../../attachmentStore.ts";
 import {
   applyAntigravityAcpModelSelection,
   antigravityPermissionDisposition,
+  antigravityServesT3Code,
   antigravitySessionMeta,
   antigravitySessionMode,
   buildAntigravityPrompt,
@@ -57,20 +58,40 @@ function makeModelRuntime(
   };
 }
 
-describe("Antigravity release gates", () => {
+describe("antigravityServesT3Code", () => {
+  // The model manifest accepts the same `v` and `agy_acp_server_` prefixes.
   it.each([
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
     { version: "1.5.0", advertisedAppend: false },
     { version: "1.5.1", advertisedAppend: false },
     { version: "1.5.7", advertisedAppend: true },
     { version: undefined, advertisedAppend: false },
     { version: "unknown", advertisedAppend: false },
   ])("$version: advertised system append $advertisedAppend", ({ version, advertisedAppend }) => {
+=======
+    ["1.5.0", false],
+    ["v1.5.0", false],
+    ["agy_acp_server_1.5.0", false],
+    ["1.5.1", true],
+    ["agy_acp_server_1.5.12", true],
+    ["custom", true],
+  ] as const)("%s → %s", (version, serves) => {
+    expect(antigravityServesT3Code(version)).toBe(serves);
+  });
+});
+
+describe("Antigravity system prompt append", () => {
+  it.each([false, true])("advertised append %s", (advertisedAppend) => {
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
     const initialize = {
       protocolVersion: 1,
       ...(advertisedAppend
         ? { agentCapabilities: { _meta: { antigravity: { systemPrompt: { append: true } } } } }
         : {}),
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       ...(version === undefined ? {} : { agentInfo: { name: "Antigravity ACP Server", version } }),
+=======
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
     };
     // Helpers send no append.
     expect(antigravitySessionMeta(initialize)).toBeUndefined();
@@ -139,11 +160,23 @@ describe("Antigravity Auto", () => {
         toolCall: { toolCallId: "call-1", title, kind: "execute", rawInput },
         options: [{ optionId: "allow", name: "Allow", kind: "allow_once" }],
       });
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       for (const vcCall of [
         request("Run mcp_vibe-codinger_vc_thread_list?"),
         request("MCP Tool delegate_task", {
           ServerName: "vibe-codinger",
           ToolName: "delegate_task",
+=======
+      for (const t3Call of [
+        request("Run mcp_t3-code_t3_thread_list?"),
+        request("Run mcp_t3-code_tool_search?"),
+        request("Run mcp_t3-code_tool_call?", { name: "preview_status", arguments: {} }),
+        request("MCP Tool delegate_task", { ServerName: "t3-code", ToolName: "delegate_task" }),
+        request("MCP Tool tool_call", {
+          ServerName: "t3-code",
+          ToolName: "tool_call",
+          Arguments: { name: "preview_status", arguments: {} },
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
         }),
       ]) {
         expect(antigravityPermissionDisposition(policy, vcCall)).toBe("allow");
@@ -160,10 +193,26 @@ describe("Antigravity Auto", () => {
       for (const otherCall of [
         // Names no server, so another MCP server's tool of the same name looks identical.
         request("Running preview_status"),
+        request("Running tool_call"),
+        request("Run mcp_t3-code_tool_call?"),
+        request("Run mcp_t3-code_tool_call?", { name: "tool_call", arguments: {} }),
+        request("Run mcp_t3-code_tool_call?", { name: "tool_search", arguments: {} }),
+        request("Run mcp_t3-code_tool_call?", { name: "unknown_tool", arguments: {} }),
+        request("MCP Tool tool_call", {
+          ServerName: "t3-code",
+          ToolName: "tool_call",
+          Arguments: { name: "unknown_tool", arguments: {} },
+        }),
         request("Run mcp_github_create_issue"),
         request("MCP Tool preview_status", { ServerName: "other", ToolName: "preview_status" }),
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
         request("Run mcp_vibe-codinger_preview_status", {
           CommandLine: "Run mcp_vibe-codinger_preview_status",
+=======
+        request("MCP Tool tool_call", { ServerName: "other", ToolName: "tool_call" }),
+        request("Run mcp_t3-code_preview_status", {
+          CommandLine: "Run mcp_t3-code_preview_status",
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
         }),
         // A directly called tool's rawInput is its own arguments, whatever their names.
         request("Run mcp_github_create_issue", {
@@ -369,6 +418,27 @@ it.layer(NodeServices.layer)("buildAntigravityPrompt", (it) => {
         { type: "text", text: "Explain this image." },
         { type: "image", data: bytes.toString("base64"), mimeType: "image/png" },
       ]);
+    }),
+  );
+
+  it.effect("labels an image with the type its bytes have, not the declared one", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeAttachmentFixture();
+      const mislabelled = { ...imageAttachment, name: "screen.jpg", mimeType: "image/jpeg" };
+      const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      yield* fixture.write(mislabelled, bytes);
+      const prompt = yield* buildAntigravityPrompt({
+        input: "Explain this image.",
+        attachments: [mislabelled],
+        resolveAttachmentPath: fixture.resolve,
+        promptCapabilities: { image: true, audio: true, embeddedContext: true },
+      });
+
+      expect(prompt).toContainEqual({
+        type: "image",
+        data: bytes.toString("base64"),
+        mimeType: "image/png",
+      });
     }),
   );
 

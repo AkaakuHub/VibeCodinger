@@ -127,6 +127,9 @@ const LOGIN_SHELL_ENV_NAMES = [
   "__MISE_DIFF",
   "JAVA_HOME",
   "PNPM_HOME",
+  "AZURE_CONFIG_DIR",
+  "GH_CONFIG_DIR",
+  "GLAB_CONFIG_DIR",
 ] as const;
 const WINDOWS_PROFILE_ENV_NAMES = ["PATH", "FNM_DIR", "FNM_MULTISHELL_PATH"] as const;
 const LOCALE_ENV_NAMES = ["LANG", "LC_ALL", "LC_CTYPE"] as const;
@@ -552,8 +555,19 @@ const installPosixEnvironment = Effect.fn("desktop.shellEnvironment.installPosix
       "NODE_EXTRA_CA_CERTS",
       "JAVA_HOME",
       "PNPM_HOME",
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
       "VIBECODINGER_FEATURE_FLAGS",
       "VIBECODINGER_RELEASE_BASE_URL",
+=======
+      // Source-control CLIs read their login and defaults from these.
+      "AZURE_CONFIG_DIR",
+      "GH_CONFIG_DIR",
+      "GLAB_CONFIG_DIR",
+      "T3CODE_TELEMETRY_ENABLED",
+      "DO_NOT_TRACK",
+      "T3CODE_FEATURE_FLAGS",
+      "T3CODE_RELEASE_BASE_URL",
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
     ] as const) {
       if (!config.env[name] && shellEnvironment[name]) {
         config.env[name] = shellEnvironment[name];

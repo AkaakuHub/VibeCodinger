@@ -179,6 +179,7 @@ describe("command permissions", () => {
     }),
   );
 
+<<<<<<< 435d22a188cf6f80b51097a9f22a002fb090aa19
   it.effect("requires the destination settings grant to check a secret source", () =>
     Effect.gen(function* () {
       const registry = yield* setup;
@@ -193,6 +194,30 @@ describe("command permissions", () => {
           permissions: [AuthSettingsWriteScope],
         }),
       );
+=======
+  it.effect.each([
+    { method: WS_METHODS.serverCheckOtlpEndpoint, scopes: [AuthSettingsWriteScope] },
+    {
+      method: WS_METHODS.serverCheckSecretSource,
+      scopes: [AuthSettingsWriteScope, AuthProvidersManageScope],
+    },
+  ])("requires every destination grant in $scopes for $method", ({ method, scopes }) =>
+    Effect.gen(function* () {
+      const registry = yield* setup;
+      const check = createCommandPermissions(runtime, method);
+      registry.set(sessions(env), AsyncResult.success(grant(true)));
+      expect(registry.get(check.permissionAtom(env))).toBe(false);
+      const hold = (held: typeof scopes) =>
+        registry.set(
+          sessions(env),
+          AsyncResult.success({ ...grant(false), scopes: held, permissions: held }),
+        );
+      for (const missing of scopes) {
+        hold(scopes.filter((scope) => scope !== missing));
+        expect(registry.get(check.permissionAtom(env))).toBe(false);
+      }
+      hold(scopes);
+>>>>>>> 2828a39aa122831f27ab8079bee026fd646d6ced
       expect(registry.get(check.permissionAtom(env))).toBe(true);
       yield* check.authorize(registry, env);
     }),
