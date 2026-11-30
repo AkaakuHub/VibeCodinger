@@ -4,10 +4,18 @@
   !define VCStrRep '${UnStrRep}'
 !else
   ${StrRep}
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
   !define VCStrRep '${StrRep}'
+=======
+  !define T3StrRep '${StrRep}'
+  Var t3AppWasRunning
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
 !endif
 
 !macro customAppRunningMessages
+  !ifndef BUILD_UNINSTALLER
+    StrCpy $t3AppWasRunning 1
+  !endif
   Push $0
   Push $1
   ${If} $IsPowerShellAvailable == 0
@@ -39,4 +47,12 @@
       WinShell::SetLnkAUMI "$newStartMenuLink" "${APP_ID}"
     ${EndIf}
   !endif
+
+  # The template relaunches after a silent install only with --force-run, which WinGet does not pass.
+  ${If} ${Silent}
+  ${AndIfNot} ${isForceRun}
+  ${AndIf} $t3AppWasRunning == 1
+    HideWindow
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
+  ${EndIf}
 !macroend

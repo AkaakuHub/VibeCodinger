@@ -20,11 +20,16 @@ import {
   toolGroupAction,
   workEntryViewedImagePath,
 } from "@vibecodinger/client-runtime/work-log/presentation";
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
 import { vibeCodingerToolResultIndicatesFailure } from "@vibecodinger/client-runtime/vibeCodingerToolSummary";
 import {
   turnItemHasDetail,
   turnItemNeedsDetailFetch,
 } from "@vibecodinger/client-runtime/work-log/item-detail";
+=======
+import { t3ToolResultIndicatesFailure } from "@vibecodinger/client-runtime/t3ToolSummary";
+import { turnItemNeedsDetailFetch } from "@vibecodinger/client-runtime/work-log/item-detail";
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
 import { claudeSkillInvocation } from "@vibecodinger/shared/toolActivity";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { memo, use, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -82,6 +87,7 @@ import {
   sliceThoughtPreviewSource,
   thoughtPreviewMarkdown,
 } from "./TimelineWorkEntryRow.logic";
+import { inspectorHasDetail } from "./V2ItemInspector.logic";
 
 export function useThreadReadTarget(entry: TimelineWorkEntry, environmentId: EnvironmentId) {
   const rawThreadId = threadReadTargetId(entry);
@@ -527,7 +533,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           : Boolean(
               viewedImage ||
               workEntry.questionAnswer ||
-              turnItemHasDetail(workEntry.projectedItem.item),
+              inspectorHasDetail(workEntry.projectedItem.item),
             ));
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
