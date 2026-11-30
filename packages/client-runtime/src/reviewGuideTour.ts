@@ -1,8 +1,13 @@
 import type { FileDiffMetadata } from "@pierre/diffs";
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
 import type {
   PullRequestReviewGuideExcerpt,
   PullRequestReviewGuideStop,
 } from "@vibecodinger/contracts";
+=======
+import type { PullRequestReviewGuideExcerpt, PullRequestReviewGuideStop } from "@vibecodinger/contracts";
+import { quoteGitPatchPath } from "@vibecodinger/shared/gitPatchPath";
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
@@ -131,11 +136,9 @@ export function rowsToPatch(
   rows: ReadonlyArray<DiffRow>,
 ): string {
   if (rows.length === 0) return "";
-  const lines = [
-    `diff --git a/${previousPath} b/${path}`,
-    `--- a/${previousPath}`,
-    `+++ b/${path}`,
-  ];
+  const oldName = quoteGitPatchPath(`a/${previousPath}`);
+  const newName = quoteGitPatchPath(`b/${path}`);
+  const lines = [`diff --git ${oldName} ${newName}`, `--- ${oldName}`, `+++ ${newName}`];
   let start = 0;
   while (start < rows.length) {
     let end = start;

@@ -26,8 +26,13 @@ export function GuideOutline({
     <View>
       <View className="mb-5 flex-row items-center justify-between">
         <View className="flex-row items-baseline gap-2">
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
           <Text className="text-base font-vc-semibold">
             {gt("{count, plural, one {{count} stops} other {{count} stops}}", {
+=======
+          <Text className="text-base font-t3-semibold">
+            {gt("{count, plural, one {{count} stop} other {{count} stops}}", {
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
               count: guide.stops.length,
             })}
           </Text>

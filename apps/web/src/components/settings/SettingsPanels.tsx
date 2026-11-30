@@ -2594,6 +2594,16 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt("Legal")}>
         <SettingsRow
           {...setting("privacy-policy")}
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
+=======
+          description={
+            telemetryOff === undefined
+              ? gt(
+                  "How we handle your data, including the pseudonymous product usage data T3 Code collects.",
+                )
+              : gt("How we handle your data. {telemetryOff}", { telemetryOff })
+          }
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
           control={
             <Button
               render={

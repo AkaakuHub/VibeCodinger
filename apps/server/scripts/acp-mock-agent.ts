@@ -30,7 +30,13 @@ const advertisedCommandNames = (process.env.VIBECODINGER_ACP_AVAILABLE_COMMANDS 
   .split(",")
   .map((name) => name.trim())
   .filter((name) => name.length > 0);
+<<<<<<< 31de49a2315740a4eac86b2c129dac4a7dae11d2
 const loadedCommandNames = process.env.VIBECODINGER_ACP_LOADED_COMMANDS?.split(",").filter(Boolean);
+=======
+// Agents that load their commands from disk advertise them after session/new answers.
+const advertisedCommandsDelayMs = Number(process.env.T3_ACP_AVAILABLE_COMMANDS_DELAY_MS ?? "");
+const loadedCommandNames = process.env.T3_ACP_LOADED_COMMANDS?.split(",").filter(Boolean);
+>>>>>>> d9586072d88c93ded5b5d512880243b38f3d9a49
 // omp advertises a loaded session's commands only after it answers session/load.
 const loadedCommandsDelayMs = Number(process.env.VIBECODINGER_ACP_LOADED_COMMANDS_DELAY_MS ?? "");
 const emitToolCalls = process.env.VIBECODINGER_ACP_EMIT_TOOL_CALLS === "1";
@@ -678,7 +684,7 @@ const program = Effect.gen(function* () {
         yield* publishAntigravityCommands(sessionId);
       }
       if (advertisedCommandNames.length > 0) {
-        yield* agent.client.sessionUpdate({
+        const publishCommands = agent.client.sessionUpdate({
           sessionId,
           update: {
             sessionUpdate: "available_commands_update",
@@ -688,6 +694,14 @@ const program = Effect.gen(function* () {
             })),
           },
         });
+        if (Number.isFinite(advertisedCommandsDelayMs)) {
+          yield* Effect.sleep(`${advertisedCommandsDelayMs} millis`).pipe(
+            Effect.andThen(publishCommands),
+            Effect.forkDetach,
+          );
+        } else {
+          yield* publishCommands;
+        }
       }
       return {
         sessionId,
@@ -1243,6 +1257,13 @@ const program = Effect.gen(function* () {
             title: "skill discovery warning: candidate was skipped because its metadata is invalid",
           },
         });
+        // One notice per remaining severity, including one the protocol doesn't define.
+        for (const severity of ["warning", "error", "_mock.custom"]) {
+          writeJsonRpcNotification("session/update", {
+            sessionId: requestedSessionId,
+            update: { sessionUpdate: "notice", severity, title: `${severity} notice` },
+          });
+        }
         chunk("after the notice");
         return yield* finishPrompt(requestedSessionId, "end_turn");
       }
