@@ -120,7 +120,7 @@ describe("buildCursorProviderSnapshot", () => {
         parsed: {
           version: null,
           status: "ready",
-          auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
+          auth: { status: "authenticated", type: "api-key", label: "Grok Build API key" },
         },
         discoveryWarning: "Cursor SDK model discovery returned no built-in models.",
       }),
@@ -216,7 +216,7 @@ describe("checkCursorProviderStatus", () => {
         auth: {
           status: "authenticated",
           type: "api-key",
-          label: "Cursor API key (test-key)",
+          label: "Grok Build API key (test-key)",
           email: "cursor@example.com",
         },
         models: [
@@ -283,12 +283,20 @@ describe("checkCursorProviderStatus", () => {
     {
       authenticationType: "browser" as const,
       message:
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
         "Cursor needs a paid plan to run in VibeCodinger. Upgrade this account or sign in with a different one.",
+=======
+        "Grok Build needs a paid plan to run in T3 Code. Upgrade this account or sign in with a different one.",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     },
     {
       authenticationType: "api-key" as const,
       message:
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
         "Cursor needs a paid plan to run in VibeCodinger. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+=======
+        "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     },
   ])(
     "explains a rejected plan for $authenticationType authentication",
@@ -332,7 +340,7 @@ describe("checkCursorProviderStatus", () => {
       }),
       expected: {
         status: "ready",
-        auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
+        auth: { status: "authenticated", type: "api-key", label: "Grok Build API key" },
         models: [{ slug: "claude-opus-4-8", isCustom: false }],
       },
     },
@@ -341,7 +349,7 @@ describe("checkCursorProviderStatus", () => {
       meFailure: new CursorSdkError("[unknown] Forbidden", { code: "unknown", status: 403 }),
       expected: {
         status: "ready",
-        auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
+        auth: { status: "authenticated", type: "api-key", label: "Grok Build API key" },
         models: [{ slug: "claude-opus-4-8", isCustom: false }],
       },
     },
@@ -355,7 +363,11 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message:
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
           "Cursor needs a paid plan to run in VibeCodinger. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+=======
+          "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       },
     },
     {
@@ -457,7 +469,7 @@ describe("checkCursorProviderStatus", () => {
         installed: true,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       });
     }),
   );

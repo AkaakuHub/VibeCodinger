@@ -28,6 +28,7 @@ import {
 } from "@vibecodinger/contracts";
 import {
   effectiveSnoozed,
+  isIndefiniteSnooze,
   snoozeWakeLabel,
   threadWokeAt,
 } from "@vibecodinger/client-runtime/state/thread-settled";
@@ -658,7 +659,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
   // Same rounding as the sidebar's snoozed shelf, so both read the same hour.
   const snoozeNow = `${nowMinute}:00.000Z`;
   const snoozeWake =
-    snoozedUntil && Date.parse(snoozedUntil) > Date.parse(snoozeNow)
+    snoozedUntil &&
+    !isIndefiniteSnooze(snoozedUntil) &&
+    Date.parse(snoozedUntil) > Date.parse(snoozeNow)
       ? snoozeWakeLabel(snoozedUntil, { now: snoozeNow }, messages)
       : null;
   const threadStatusLine = activeThreadSnoozed ? (
@@ -710,9 +713,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       );
     };
   const shortcuts = {
-    "thread.settle": () => {
+    "thread.settle": ({ event }) => {
       if (!threadTriagePermitted(environmentId)) return false;
-      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      // A held key would toggle back on every repeat; act on the first press only.
+      if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
       if (activeThreadSettled) {
         void handleUnsettleActiveThread();
         return;
@@ -731,7 +735,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         return false;
       }
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
-      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
       void (
         activeThreadPinned ? confirmAndUnpinThread(activeThreadRef) : pinThread(activeThreadRef)
       ).then(
@@ -740,9 +744,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
         ),
       );
     },
-    "thread.regenerateTitle": () => {
+    "thread.regenerateTitle": ({ event }) => {
       if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return false;
-      if (!activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
+      if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
       if (activeThreadShell.titleRegeneration != null) return;
       void regenerateThreadTitle({
         environmentId: activeThreadRef.environmentId,

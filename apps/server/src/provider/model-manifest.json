@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-20T23:50:00Z",
+  "updatedAt": "2026-11-30T21:30:00Z",
   "compatibility": [
     {
       "driver": "codex",
@@ -43,6 +43,7 @@
       ]
     },
     {
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
       "driver": "grok",
       "vibeCodingerRange": ">=0.0.42",
       "recommendedRange": ">=1.0.13",
@@ -52,6 +53,8 @@
       ]
     },
     {
+=======
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       "driver": "opencode",
       "vibeCodingerRange": ">=0.0.42 <0.0.46",
       "recommendedRange": ">=1.14.19 <2.0.0",

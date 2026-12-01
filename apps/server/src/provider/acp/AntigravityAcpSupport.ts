@@ -30,8 +30,14 @@ import {
   type AcpRuntimePolicy,
 } from "@vibecodinger/provider-acp/server/clientPolicy";
 import type { AcpSessionModeState } from "@vibecodinger/provider-acp/server/runtimeModel";
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
 import { VIBECODINGER_MCP_TOOL_NAMES } from "@vibecodinger/shared/vibeCodingerMcpToolPresentation";
+=======
+import { imageMimeTypeFromBytes } from "@vibecodinger/shared/image";
+import { T3_MCP_TOOL_NAMES } from "@vibecodinger/shared/t3McpToolPresentation";
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 import packageJson from "../../../package.json" with { type: "json" };
+import { TOOL_CALL, TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
 import { normalizeAntigravitySessionUpdate } from "./AntigravityProtocol.ts";
 
 export interface AntigravityAcpRuntimeInput extends Omit<
@@ -52,14 +58,17 @@ export interface AntigravityAcpRuntimeInput extends Omit<
   /** Serve `fs/read_text_file` from T3 instead of the agent's native reader. */
   readonly clientFileReads?: boolean;
   readonly clientCapabilities?: AcpSessionRuntime.AcpSessionRuntimeOptions["clientCapabilities"];
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
   /** The installed version, known before `initialize`; it picks the client name. */
+=======
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
   /** Conversational sessions only; helpers and probes leave the system prompt untouched. */
   readonly sessionSystemPromptAppend?: string;
   readonly authMethod?: AntigravityAuthMethod;
 }
 
 function parseAntigravityVersion(version: string | null | undefined) {
-  const match = /^(\d+)\.(\d+)\.(\d+)/.exec(version?.trim() ?? "");
+  const match = /^(?:v|agy_acp_server_)?(\d+)\.(\d+)\.(\d+)/.exec(version?.trim() ?? "");
   return match === null ? undefined : [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -71,6 +80,11 @@ function compareVersions(left: ReadonlyArray<number>, right: ReadonlyArray<numbe
   return 0;
 }
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+// `agy acp` 1.5.1 offers every model to every ACP client; older runtimes allowlist editors.
+export const OPEN_MODEL_ACCESS_RELEASE = [1, 5, 1] as const;
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 // `agy acp` 1.5.0 steers a running turn with the next prompt; the 1.4 harness queues it.
 const PROMPT_STEERING_RELEASE = [1, 5, 0] as const;
 
@@ -79,6 +93,12 @@ export const antigravitySteersWithPrompt = (
 ) => {
   const parsed = parseAntigravityVersion(initializeResult.agentInfo?.version);
   return parsed !== undefined && compareVersions(parsed, PROMPT_STEERING_RELEASE) >= 0;
+};
+
+/** Whether a runtime that reported its version serves T3 Code, not only allowlisted editors. */
+export const antigravityServesT3Code = (version: string) => {
+  const parsed = parseAntigravityVersion(version);
+  return parsed === undefined || compareVersions(parsed, OPEN_MODEL_ACCESS_RELEASE) >= 0;
 };
 
 export const antigravityAppendsSystemPrompt = (
@@ -115,7 +135,11 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
       authenticateEagerly: true,
       resumeMethod: "resume",
       cancelBehavior: "wait-for-prompt",
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
       clientInfo: { name: "vibecodinger", title: "VibeCodinger", version: packageJson.version },
+=======
+      clientInfo: { name: "t3-code", title: "T3 Code", version: packageJson.version },
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       sessionMeta: (initializeResult) =>
         antigravitySessionMeta(initializeResult, input.sessionSystemPromptAppend),
       clientCapabilities: {
@@ -181,9 +205,28 @@ const ANTIGRAVITY_VC_MCP_TITLE = /^Run mcp_vibe-codinger_(?<tool>[A-Za-z0-9_]+)\
 // rawInput is the tool's own arguments.
 const ANTIGRAVITY_PROXIED_MCP_TITLE = /^MCP Tool (?<tool>[A-Za-z0-9_]+)\??$/;
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
 function isAntigravityVibeCodingerMcpRequest(
   request: EffectAcpSchema.RequestPermissionRequest,
 ): boolean {
+=======
+const isAntigravityT3McpTool = (
+  tool: string,
+  toolArgs: Record<string, unknown> | undefined,
+): boolean => {
+  if (T3_MCP_TOOL_NAMES.has(tool) || tool === TOOL_SEARCH) return true;
+  if (tool !== TOOL_CALL) return false;
+  const target = typeof toolArgs?.name === "string" ? toolArgs.name.trim() : "";
+  return (
+    target.length > 0 &&
+    target !== TOOL_CALL &&
+    target !== TOOL_SEARCH &&
+    T3_MCP_TOOL_NAMES.has(target)
+  );
+};
+
+function isAntigravityT3McpRequest(request: EffectAcpSchema.RequestPermissionRequest): boolean {
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
   const title = request.toolCall.title?.trim() ?? "";
   const rawInput = unknownRecord(request.toolCall.rawInput);
   const proxiedTool = ANTIGRAVITY_PROXIED_MCP_TITLE.exec(title)?.groups?.tool;
@@ -191,12 +234,21 @@ function isAntigravityVibeCodingerMcpRequest(
     return (
       rawInput?.ServerName === "vibe-codinger" &&
       rawInput.ToolName === proxiedTool &&
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
       VIBECODINGER_MCP_TOOL_NAMES.has(proxiedTool)
     );
   }
   if (typeof rawInput?.CommandLine === "string") return false;
   const tool = ANTIGRAVITY_VC_MCP_TITLE.exec(title)?.groups?.tool;
   return tool !== undefined && VIBECODINGER_MCP_TOOL_NAMES.has(tool);
+=======
+      isAntigravityT3McpTool(proxiedTool, unknownRecord(rawInput.Arguments))
+    );
+  }
+  if (typeof rawInput?.CommandLine === "string") return false;
+  const tool = ANTIGRAVITY_T3_MCP_TITLE.exec(title)?.groups?.tool;
+  return tool !== undefined && isAntigravityT3McpTool(tool, rawInput);
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 }
 
 export function antigravityPermissionDisposition(
@@ -509,7 +561,11 @@ export const buildAntigravityPrompt = Effect.fn("buildAntigravityPrompt")(functi
       );
     }
     if (image) {
-      blocks.push({ type: "image", data: Buffer.from(bytes).toString("base64"), mimeType });
+      blocks.push({
+        type: "image",
+        data: Buffer.from(bytes).toString("base64"),
+        mimeType: imageMimeTypeFromBytes(bytes) ?? mimeType,
+      });
     } else if (audio) {
       blocks.push({ type: "audio", data: Buffer.from(bytes).toString("base64"), mimeType });
     } else {

@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { useScopedSettingsWriteAllowed } from "./useScopedSettings";
+import { scopedSettingsTargetMember } from "./scopedSettings";
 import { AuthSettingsWriteScope } from "@vibecodinger/contracts";
 import { EnvironmentId, type VibeCodingerProjectFileScript } from "@vibecodinger/contracts";
 import {
@@ -40,7 +41,6 @@ export function ProjectActionsSettings() {
   const gt = useGT();
   const { scope, targets, target } = useSettingsScope();
   const { environments } = useEnvironments();
-  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const representativeConfig = target
     ? environments.find((environment) => environment.environmentId === target.environmentId)
         ?.serverConfig
@@ -53,16 +53,13 @@ export function ProjectActionsSettings() {
   );
   const canWriteSettings = useScopedSettingsWriteAllowed();
   const [request, setRequest] = useState<ProjectScriptEditorRequest | null>(null);
-  const memberById = new Map(
-    isProjectScope ? scope.members.map((member) => [member.id, member]) : [],
-  );
   const { saving, persist, submit } = useProjectScriptSettings(
     targets.flatMap((candidate) => {
       const environment = environments.find(
         (entry) => entry.environmentId === candidate.environmentId,
       );
       if (!environment?.serverConfig) return [];
-      const member = candidate.projectId ? memberById.get(candidate.projectId) : undefined;
+      const member = scopedSettingsTargetMember(scope, candidate);
       return [
         {
           environmentId: candidate.environmentId,
@@ -74,8 +71,13 @@ export function ProjectActionsSettings() {
     }),
   );
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
   const representativeMember = target?.projectId ? memberById.get(target.projectId) : undefined;
   const vcFile = useVibeCodingerProjectFileState(
+=======
+  const representativeMember = target ? scopedSettingsTargetMember(scope, target) : undefined;
+  const t3File = useT3ProjectFileState(
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     representativeMember?.environmentId ?? EnvironmentId.make("none"),
     representativeMember?.workspaceRoot ?? null,
   );
@@ -100,12 +102,16 @@ export function ProjectActionsSettings() {
       previewUrl: fileScript.previewUrl ?? null,
       autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
     };
-    const result = await submit(null, payload);
+    let createdScriptId: string | undefined;
+    const result = await submit(null, payload, (id) => {
+      createdScriptId = id;
+    });
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       setRequest({
         scriptId: null,
         initial: payload,
+        ...(createdScriptId ? { createdScriptId } : {}),
         error:
           error instanceof Error
             ? (thrownErrorMessage(error, m) ?? error.message)

@@ -50,11 +50,17 @@ const decodeJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown
 describe("Antigravity process environment", () => {
   const profile: AntigravityProfile = {
     platform: "linux",
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
     geminiHome: "/vibecodinger/userdata/providers/antigravity/profile",
     acpDirectory: "/vibecodinger/userdata/providers/antigravity/profile/antigravity-acp",
     tokenPath:
       "/vibecodinger/userdata/providers/antigravity/profile/antigravity-acp/acp_token.json",
     tempDirectory: "/vibecodinger/userdata/providers/antigravity/profile/antigravity-acp/tmp",
+=======
+    geminiHome: "/t3/userdata/providers/antigravity/profile",
+    acpDirectory: "/t3/userdata/providers/antigravity/profile/antigravity-acp",
+    tokenPath: "/t3/userdata/providers/antigravity/profile/antigravity-acp/acp_token.json",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     browserCommand: "managed-browser-helper",
   };
 
@@ -62,6 +68,7 @@ describe("Antigravity process environment", () => {
     const baseEnv = {
       HOME: "/home/developer",
       PATH: "/usr/bin",
+      TMPDIR: "/var/folders/xy/T/",
       GEMINI_API_KEY: "do-not-use-api-billing",
       google_api_key: "case-insensitive-api-key",
       GOOGLE_CLOUD_PROJECT: "do-not-use-project",
@@ -107,13 +114,13 @@ describe("Antigravity process environment", () => {
       env: {
         HOME: "/home/developer",
         PATH: "/usr/bin",
+        TMPDIR: "/var/folders/xy/T/",
         CUSTOM_SETTING: "keep-this",
         GEMINI_HOME: profile.geminiHome,
         AGY_CLI_DISABLE_AUTO_UPDATE: "1",
         BROWSER: profile.browserCommand,
         PYTHONUNBUFFERED: "1",
         ELECTRON_RUN_AS_NODE: "1",
-        TMPDIR: profile.tempDirectory,
       },
     });
   });
@@ -159,32 +166,6 @@ describe("Antigravity process environment", () => {
     expect(business.SSH_CONNECTION).toBeUndefined();
   });
 
-  it("isolates TEMP and TMP to the profile directory on Windows", () => {
-    const windowsProfile: AntigravityProfile = {
-      platform: "win32",
-      geminiHome: "C:\\state\\providers\\antigravity\\profile",
-      acpDirectory: "C:\\state\\providers\\antigravity\\profile\\antigravity-acp",
-      tokenPath: "C:\\state\\providers\\antigravity\\profile\\antigravity-acp\\acp_token.json",
-      tempDirectory: "C:\\state\\providers\\antigravity\\profile\\antigravity-acp\\tmp",
-      browserCommand: "managed-browser-helper",
-    };
-    const input = {
-      installation: { executablePath: "C:\\release\\agy.exe" },
-      profile: windowsProfile,
-      cwd: "C:\\project",
-      baseEnv: { PATH: "C:\\Windows\\system32", TEMP: "C:\\Users\\user\\AppData\\Local\\Temp" },
-    };
-    const shared = buildAntigravityAcpSpawnInput(input);
-    expect(shared.env?.TEMP).toBe(windowsProfile.tempDirectory);
-    expect(shared.env?.TMP).toBe(windowsProfile.tempDirectory);
-    const perRun = buildAntigravityAcpSpawnInput({
-      ...input,
-      runtimeTempDirectory: `${windowsProfile.tempDirectory}\\run-1`,
-    });
-    expect(perRun.env?.TEMP).toBe(`${windowsProfile.tempDirectory}\\run-1`);
-    expect(perRun.env?.TMP).toBe(`${windowsProfile.tempDirectory}\\run-1`);
-  });
-
   it.effect("keeps accounts separate even when instance IDs differ only by case", () =>
     Effect.gen(function* () {
       const first = yield* resolveAntigravityInstanceDirectories(
@@ -202,6 +183,7 @@ describe("Antigravity process environment", () => {
       expect(first.runtimeTemp.toLowerCase()).not.toBe(second.runtimeTemp.toLowerCase());
     }).pipe(Effect.provide(Layer.mergeAll(NodeCrypto.layer, NodePath.layerPosix))),
   );
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
 
   it.effect("keeps the unpacked Windows runtime under MAX_PATH for long user names", () =>
     Effect.gen(function* () {
@@ -222,6 +204,8 @@ describe("Antigravity process environment", () => {
       ).toBeGreaterThanOrEqual(260);
     }).pipe(Effect.provide(Layer.mergeAll(NodeCrypto.layer, NodePath.layerWin32))),
   );
+=======
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 });
 
 describe("Antigravity authorization URL", () => {

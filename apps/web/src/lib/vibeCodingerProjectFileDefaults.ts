@@ -32,11 +32,20 @@ function toVibeCodingerProjectFile(
 export async function readVibeCodingerProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5:apps/web/src/lib/vibeCodingerProjectFileDefaults.ts
 ): Promise<VibeCodingerProjectFile | null> {
   const result = await executeAtomQuery(
     appAtomRegistry,
     getProjectFileQueryAtom(environmentId, workspaceRoot, VIBECODINGER_PROJECT_FILE_NAME),
     { reportDefect: false, reportFailure: false },
+=======
+  signal?: AbortSignal,
+): Promise<T3ProjectFile | null> {
+  const result = await executeAtomQuery(
+    appAtomRegistry,
+    getProjectFileQueryAtom(environmentId, workspaceRoot, T3_PROJECT_FILE_NAME),
+    { reportDefect: false, reportFailure: false, signal },
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981:apps/web/src/lib/t3ProjectFileDefaults.ts
   );
   return toVibeCodingerProjectFile(
     environmentId,

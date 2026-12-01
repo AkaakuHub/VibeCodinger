@@ -54,6 +54,13 @@ import {
 } from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+import { useCanShareWithGuest } from "../threads/useCanShareWithGuest";
+import { useCanMoveThreads } from "../../state/threadHandoff";
+import { threadCanStartHandoff } from "@vibecodinger/client-runtime/state/peerLinks";
+import { threadRuntimeCanArchive } from "@vibecodinger/client-runtime/state/models";
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
@@ -77,6 +84,7 @@ import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
+import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -232,6 +240,7 @@ export function CommandPalette(props: {
   const selectDetail = useSelectWorkspaceDetail();
   const runCommand = props.onCommand;
   const projects = useProjects();
+  const sidebarOrderedProjects = useProjectsInSidebarOrder(projects);
   const threads = useVisibleThreadShells();
   const delegatedUnderParent = useDelegatedUnderParent();
   const activeThreadRef = parseActiveThreadPath(props.pathname);
@@ -290,6 +299,11 @@ export function CommandPalette(props: {
     useAtomValue(serverEnvironment.prepareTriage.permissionAtom(triageEnvironmentId)) &&
     triageEnvironmentId !== null &&
     serverConfigs.get(triageEnvironmentId)?.environment.capabilities.triage === true;
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+  const canShareWithGuest = useCanShareWithGuest(activeThreadRef?.environmentId ?? null);
+  const canMoveThreads = useCanMoveThreads(activeThreadRef?.environmentId ?? null);
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
   const contentMatchByKey = new Map(
     search.matches
       .filter((match) => match.source === "user" || match.source === "assistant")
@@ -411,34 +425,58 @@ export function CommandPalette(props: {
           run: () => runCommand(command),
         })),
       );
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+      if (canShareWithGuest) {
+        actions.push({
+          key: "shareWithGuest",
+          kind: "action",
+          title: gt("Share with guest"),
+          searchTerms: ["share", "guest", "invite", "link", "teammate"],
+          run: () => navigation.navigate("ThreadGuestShare", activeThreadRef),
+        });
+      }
+      if (
+        canMoveThreads &&
+        activeThread != null &&
+        threadCanStartHandoff(activeThread.handoff) &&
+        threadRuntimeCanArchive(activeThread.runtime)
+      ) {
+        actions.push({
+          key: "continueElsewhere",
+          kind: "action",
+          title: gt("Continue on another machine"),
+          searchTerms: ["continue", "move", "hand off", "handoff", "machine", "environment"],
+          run: () => navigation.navigate("ThreadHandoff", activeThreadRef),
+        });
+      }
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     }
-    const openProjects = projects.filter((project) => project.archivedAt == null);
-    const projectItems: CommandPaletteItem[] = [
-      ...openProjects.filter((project) => project.pinnedAt != null),
-      ...openProjects.filter((project) => project.pinnedAt == null),
-    ].map((project) => ({
-      key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
-      kind: "project",
-      project,
-      title: project.title,
-      detail: gt("New thread · {environment}", {
-        environment:
-          savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId,
-      }),
-      searchTerms: [project.workspaceRoot, "new thread", "project"],
-      run: () =>
-        selectDetail({
-          name: "Thread",
-          params: {
-            draft: {
-              requestId: uuidv4(),
-              environmentId: project.environmentId,
-              projectId: project.id,
-              title: project.title,
-            },
-          },
+    const projectItems: CommandPaletteItem[] = sidebarOrderedProjects
+      .filter((project) => project.archivedAt == null)
+      .map((project) => ({
+        key: `project:${scopedProjectKey(project.environmentId, project.id)}`,
+        kind: "project",
+        project,
+        title: project.title,
+        detail: gt("New thread · {environment}", {
+          environment:
+            savedConnectionsById[project.environmentId]?.environmentLabel ?? project.environmentId,
         }),
-    }));
+        searchTerms: [project.workspaceRoot, "new thread", "project"],
+        run: () =>
+          selectDetail({
+            name: "Thread",
+            params: {
+              draft: {
+                requestId: uuidv4(),
+                environmentId: project.environmentId,
+                projectId: project.id,
+                title: project.title,
+              },
+            },
+          }),
+      }));
     const threadItems: CommandPaletteItem[] = threads
       .filter(
         (thread) =>
@@ -488,8 +526,14 @@ export function CommandPalette(props: {
     activeThreadRef,
     environments.length,
     canTriage,
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+    canShareWithGuest,
+    canMoveThreads,
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     navigation,
     projects,
+    sidebarOrderedProjects,
     runCommand,
     savedConnectionsById,
     selectDetail,

@@ -93,18 +93,29 @@ it.live(
       expect(result._tag, "an unavailable cleanup shell must fail uninstall").toBe("Failure");
       const [, args, options] = spawned[0]!;
       expect(args.at(-1)).toBe(
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
         '""%VIBECODINGER_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%VIBECODINGER_UNINSTALL_RUNTIME%""',
+=======
+        '"start "" /wait "%T3_UNINSTALL_CONHOST%" --headless "%T3_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%T3_UNINSTALL_RUNTIME%""',
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       );
       expect(options).toMatchObject({
         cwd: String.raw`C:\Windows\System32`,
         env: {
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
           VIBECODINGER_UNINSTALL_PING: String.raw`C:\Windows\System32\ping.exe`,
           VIBECODINGER_UNINSTALL_RUNTIME: runtimeDir,
+=======
+          T3_UNINSTALL_CONHOST: String.raw`C:\Windows\System32\conhost.exe`,
+          T3_UNINSTALL_PING: String.raw`C:\Windows\System32\ping.exe`,
+          T3_UNINSTALL_RUNTIME: runtimeDir,
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
         },
       });
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer))),
 );
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
 it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
   "vibecodinger uninstall command",
   (it) => {
@@ -151,6 +162,60 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
                 uninstalls.push(true);
                 return true;
               }),
+=======
+it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall command", (it) => {
+  it.effect.each([
+    {
+      label: "names another home's service it leaves installed",
+      installedBaseDir: "/home/me/.t3",
+      otherFromRead: 1,
+      removed: [],
+      output: "--base-dir '/home/me/.t3'",
+    },
+    {
+      label: "leaves a service that serves another home by the time it is removed",
+      installedBaseDir: "/home/me/.t3",
+      otherFromRead: 2,
+      removed: [],
+      output: "Left the background service: it now serves another T3 home.",
+    },
+    {
+      // A unit that names no home T3 Code can read, such as a quoted Environment= line.
+      label: "names a service whose home it cannot read instead of saying nothing is installed",
+      installedBaseDir: undefined,
+      otherFromRead: Infinity,
+      removed: [],
+      output:
+        "A T3 Code service definition was found, but its T3 home could not be determined, so it was not removed. Check /home/me/.config/systemd/user/t3code.service.",
+    },
+  ])("$label", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
+      const uninstalls: Array<true> = [];
+      let reads = 0;
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(
+          BootService.BootService,
+          BootService.BootService.of({
+            status: Effect.sync(() => ({
+              supported: true,
+              installed: true,
+              current: true,
+              ...(input.installedBaseDir === undefined
+                ? {}
+                : { installedBaseDir: input.installedBaseDir }),
+              ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.t3" } : {}),
+              unitPath: "/home/me/.config/systemd/user/t3code.service",
+              logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+            })),
+            withStopped: (operation) => operation,
+            restart: Effect.die("unexpected restart"),
+            install: () => Effect.die("unexpected install"),
+            uninstall: Effect.sync(() => {
+              uninstalls.push(true);
+              return true;
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
             }),
           ),
         );

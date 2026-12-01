@@ -59,7 +59,13 @@ export interface VibeCodingerThread {
   readonly threadId: string;
 }
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5:scripts/scenarios/vc.ts
 export interface VibeCodinger extends VibeCodingerState {
+=======
+export interface T3 extends T3State {
+  /** Registers a project created through the UI for deletion during fixture teardown. */
+  readonly trackProject: (id: string) => void;
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981:scripts/scenarios/t3.ts
   /**
    * Opens the app, signed in, at a path or on a thread `vc.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
@@ -214,6 +220,9 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
+    trackProject: (id: string) => {
+      projects.push(ProjectId.make(id));
+    },
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
@@ -323,11 +332,18 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5:scripts/scenarios/vc.ts
 export const test = base.extend<{ vc: VibeCodinger }>({
   vc: async ({ app, browser }, use) => {
     const { state, cleanup } = makeState(APP_DATA_HOME);
+=======
+export const test = base.extend<{ t3: T3 }>({
+  t3: async ({ app, browser }, use) => {
+    const { state, cleanup, trackProject } = makeState(T3_HOME);
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981:scripts/scenarios/t3.ts
     await use({
       ...state,
+      trackProject,
       open: async (target = "/") => {
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));

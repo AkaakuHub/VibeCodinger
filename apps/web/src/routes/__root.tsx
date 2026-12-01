@@ -18,6 +18,11 @@ import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
 import { AppSidebarLayout } from "../components/AppSidebarLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
+import { ThreadHandoffDialogHost } from "../components/chat/ThreadHandoffDialog";
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
 import { UseInAnotherAppDialogHost } from "../components/mcp/UseInAnotherAppDialog";
 import { AddProjectToMachineDialogHost } from "../components/AddProjectToMachineDialog";
 import { ConfirmDialogHost } from "../components/ConfirmDialogHost";
@@ -178,6 +183,11 @@ function RootRouteBranch() {
       <ConfirmDialogHost />
       <WorktreeLayoutApprovalDialogHost />
       <CustomSnoozeDialogHost />
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+      <GuestShareDialogHost />
+      <ThreadHandoffDialogHost />
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       <ProjectCloneToastCoordinator />
       <AddProjectToMachineDialogHost />
       <UseInAnotherAppDialogHost />

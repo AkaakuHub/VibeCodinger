@@ -111,6 +111,14 @@ const VIBECODINGER_TOOL_SENTENCES: ReadonlyMap<string, VibeCodingerToolSentence>
     },
   ],
   [
+    "Search\nSearching\nSearched\npull requests",
+    {
+      detail: msg(
+        "{status, select, inProgress {Searching pull requests} completed {Searched pull requests} failed {Failed to search pull requests} declined {Declined to search pull requests} stopped {Stopped searching pull requests} other {Searching pull requests}}",
+      ),
+    },
+  ],
+  [
     "List\nListing\nListed\nissues",
     {
       detail: msg(
