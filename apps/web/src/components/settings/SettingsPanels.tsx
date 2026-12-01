@@ -1976,6 +1976,7 @@ export function ThreadsSettingsPanel() {
   const textGenerationModelSelection = resolveAppModelSelectionState(
     settings,
     textGenerationProviders,
+    textGenerationTargets.entries,
   );
   const textGenInstanceId = textGenerationModelSelection.instanceId;
   const textGenModel = textGenerationModelSelection.model;
@@ -2292,6 +2293,7 @@ export function ThreadsSettingsPanel() {
                           ),
                         },
                         textGenerationProviders,
+                        textGenerationTargets.entries,
                       ),
                     });
                   }}
@@ -2317,6 +2319,7 @@ export function ThreadsSettingsPanel() {
                             ),
                           },
                           textGenerationProviders,
+                          textGenerationTargets.entries,
                         ),
                       });
                     }}
@@ -2594,6 +2597,16 @@ export function AboutSettingsPanel() {
       <SettingsSection id="legal" title={gt("Legal")}>
         <SettingsRow
           {...setting("privacy-policy")}
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+          description={
+            telemetryOff === undefined
+              ? gt(
+                  "How we handle your data, including the pseudonymous product usage data T3 Code collects.",
+                )
+              : gt("How we handle your data. {telemetryOff}", { telemetryOff })
+          }
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
           control={
             <Button
               render={

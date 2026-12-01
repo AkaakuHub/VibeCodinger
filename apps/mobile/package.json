@@ -53,6 +53,7 @@
   },
   "dependencies": {
     "@effect/atom-react": "catalog:",
+    "@exodus/bytes": "1.15.1",
     "@expo-google-fonts/dm-sans": "^0.4.2",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/ui": "58.0.29",
@@ -119,7 +120,11 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-native": "0.88.1",
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
     "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-vendor.19-3757a449.tgz",
+=======
+    "react-native-enriched-markdown": "file:deps/react-native-enriched-markdown-1.2.0-t3.19-9a8bc858.tgz",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     "react-native-gesture-handler": "~3.5.0",
     "react-native-image-viewing": "^0.2.2",
     "react-native-keyboard-controller": "1.23.0",

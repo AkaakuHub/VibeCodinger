@@ -1,6 +1,7 @@
 import * as NodeOS from "node:os";
 
 import type { ThreadId } from "@vibecodinger/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -8,6 +9,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import * as ToolFailures from "../mcp/ToolFailures.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as Projects from "../project/ProjectService.ts";
 import * as Providers from "../provider/ProviderRegistry.ts";
@@ -90,6 +92,7 @@ const make = Effect.fn("FeedbackService.make")(function* (
   const settings = yield* Settings.ServerSettingsService;
   const random = yield* SecureRandom.SecureRandom;
   const store = yield* Store.FeedbackStore;
+  const failures = yield* ToolFailures.ToolFailures;
 
   const submit = Effect.fn("FeedbackService.submit")(function* (
     input: FeedbackInput,
@@ -150,6 +153,17 @@ const make = Effect.fn("FeedbackService.make")(function* (
         source: caller.source,
         threadId: caller.threadId ?? null,
         runId,
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+        errorCode:
+          caller.threadId === undefined
+            ? undefined
+            : failures.latest(caller.threadId, subject, yield* Clock.currentTimeMillis),
+        dimensions:
+          caller.source === "mcp" && thread !== undefined
+            ? providerDimensions(providerList, thread.modelSelection)
+            : {},
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
       });
     }
 

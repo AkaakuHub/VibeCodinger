@@ -5,6 +5,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -301,7 +302,85 @@ describe("DesktopObservability", () => {
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
   it.effect("ignores configured external OpenTelemetry endpoints", () => {
+=======
+  it.effect("keeps earlier backups while the active log cannot be renamed", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-desktop-rotating-locked-test-",
+      });
+      const filePath = `${directory}/server-child.log`;
+      yield* fileSystem.writeFileString(`${filePath}.1`, "previous");
+      yield* fileSystem.writeFileString(`${filePath}.2`, "oldest");
+      const writer = yield* DesktopObservability.makeRotatingLogFileWriter({
+        filePath,
+        maxBytes: 4,
+        maxFiles: 2,
+      }).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fileSystem,
+          rename: (source, target) =>
+            source === filePath
+              ? Effect.fail(
+                  PlatformError.systemError({
+                    _tag: "PermissionDenied",
+                    module: "FileSystem",
+                    method: "rename",
+                    pathOrDescriptor: source,
+                  }),
+                )
+              : fileSystem.rename(source, target),
+        }),
+      );
+
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        yield* writer.writeText("12345\n");
+      }
+
+      assert.deepEqual(
+        [
+          yield* fileSystem.readFileString(`${filePath}.1`),
+          yield* fileSystem.readFileString(`${filePath}.2`),
+        ],
+        ["previous", "oldest"],
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("keeps a log left staged by an interrupted rotation as a backup", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const directory = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-desktop-rotating-staged-test-",
+      });
+      const filePath = `${directory}/server-child.log`;
+      yield* fileSystem.writeFileString(filePath, "active");
+      yield* fileSystem.writeFileString(`${filePath}.rotating`, "staged");
+      yield* fileSystem.writeFileString(`${filePath}.1`, "previous");
+      const writer = yield* DesktopObservability.makeRotatingLogFileWriter({
+        filePath,
+        maxBytes: 8,
+        maxFiles: 3,
+      });
+
+      yield* writer.writeText("12345\n");
+
+      assert.deepEqual(
+        [
+          yield* fileSystem.readFileString(`${filePath}.1`),
+          yield* fileSystem.readFileString(`${filePath}.2`),
+          yield* fileSystem.readFileString(`${filePath}.3`),
+          yield* fileSystem.exists(`${filePath}.rotating`),
+        ],
+        ["active", "staged", "previous", false],
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("stops every export when the OpenTelemetry SDK is disabled", () => {
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     const requests: Array<ExportedRequest> = [];
     return Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

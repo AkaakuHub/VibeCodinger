@@ -148,6 +148,25 @@ describe("resolveProjectSettings", () => {
     },
   );
 
+  it("resolves a project default on an instance named constructor without model preferences", () => {
+    const instanceId = ProviderInstanceId.make("constructor");
+    const selection = createModelSelection(instanceId, "gpt-5.4");
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      providerModelPreferences: {
+        [ProviderInstanceId.make("codex")]: { hiddenModels: ["gpt-x"], modelOrder: [] },
+      },
+      providerInstances: {
+        ...DEFAULT_SERVER_SETTINGS.providerInstances,
+        [instanceId]: { driver: ProviderDriverKind.make("codex"), enabled: true },
+      },
+      projectSettingsOverrides: { [projectId]: { defaultModelSelection: selection } },
+    };
+    const resolved = resolveProjectSettings(settings, projectId);
+    expect(resolved.settings.defaultModelSelection).toEqual(selection);
+    expect(resolved.sources.defaultModelSelection).toBe("project");
+  });
+
   it("moves text generation off an instance the project turned off", () => {
     const codex = ProviderInstanceId.make("codex");
     const settings = {
@@ -275,7 +294,21 @@ describe("resolveNewThreadEnvMode", () => {
     expect(resolveNewThreadEnvMode({ ...newProject, newProjectsRoot: undefined })).toBe("worktree");
   });
 
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
   it("lets a project override, or a vibecodinger.json the environment defers to, keep worktree mode", () => {
+=======
+  it("treats a backslash in a POSIX projects root as part of a folder name", () => {
+    const posixRoot = { ...newProject, newProjectsRoot: "/tmp/t3\\demo/projects" };
+    expect(
+      resolveNewThreadEnvMode({ ...posixRoot, workspaceRoot: "/tmp/t3\\demo/projects/child" }),
+    ).toBe("local");
+    expect(
+      resolveNewThreadEnvMode({ ...posixRoot, workspaceRoot: "/tmp/t3\\demo/projects/a/nested" }),
+    ).toBe("worktree");
+  });
+
+  it("lets a project override, or a t3.json the environment defers to, keep worktree mode", () => {
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
     for (const projectSettings of [
       resolveProjectSettings(
         {

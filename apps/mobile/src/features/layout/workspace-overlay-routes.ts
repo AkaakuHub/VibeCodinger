@@ -27,6 +27,11 @@ const LISTED_OVERLAY_ROUTES: ReadonlySet<string> = new Set([
   "SettingsLegal",
   "ThreadAgents",
   "ThreadBackgroundWork",
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+  "ThreadGuestShare",
+  "ThreadHandoff",
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
   "ThreadPullRequests",
   "ThreadQueue",
   "ThreadReviewComment",

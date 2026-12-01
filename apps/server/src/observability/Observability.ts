@@ -2,6 +2,7 @@ import * as HttpObservability from "@vibecodinger/shared/httpObservability";
 import { makeLocalFileTracer, makeTraceSink } from "@vibecodinger/shared/observability";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as LogLevel from "effect/LogLevel";
 import * as References from "effect/References";
 import * as Tracer from "effect/Tracer";
 import * as Statement from "effect/sql/Statement";
@@ -47,6 +48,13 @@ export const layer = Layer.unwrap(
           maxFiles: config.traceMaxFiles,
           batchWindowMs: config.traceBatchWindowMs,
           sink,
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
+=======
+          sampleRoutineSpans:
+            config.traceTimingEnabled &&
+            LogLevel.isGreaterThanOrEqualTo(config.traceMinLevel, "Info"),
+          ...(delegate ? { delegate } : {}),
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
         });
 
         const heapAttribution = yield* HeapAttribution.make(tracer);

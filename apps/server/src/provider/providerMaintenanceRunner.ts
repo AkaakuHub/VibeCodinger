@@ -620,6 +620,10 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                     installedVersion?.replace(/^v/, "") !== targetVersion)
                 );
               });
+            const startupFailure = verifiedProviders.find(
+              (verifiedProvider) =>
+                verifiedProvider.status === "error" && verifiedProvider.message?.trim(),
+            )?.message;
             const stillOutdated =
               targetVersion === undefined &&
               verifiedProviders.some((verifiedProvider) => isOutdatedProvider(verifiedProvider));
@@ -629,7 +633,13 @@ export const make = Effect.fn("ProviderMaintenanceRunner.make")(function* () {
                 startedAt,
                 finishedAt,
                 message: couldNotVerify
+<<<<<<< 4f52f0bd8425e97b99ce62806cd76cee3020fee5
                   ? "Update command completed, but VibeCodinger could not verify the provider version."
+=======
+                  ? startupFailure
+                    ? `Update command completed, but the provider cannot start: ${startupFailure.trim()}`
+                    : "Update command completed, but T3 Code could not verify the provider version."
+>>>>>>> 9d55e04454e201671418c28bcdd627b0782d6981
                   : stillOutdated
                     ? "Update command completed, but VibeCodinger still detects an outdated provider version."
                     : needsOpenCodeServerRestart(verifiedProviders)
