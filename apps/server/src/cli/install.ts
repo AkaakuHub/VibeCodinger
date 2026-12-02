@@ -19,7 +19,12 @@ import {
   recordPinnedRuntimeLauncher,
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
-import { detectCliRunner, resolveCliCommand, resolveEntryPath } from "./invocation.ts";
+import {
+  detectCliRunner,
+  hostShellWord,
+  resolveCliCommand,
+  resolveEntryPath,
+} from "./invocation.ts";
 
 export class CliInstallError extends Schema.TaggedError<CliInstallError>()("CliInstallError", {
   reason: Schema.String,
@@ -201,8 +206,16 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
 ) {
   yield* Console.log(`Installed vibecodinger ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
+    const platform = yield* HostProcess.Platform;
+    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+    const launcher =
+      platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
       `Another vibecodinger at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
+=======
+      `Another t3 at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
     );
   }
   if (installed.onPath) return yield* Console.log("Run `vibecodinger` to get started.");
@@ -240,6 +253,7 @@ const SKIPPED_ARGUMENTS = new Set([
   "--completions",
   // Scripts and machine-readable output; a prompt would stall them or corrupt their output.
   "--json",
+  "--token-only",
   "--yes",
   "-y",
 ]);

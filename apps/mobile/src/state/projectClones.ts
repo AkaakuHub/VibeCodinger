@@ -3,10 +3,15 @@ import { parseScopedProjectKey, scopedProjectKey } from "@vibecodinger/client-ru
 import type {
   EnvironmentId,
   ProjectCloneSnapshot,
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
+=======
+  ProjectId,
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
   ScopedProjectRef,
 } from "@vibecodinger/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import { appAtomRegistry } from "./atom-registry";
 import { serverEnvironment } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
 
@@ -48,4 +53,30 @@ const projectCloneAtom = Atom.family((key: string) => {
 
 export function useProjectClone(ref: ScopedProjectRef | null): ProjectCloneState {
   return useAtomValue(ref === null ? EMPTY_CLONE_ATOM : projectCloneAtom(scopedProjectKey(ref)));
+}
+
+export function waitForHandoffClone(environmentId: EnvironmentId, projectId: ProjectId) {
+  const atom = sourceControlEnvironment.projectClones({ environmentId, input: {} });
+  return new Promise<ProjectCloneSnapshot | null>((resolve) => {
+    let unsubscribe: (() => void) | undefined;
+    let settled = false;
+    const read = () => appAtomRegistry.get(atom);
+    // The start reply follows server registration, but the cached stream value can predate it.
+    const cached = read();
+    appAtomRegistry.refresh(atom);
+    const check = (result: ReturnType<typeof read>) => {
+      if (settled || result === cached || result.waiting || result._tag === "Initial") return;
+      const clone =
+        result._tag === "Success"
+          ? result.value.find((candidate) => candidate.projectId === projectId)
+          : undefined;
+      if (clone?.phase === "running") return;
+      settled = true;
+      unsubscribe?.();
+      resolve(clone ?? null);
+    };
+    unsubscribe = appAtomRegistry.subscribe(atom, check);
+    if (settled) unsubscribe();
+    else check(read());
+  });
 }

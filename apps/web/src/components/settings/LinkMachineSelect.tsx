@@ -47,7 +47,11 @@ export function LinkMachineBadge({ machine }: { readonly machine: LinkableMachin
   if (machine.connected) return null;
   return (
     <Badge variant="outline" size="sm">
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
       {machine.connectOnly ? VIBECODINGER_CONNECT_NAME : gt("Not connected")}
+=======
+      {machine.connectOnly ? T3_CONNECT_NAME : gt`Not connected`}
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
     </Badge>
   );
 }
@@ -90,10 +94,10 @@ export function LinkMachineSelect({
         <SelectTrigger aria-labelledby={labelId}>
           <SelectValue>
             {(selected: string | null) => {
-              if (selected === ANOTHER_ADDRESS) return gt("Another address…");
+              if (selected === ANOTHER_ADDRESS) return gt`Another address…`;
               const machine = machines.find((candidate) => candidate.environmentId === selected);
               return machine === undefined ? (
-                gt("Choose a machine")
+                gt`Choose a machine`
               ) : (
                 <MachineName machine={machine} />
               );

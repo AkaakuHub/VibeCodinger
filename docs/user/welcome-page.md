@@ -2,6 +2,7 @@
 
 The Welcome page runs on a fresh local installation to help you verify an agent, optionally import existing projects and conversations, and connect the mobile app. Only one ready agent is required to start.
 
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
 To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
 
@@ -16,6 +17,11 @@ If T3 Code cannot confirm the workspace during startup, it shows
 If T3 Code cannot read your saved settings, it shows **Could not read settings**.
 Select **Retry** after storage becomes available. Setup does not replace
 unreadable settings with defaults.
+=======
+- Reopen it anytime from **Settings → About → Welcome page → Open**.
+- To import more projects later, open **Settings → Projects → Import projects and their threads**. It scans the environment shown there and opens the full project list; pick another environment in Settings to import from it.
+- Hosted `app.t3.codes` skips this page and prompts you to sign in to T3 Connect and run `t3 connect` on your computer instead.
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
 
 ## Agents
 

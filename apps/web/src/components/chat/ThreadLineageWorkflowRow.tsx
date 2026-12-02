@@ -5,12 +5,17 @@ import {
 } from "@vibecodinger/client-runtime/state/subagentRuntime";
 import type { SideThreadOpenIntent } from "@vibecodinger/client-runtime/side-thread";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
 import type {
   ProviderDriverKind,
   ProviderInstanceId,
   ServerProvider,
 } from "@vibecodinger/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
+=======
+import type { ProviderDriverKind, ProviderInstanceId, ServerProvider } from "@vibecodinger/contracts";
+import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
 import { ChevronDownIcon, SquareIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -47,12 +52,12 @@ function phaseElapsed(phase: SubagentWorkflowGroup["phases"][number]) {
 }
 
 const PHASE_STATUS_LABEL = {
-  running: msg("running", { $context: "workflow phase status" }),
-  failed: msg("failed", { $context: "workflow phase status" }),
-  stopped: msg("stopped", { $context: "workflow phase status" }),
-  done: msg("done", { $context: "workflow phase status" }),
-  "not started": msg("not started", { $context: "workflow phase status" }),
-} satisfies Record<ReturnType<typeof phaseStatusLabel>, string>;
+  running: msg({ context: "workflow phase status" })`running`,
+  failed: msg({ context: "workflow phase status" })`failed`,
+  stopped: msg({ context: "workflow phase status" })`stopped`,
+  done: msg({ context: "workflow phase status" })`done`,
+  "not started": msg({ context: "workflow phase status" })`not started`,
+} satisfies Record<ReturnType<typeof phaseStatusLabel>, string | Msg>;
 
 function phaseStatusLabel(phase: SubagentWorkflowGroup["phases"][number]) {
   if (phase.state === "running") return "running";
@@ -94,7 +99,7 @@ function WorkflowMemberRow({
           render={
             <ThreadDetailsControl
               part="row"
-              aria-label={gt("Open {title} chat", { title: member.title })}
+              aria-label={gt`Open ${{ title: member.title }} chat`}
               disabled={!canOpen}
               {...(canOpen ? trigger((intent) => onOpen(threadId, intent)) : {})}
             />
@@ -179,7 +184,7 @@ export function ThreadLineageWorkflowRow({
                   variant="ghost"
                   part="icon"
                   tone="destructive"
-                  aria-label={gt("Stop workflow {label}", { label })}
+                  aria-label={gt`Stop workflow ${{ label }}`}
                   disabled={stopDisabled}
                   onClick={onStop}
                 />
@@ -205,9 +210,7 @@ export function ThreadLineageWorkflowRow({
           variant="ghost"
           part="secondary"
           aria-expanded={expanded}
-          aria-label={
-            expanded ? gt("Collapse {label}", { label }) : gt("Expand {label}", { label })
-          }
+          aria-label={expanded ? gt`Collapse ${{ label }}` : gt`Expand ${{ label }}`}
           onClick={() => setExpanded((value) => !value)}
         >
           <ChevronDownIcon
@@ -232,14 +235,8 @@ export function ThreadLineageWorkflowRow({
                   expanded={open}
                   aria-label={
                     open
-                      ? gt("Collapse {title} phase, {status}", {
-                          title: phase.title,
-                          status: m(PHASE_STATUS_LABEL[status]),
-                        })
-                      : gt("Expand {title} phase, {status}", {
-                          title: phase.title,
-                          status: m(PHASE_STATUS_LABEL[status]),
-                        })
+                      ? gt`Collapse ${{ title: phase.title }} phase, ${{ status: m(PHASE_STATUS_LABEL[status]) }}`
+                      : gt`Expand ${{ title: phase.title }} phase, ${{ status: m(PHASE_STATUS_LABEL[status]) }}`
                   }
                   onClick={() => setPhaseOpen((phases) => new Map(phases).set(phase.index, !open))}
                   accessory={
@@ -250,10 +247,13 @@ export function ThreadLineageWorkflowRow({
                         </SectionHeaderStatus>
                       ) : null}
                       <span className="shrink-0 text-2xs font-normal tabular-nums">
-                        {gt(
-                          "{count, plural, one {{settled}/{count} agent} other {{settled}/{count} agents}}",
-                          { count: phase.members.length, settled: phase.settledCount },
-                        )}
+                        {gt`${plural(
+                          { count: phase.members.length },
+                          {
+                            one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agent`,
+                            other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} agents`,
+                          },
+                        )}`}
                       </span>
                       <span className="shrink-0 text-2xs font-normal tabular-nums empty:hidden">
                         <AgentElapsed agent={phaseElapsed(phase)} />

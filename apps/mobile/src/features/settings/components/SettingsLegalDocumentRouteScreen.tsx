@@ -33,11 +33,11 @@ export function SettingsLegalDocumentRouteScreen({
   const headerOptions = (
     <SheetHeader
       title={documentName}
-      accessibilityLabel={gt("Close legal document")}
+      accessibilityLabel={gt`Close legal document`}
       onClose={() => navigation.goBack()}
       actions={[
         {
-          accessibilityLabel: gt("Open legal documents in external browser"),
+          accessibilityLabel: gt`Open legal documents in external browser`,
           icon: "safari",
           onPress: () => void tryOpenExternalUrl(safeExternalUrl),
         },
@@ -61,8 +61,13 @@ export function SettingsLegalDocumentRouteScreen({
             weight="regular"
           />
           <View className="items-center gap-2">
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
             <Text className="text-center font-vc-bold text-lg text-foreground">
               {gt("Couldn't load the {document}", { document: documentName.toLowerCase() })}
+=======
+            <Text className="text-center font-t3-bold text-lg text-foreground">
+              {gt`Couldn't load the ${{ document: documentName.toLowerCase() }}`}
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
             </Text>
             <Text selectable className="text-center text-sm leading-normal text-foreground-muted">
               {loadError}
@@ -70,7 +75,7 @@ export function SettingsLegalDocumentRouteScreen({
           </View>
           <View className="w-full max-w-[320px] gap-2">
             <Button
-              label={gt("Try Again")}
+              label={gt`Try Again`}
               tone="contrast"
               fullWidth
               onPress={() => {
@@ -133,14 +138,12 @@ export function SettingsLegalDocumentRouteScreen({
         }}
         onError={(event) => {
           setLoadProgress(0);
-          setLoadError(event.nativeEvent.description || gt("The page could not be loaded."));
+          setLoadError(event.nativeEvent.description || gt`The page could not be loaded.`);
         }}
         onHttpError={(event) => {
           if (!isLegalDocumentUrl(event.nativeEvent.url)) return;
           setLoadProgress(0);
-          setLoadError(
-            gt("The server returned status {status}.", { status: event.nativeEvent.statusCode }),
-          );
+          setLoadError(gt`The server returned status ${{ status: event.nativeEvent.statusCode }}.`);
         }}
         renderLoading={() => (
           <View className="absolute inset-0 items-center justify-center bg-sheet">
