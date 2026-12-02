@@ -4,18 +4,25 @@ import {
   pullRequestLinkProject,
   resolveLinkPullRequestInput,
 } from "@vibecodinger/client-runtime/pull-request-link-input";
+import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
 import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import { msg, T, useGT } from "gt-react";
+=======
+import { settlePromise, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import { msg, T, useGT, useMessages } from "gt-react";
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
 import { useRef, useState } from "react";
 import { m } from "~/i18n/messages";
 
 import { useProjects, useThreadShell } from "~/state/entities";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { registerThreadOverlay } from "../chat/threadOverlayRetention";
 import { Atom } from "effect/reactivity";
 import { Button } from "../ui/button";
 import {
@@ -35,8 +42,17 @@ const linkPullRequestDialogThreadAtom = Atom.make<ScopedThreadRef | null>(null).
   Atom.withLabel("pull-requests:link-dialog-thread"),
 );
 
+registerThreadOverlay((threadKey) => {
+  const current = appAtomRegistry.get(linkPullRequestDialogThreadAtom);
+  if (current !== null && scopedThreadKey(current) !== threadKey) {
+    appAtomRegistry.set(linkPullRequestDialogThreadAtom, null);
+  }
+});
+
 export function openLinkPullRequestDialog(threadRef: ScopedThreadRef): void {
-  appAtomRegistry.set(linkPullRequestDialogThreadAtom, threadRef);
+  const current = appAtomRegistry.get(linkPullRequestDialogThreadAtom);
+  if (current !== null && scopedThreadKey(current) === scopedThreadKey(threadRef)) return;
+  appAtomRegistry.set(linkPullRequestDialogThreadAtom, { ...threadRef });
 }
 
 interface LinkPullRequestDialogProps {
@@ -57,7 +73,9 @@ export function LinkPullRequestDialogHost() {
       threadRef={threadRef}
       projectId={thread?.projectId ?? null}
       onOpenChange={(open) => {
-        if (!open) appAtomRegistry.set(linkPullRequestDialogThreadAtom, null);
+        if (!open && appAtomRegistry.get(linkPullRequestDialogThreadAtom) === threadRef) {
+          appAtomRegistry.set(linkPullRequestDialogThreadAtom, null);
+        }
       }}
     />
   );
@@ -70,6 +88,7 @@ function LinkPullRequestDialog({
   onOpenChange,
 }: LinkPullRequestDialogProps) {
   const gt = useGT();
+  const resolveMessage = useMessages();
   const inputRef = useRef<HTMLInputElement>(null);
   const submittingRef = useRef(false);
   const [reference, setReference] = useState("");
@@ -94,11 +113,14 @@ function LinkPullRequestDialog({
     }
   }
 
-  const resolved = resolveLinkPullRequestInput({
-    reference,
-    project: ownProject,
-    hasProject: (reference) => linking.canLink(reference.url),
-  });
+  const resolved = resolveLinkPullRequestInput(
+    {
+      reference,
+      project: ownProject,
+      hasProject: (reference) => linking.canLink(reference.url),
+    },
+    resolveMessage,
+  );
 
   const submit = async () => {
     if (submittingRef.current) return;
@@ -123,9 +145,9 @@ function LinkPullRequestDialog({
   const validation = !dirty
     ? null
     : reference.trim().length === 0
-      ? gt("Paste a pull request URL or enter 123 / #123.")
+      ? gt`Paste a pull request URL or enter 123 / #123.`
       : resolved === null
-        ? gt("Use a pull request URL, 123, or #123.")
+        ? gt`Use a pull request URL, 123, or #123.`
         : "error" in resolved
           ? resolved.error
           : null;
@@ -147,7 +169,7 @@ function LinkPullRequestDialog({
         <DialogPanel>
           <Input
             ref={inputRef}
-            placeholder={gt("Pull request URL or #42")}
+            placeholder={gt`Pull request URL or #42`}
             value={reference}
             readOnly={pending}
             onChange={(event) => {
@@ -192,7 +214,7 @@ function LinkPullRequestDialog({
             onClick={() => void submit()}
             disabled={pending || resolved === null || "error" in resolved}
           >
-            {pending ? gt("Linking...") : gt("Link", { $context: "verb, button" })}
+            {pending ? gt`Linking...` : gt({ context: "verb, button" })`Link`}
           </Button>
         </DialogFooter>
       </DialogPopup>

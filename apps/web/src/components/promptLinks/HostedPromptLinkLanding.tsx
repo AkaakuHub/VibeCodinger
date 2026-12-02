@@ -6,7 +6,7 @@ import {
 import { parseNewThreadLink, parseThreadLinkPrompt } from "@vibecodinger/shared/promptLinksCopy";
 import { useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -71,9 +71,7 @@ function summarize(
       value: {
         ...PROMPT_HEADER,
         prompt: link.value.prompt,
-        details: [
-          resolve(msg("Pull request {pullRequest}", { pullRequest: `${owner}/${name}#${number}` })),
-        ],
+        details: [resolve(msg`Pull request ${{ pullRequest: `${owner}/${name}#${number}` }}`)],
       },
     };
   }
@@ -85,14 +83,10 @@ function summarize(
       prompt: link.value.prompt,
       details: [
         repository
-          ? resolve(
-              msg("Repository {repository}", {
-                repository: `${repository.owner}/${repository.name}`,
-              }),
-            )
+          ? resolve(msg`Repository ${{ repository: `${repository.owner}/${repository.name}` }}`)
           : resolve(msg("No project")),
         ...(provider
-          ? [resolve(msg("Model {model}", { model: model ? `${provider} ${model}` : provider }))]
+          ? [resolve(msg`Model ${{ model: model ? `${provider} ${model}` : provider }}`)]
           : []),
       ],
     },
@@ -156,7 +150,7 @@ function HostedPromptLinkLanding({
   if (!summary.ok) {
     return (
       <StandalonePage>
-        <StandalonePageHeader title={gt("Could not open the link")} description={summary.error} />
+        <StandalonePageHeader title={gt`Could not open the link`} description={summary.error} />
       </StandalonePage>
     );
   }
@@ -171,10 +165,18 @@ function HostedPromptLinkLanding({
             <T>This prompt had hidden characters, it may be malicious</T>
           </AlertTitle>
           <AlertDescription>
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
             {gt(
               "{count, plural, one {VibeCodinger removed {count} hidden character. Read the prompt before you send it.} other {VibeCodinger removed {count} hidden characters. Read the prompt before you send it.}}",
+=======
+            {gt`${plural(
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
               { count: prompt.hiddenCharacters },
-            )}
+              {
+                one: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+                other: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+              },
+            )}`}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -188,7 +190,7 @@ function HostedPromptLinkLanding({
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
         <Button render={<a href={deepLink} />} onClick={() => onChoose("app", remember)}>
-          {onPhone ? gt("Open in app") : gt("Open in desktop app")}
+          {onPhone ? gt`Open in app` : gt`Open in desktop app`}
         </Button>
         {canContinue ? (
           <Button variant="outline" onClick={() => onChoose("browser", remember)}>

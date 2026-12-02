@@ -131,8 +131,13 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
             title={gt("Pull requests unavailable")}
             error={gt("Update this environment's VibeCodinger server to browse pull requests.")}
+=======
+            title={gt`Pull requests unavailable`}
+            error={gt`Update this environment's T3 Code server to browse pull requests.`}
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
           />
         );
       }
@@ -189,8 +194,13 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
             title={gt("Issues unavailable")}
             error={gt("Update this environment's VibeCodinger server to browse issues.")}
+=======
+            title={gt`Issues unavailable`}
+            error={gt`Update this environment's T3 Code server to browse issues.`}
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
           />
         );
       }

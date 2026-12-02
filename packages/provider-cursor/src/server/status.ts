@@ -26,7 +26,7 @@ import {
 import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";
 
 const CURSOR_PRESENTATION = {
-  displayName: "Cursor",
+  displayName: "Grok Build",
   supportsConversationRollback: true,
   showInteractionModeToggle: true,
 } as const;
@@ -53,7 +53,11 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
         message: "Cursor is disabled in VibeCodinger settings.",
+=======
+        message: "Grok Build is disabled in T3 Code settings.",
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
       },
     });
   }
@@ -195,10 +199,10 @@ function cursorSdkAuth(user: SDKUser | undefined, type: "api-key" | "browser"): 
     type,
     label:
       type === "browser"
-        ? "Cursor account"
+        ? "Grok Build account"
         : apiKeyName
-          ? `Cursor API key (${apiKeyName})`
-          : "Cursor API key",
+          ? `Grok Build API key (${apiKeyName})`
+          : "Grok Build API key",
     ...(email ? { email } : {}),
   };
 }
@@ -269,7 +273,11 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
         message: "Cursor is disabled in VibeCodinger settings.",
+=======
+        message: "Grok Build is disabled in T3 Code settings.",
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
       },
     });
   }
@@ -286,7 +294,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       },
     });
   }
@@ -315,13 +323,18 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     if (failure.authenticationFailure) {
       message =
         authenticationType === "browser"
-          ? "Cursor sign-in expired or was rejected. Sign in again in provider settings."
+          ? "Grok Build sign-in expired or was rejected. Sign in again in provider settings."
           : "Cursor SDK authentication failed. Check CURSOR_API_KEY.";
     } else if (failure.planRequired) {
       message =
         authenticationType === "browser"
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
           ? "Cursor needs a paid plan to run in VibeCodinger. Upgrade this account or sign in with a different one."
           : "Cursor needs a paid plan to run in VibeCodinger. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
+=======
+          ? "Grok Build needs a paid plan to run in T3 Code. Upgrade this account or sign in with a different one."
+          : "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
     }
     return buildServerProvider({
       presentation: CURSOR_PRESENTATION,

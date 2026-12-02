@@ -77,6 +77,7 @@ export type VibeCodingerMcpToolSummaryAction =
   | "list-thread-issues"
   | "read-pr"
   | "list-repo-prs"
+  | "search-repo-prs"
   | "create-pr"
   | "update-pr"
   | "respond-pr"
@@ -115,7 +116,17 @@ const VIBECODINGER_MCP_SERVER_ALIASES = new Set([
   "vibe_codinger_direct",
 ]);
 
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab:packages/shared/src/vibeCodingerMcpToolPresentation.ts
 const VIBECODINGER_MCP_TOOLS: Readonly<Record<string, VibeCodingerMcpToolDefinition>> = {
+=======
+const PULL_REQUEST_SEARCH = tool(
+  ["Search", "Searching", "Searched", "pull requests"],
+  "search-repo-prs",
+  "pull-request",
+);
+
+const T3_MCP_TOOLS: Readonly<Record<string, T3McpToolDefinition>> = {
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791:packages/shared/src/t3McpToolPresentation.ts
   link_pull_request: tool(
     ["Link", "Linking", "Linked", "a pull request"],
     "link-pr",
@@ -404,7 +415,15 @@ const VIBECODINGER_MCP_TOOLS: Readonly<Record<string, VibeCodingerMcpToolDefinit
     ["Read", "Reading", "Read", "environment preferences"],
     "environment-read",
   ),
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab:packages/shared/src/vibeCodingerMcpToolPresentation.ts
   vc_environment_links: tool(
+=======
+  t3_thread_handoff: tool(
+    ["Ask", "Asking", "Asked", "to move this thread to another environment"],
+    "thread-update",
+  ),
+  t3_environment_links: tool(
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791:packages/shared/src/t3McpToolPresentation.ts
     ["List", "Listing", "Listed", "linked environments"],
     "environment-links",
   ),
@@ -420,6 +439,7 @@ const VIBECODINGER_MCP_TOOLS: Readonly<Record<string, VibeCodingerMcpToolDefinit
     ["Update", "Updating", "Updated", "environment preferences"],
     "environment-update",
   ),
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab:packages/shared/src/vibeCodingerMcpToolPresentation.ts
   vc_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
   vc_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
   vc_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
@@ -430,6 +450,22 @@ const VIBECODINGER_MCP_TOOLS: Readonly<Record<string, VibeCodingerMcpToolDefinit
   vc_project_delete: tool(["Delete", "Deleting", "Deleted", "a project"], "project-delete"),
   vc_project_clone: tool(["Clone", "Cloning", "Cloned", "a repository"], "project-clone"),
   vc_attachment_prepare_upload: tool(
+=======
+  t3_theme_read: tool(["Read", "Reading", "Read", "themes"], "theme-read"),
+  t3_theme_set: tool(["Set", "Setting", "Set", "the theme"], "theme-set"),
+  t3_thread_launch: tool(["Launch", "Launching", "Launched", "a project thread"], "thread-create"),
+  t3_thread_import: tool(
+    ["Import", "Importing", "Imported", "a thread from another environment"],
+    "thread-create",
+  ),
+  t3_project_list: tool(["List", "Listing", "Listed", "projects"], "project-list"),
+  t3_project_read: tool(["Read", "Reading", "Read", "a project"], "project-read"),
+  t3_project_create: tool(["Register", "Registering", "Registered", "a project"], "project-create"),
+  t3_project_update: tool(["Update", "Updating", "Updated", "a project"], "project-update"),
+  t3_project_delete: tool(["Delete", "Deleting", "Deleted", "a project"], "project-delete"),
+  t3_project_clone: tool(["Clone", "Cloning", "Cloned", "a repository"], "project-clone"),
+  t3_attachment_prepare_upload: tool(
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791:packages/shared/src/t3McpToolPresentation.ts
     ["Prepare", "Preparing", "Prepared", "an attachment upload"],
     "attachment-prepare",
   ),
@@ -525,10 +561,22 @@ const ACTION_TOOLS: Readonly<Record<string, (action: string) => string | undefin
 export function resolveVibeCodingerMcpToolDefinition(
   toolName: string | null | undefined,
   input?: unknown,
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab:packages/shared/src/vibeCodingerMcpToolPresentation.ts
 ): VibeCodingerMcpToolDefinition | null {
   const name = toolName == null ? null : resolveVibeCodingerMcpToolName(toolName);
   if (name === null || !Object.hasOwn(VIBECODINGER_MCP_TOOLS, name)) return null;
   const action = asSummaryInput(input)?.action;
+=======
+): T3McpToolDefinition | null {
+  const name = toolName == null ? null : resolveT3McpToolName(toolName);
+  if (name === null || !Object.hasOwn(T3_MCP_TOOLS, name)) return null;
+  const fields = asSummaryInput(input);
+  if (name === "pull_request_list") {
+    const query = fields?.query ?? asSummaryInput(fields?.args)?.query;
+    if (typeof query === "string" && query.trim() !== "") return PULL_REQUEST_SEARCH;
+  }
+  const action = fields?.action;
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791:packages/shared/src/t3McpToolPresentation.ts
   const actionTool = typeof action === "string" ? ACTION_TOOLS[name]?.(action) : undefined;
   return actionTool !== undefined && Object.hasOwn(VIBECODINGER_MCP_TOOLS, actionTool)
     ? VIBECODINGER_MCP_TOOLS[actionTool]!

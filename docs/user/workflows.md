@@ -54,7 +54,26 @@ vibecodinger workflow store list
 vibecodinger workflow store set <key> '<json>'
 ```
 
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
 Every start needs a `--key`: starting twice with the same key returns the same run — even after a version bump — so retries do not duplicate work. Use `signal` with `--run` and `--wait` to answer a question or wake a run, or with `--workflow` and `--channel` to wake whichever run waits on that channel. A signal for a question that is no longer open is kept for a later wait rather than refused, so check `vibecodinger workflow questions` first. Use `store` to read or change state kept between runs.
+=======
+- `--key` deduplicates starts across retries and version bumps.
+- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default).
+- `withdraw` cancels an open question so `ask` returns `None`.
+- `store` reads/writes shared state persisted between runs.
+
+## Questions, tags, and subjects
+
+- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `t3 workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
+- **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt` and `answeredBy`.
+- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `t3 workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
+
+## Concurrency limits
+
+- **Whole-workflow cap**: Set `concurrency: 4` in workflow options.
+- **Step pools**: Wrap a section in `within("builders", { limit: 4 }, ...)` (`limit: 1` acts as a lock). Waiting runs show as **Queued** in FIFO order; resumed runs re-acquire their pools first.
+- Avoid nesting `within` on the same pool name (or a workflow's own concurrency pool), and avoid holding a lock across `invoke` if the child needs the same pool. Step names starting with `@pool:` are reserved.
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
 
 ## Triggers
 

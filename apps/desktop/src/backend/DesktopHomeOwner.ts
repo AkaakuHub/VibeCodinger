@@ -108,6 +108,7 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
       if (owner.serviceManaged) {
         return owner.serverVersion
           ? m(
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
               msg(
                 "The VibeCodinger background service is using this data directory (PID {pid}, port {port}, version {version}). Stop it with `vibecodinger service uninstall`, passing `--base-dir` with this data directory, and reopen VibeCodinger. You can also set a separate VIBECODINGER_HOME and pair with the running server.",
               ),
@@ -118,10 +119,17 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
                 "The VibeCodinger background service is using this data directory (PID {pid}, port {port}). Stop it with `vibecodinger service uninstall`, passing `--base-dir` with this data directory, and reopen VibeCodinger. You can also set a separate VIBECODINGER_HOME and pair with the running server.",
               ),
               variables,
+=======
+              msg`The T3 Code background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+            )
+          : m(
+              msg`The T3 Code background service is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). Stop it with \`t3 service uninstall\`, passing \`--base-dir\` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
             );
       }
       return owner.serverVersion
         ? m(
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
             msg(
               "Another VibeCodinger server (for example `vibecodinger serve`, or one started over SSH) is using this data directory (PID {pid}, port {port}, version {version}). If a VibeCodinger app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen VibeCodinger. You can also set a separate VIBECODINGER_HOME and pair with the running server.",
             ),
@@ -132,6 +140,12 @@ export const homeOwnedMessage = (owner: Option.Option<HomeOwner>): string =>
               "Another VibeCodinger server (for example `vibecodinger serve`, or one started over SSH) is using this data directory (PID {pid}, port {port}). If a VibeCodinger app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen VibeCodinger. You can also set a separate VIBECODINGER_HOME and pair with the running server.",
             ),
             variables,
+=======
+            msg`Another T3 Code server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}, version ${{ version: variables.version }}). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+          )
+        : m(
+            msg`Another T3 Code server (for example \`t3 serve\`, or one started over SSH) is using this T3 home (PID ${{ pid: variables.pid }}, port ${{ port: variables.port }}). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.`,
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
           );
     },
   });

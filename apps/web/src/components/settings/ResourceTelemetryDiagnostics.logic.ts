@@ -1,8 +1,13 @@
+<<<<<<< a3b14720e0221635aff822b577f71c64b42b35ab
 import type {
   ResourceTelemetryProcess,
   ResourceTelemetrySourceStatus,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { ResourceTelemetryProcess, ResourceTelemetrySourceStatus } from "@vibecodinger/contracts";
+import { msg, plural, part } from "gt-react";
+>>>>>>> 20b6128b5856e691c3c243b80bdd871030533791
 
 import { m, type MessageResolver } from "../../i18n/messages";
 
@@ -72,17 +77,16 @@ export function formatCpuTime(seconds: number, resolve: MessageResolver = m): st
   // Pick the unit after rounding so 59.97 seconds never renders as "60s".
   const shortSeconds = format(seconds);
   if (Number(shortSeconds) < 60) {
-    return resolve(msg("{value}s", { value: shortSeconds, $context: "CPU time in seconds" }));
+    return resolve(msg({ context: "CPU time in seconds" })`${{ value: shortSeconds }}s`);
   }
   const shortMinutes = format(seconds / 60);
   if (Number(shortMinutes) < 60) {
-    return resolve(msg("{value}m", { value: shortMinutes, $context: "CPU time in minutes" }));
+    return resolve(msg({ context: "CPU time in minutes" })`${{ value: shortMinutes }}m`);
   }
   return resolve(
-    msg("{value}h", {
-      value: (seconds / 3_600).toFixed(2).replace(/\.0+$/, ""),
-      $context: "CPU time in hours",
-    }),
+    msg({
+      context: "CPU time in hours",
+    })`${{ value: (seconds / 3_600).toFixed(2).replace(/\.0+$/, "") }}h`,
   );
 }
 
@@ -90,16 +94,16 @@ export function formatSamplingStatus(intervalMs: number, resolve: MessageResolve
   // The server reports 0 while the native monitor is idle and samples only on request.
   if (intervalMs <= 0) return resolve(msg("Sampling on demand"));
   if (intervalMs < 1_000) {
-    return resolve(msg("Sampling every {ms} ms", { ms: Math.round(intervalMs) }));
+    return resolve(msg`Sampling every ${{ ms: Math.round(intervalMs) }} ms`);
   }
   const seconds = intervalMs / 1_000;
   return resolve(
-    msg(
-      "{count, plural, one {Sampling every {seconds} second} other {Sampling every {seconds} seconds}}",
+    msg`${plural(
+      { count: seconds },
       {
-        count: seconds,
-        seconds: seconds.toLocaleString(undefined, { maximumFractionDigits: 1 }),
+        one: part`Sampling every ${{ seconds: seconds.toLocaleString(undefined, { maximumFractionDigits: 1 }) }} second`,
+        other: part`Sampling every ${{ seconds: seconds.toLocaleString(undefined, { maximumFractionDigits: 1 }) }} seconds`,
       },
-    ),
+    )}`,
   );
 }
