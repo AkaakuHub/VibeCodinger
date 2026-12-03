@@ -27,6 +27,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
+import * as ToolFailures from "../mcp/ToolFailures.ts";
 import * as Threads from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as Projects from "../project/ProjectService.ts";
@@ -311,6 +312,7 @@ const harness = Effect.gen(function* () {
           ]),
         }),
         SecureRandom.layerWebCrypto,
+        ToolFailures.layer,
       ),
     ),
     Layer.provideMerge(SqlitePersistence.layerMemory),
@@ -436,12 +438,45 @@ it.effect("scrubs private values before storing feedback", () =>
       expect(closed).toMatchObject({ feedbackStatus: "cancelled", preview: card.preview });
       expect(closed.conversationTrace).toBeUndefined();
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
       yield* feedback.submit({ ...input, subject: "vibecodinger thread show" }, fromThread);
       yield* feedback.submit({ ...input, subject: " general " }, { source: "cli" });
       yield* feedback.submit(
         { ...input, subject: "mcp__vibe_codinger__vc_thread_read" },
         fromThread,
       );
+=======
+      yield* Ref.set(telemetry, true);
+      const sent = yield* feedback.submit({ ...input, subject: "t3 thread show" }, fromThread);
+      expect("sent" in sent && sent.sent).toBe(true);
+      expect(yield* Ref.get(events)).toEqual([
+        [
+          "agent.feedback",
+          {
+            kind: "bug",
+            subject: "t3 thread show",
+            userRequested: false,
+            trace: null,
+            source: "mcp",
+            provider: "codex",
+            model: "gpt-5.5",
+          },
+        ],
+      ]);
+      // Not a T3 tool or command, so filed under general: the agent's word for it is not sent.
+      yield* feedback.submit({ ...input, subject: "agent-device" }, { source: "cli" });
+      expect((yield* Ref.get(events))[1]).toEqual([
+        "agent.feedback",
+        {
+          kind: "bug",
+          subject: "general",
+          userRequested: false,
+          trace: null,
+          source: "cli",
+        },
+      ]);
+      yield* feedback.submit({ ...input, subject: "mcp__t3_code__t3_thread_read" }, fromThread);
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
       // Codex's second server, for T3 tools kept out of Code Mode, in both of its forms.
       for (const subject of [
         "vibe-codinger-direct.vc_thread_read",
@@ -456,13 +491,71 @@ it.effect("scrubs private values before storing feedback", () =>
           threadId,
         })),
       ).toEqual([
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
         { subject: "vc_thread_read", userRequested: false, sent: false, threadId: null },
         { subject: "vc_thread_read", userRequested: false, sent: false, threadId: null },
         { subject: "vc_thread_read", userRequested: false, sent: false, threadId },
         { subject: "general", userRequested: false, sent: false, threadId: null },
         { subject: "vibecodinger thread show", userRequested: false, sent: false, threadId },
         { subject: "vc_thread_read", userRequested: true, sent: false, threadId },
+=======
+        // The same problem again within a day stays on this machine.
+        { subject: "t3_thread_read", userRequested: false, sent: false, threadId: null },
+        { subject: "t3_thread_read", userRequested: false, sent: false, threadId: null },
+        { subject: "t3_thread_read", userRequested: false, sent: true, threadId },
+        { subject: "general", userRequested: false, sent: true, threadId: null },
+        { subject: "t3 thread show", userRequested: false, sent: true, threadId },
+        { subject: "t3_thread_read", userRequested: true, sent: false, threadId },
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
       ]);
+    }).pipe(Effect.provide(layer));
+  }),
+);
+
+it.effect("names the failed call a report follows, and sends each problem once a day", () =>
+  Effect.gen(function* () {
+    const { runId, events, cards, layer } = yield* harness;
+    yield* Effect.gen(function* () {
+      const feedback = yield* Feedback.FeedbackService;
+      const failures = yield* ToolFailures.ToolFailures;
+      const sentCodes = Ref.get(events).pipe(
+        Effect.map((rows) =>
+          rows.map(([, properties]) => (properties as { errorCode?: string }).errorCode),
+        ),
+      );
+      const report = feedback
+        .submit(input, fromThread)
+        .pipe(Effect.map((stored) => "sent" in stored && stored.sent));
+
+      failures.note(threadId, "t3_thread_read", "thread_not_found", 0);
+      expect(yield* report).toBe(true);
+      // The agent's kind does not make a new problem, and neither does a new turn.
+      expect(yield* feedback.submit({ ...input, kind: "confusing" }, fromThread)).toMatchObject({
+        sent: false,
+      });
+      yield* Ref.set(runId, RunId.make("run:2"));
+      expect(yield* report).toBe(false);
+      expect(yield* sentCodes).toEqual(["thread_not_found"]);
+
+      // Another failure of the same tool is another problem.
+      failures.note(threadId, "t3_thread_read", "invalid_request", 0);
+      expect(yield* report).toBe(true);
+      // A failure too long ago is not what the report is about, and no failure is a problem too.
+      yield* TestClock.adjust(ToolFailures.TOOL_FAILURE_REPORT_WINDOW_MS + 1);
+      expect(yield* report).toBe(true);
+      expect(yield* sentCodes).toEqual(["thread_not_found", "invalid_request", undefined]);
+      yield* Ref.set(runId, RunId.make("run:3"));
+      expect(yield* report).toBe(false);
+
+      // A report the user approves is always sent, and carries no code.
+      yield* approved(cards, requested);
+      expect((yield* Ref.get(events)).at(-1)?.[1]).not.toHaveProperty("errorCode");
+
+      // A day on, each problem is sent again, so a fix shows as reports that stop.
+      yield* TestClock.adjust("24 hours");
+      yield* Ref.set(runId, RunId.make("run:4"));
+      expect(yield* report).toBe(true);
+      expect(yield* listFeedbackReports).toHaveLength(8);
     }).pipe(Effect.provide(layer));
   }),
 );
@@ -477,12 +570,15 @@ it.effect(
         const limited = Effect.flip(feedback.submit(input, fromThread)).pipe(
           Effect.map((error) => error._tag),
         );
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
         for (const subject of ["", "acme payments roadmap", "mcp__other__vc_thread_read"]) {
           const error = yield* Effect.flip(feedback.submit({ ...input, subject }, fromThread));
           expect(error.message).toBe(
             "Set subject to the exact tool name, the vibecodinger command, or `general`.",
           );
         }
+=======
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
         const refused = (report: Partial<typeof input>, caller: Feedback.FeedbackCaller) =>
           Effect.flip(feedback.submit({ ...input, ...report }, caller)).pipe(
             Effect.map((error) => error.message),

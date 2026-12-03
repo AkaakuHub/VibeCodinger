@@ -396,8 +396,47 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           NodePath.join(upgrade.target, "vibecodinger.exe"),
         );
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
         const again = await installOver({ script: "install.ps1", home, binDir });
         expect(again.code, again.output).toBe(0);
+=======
+      await NodeFSP.rm(link);
+      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
+      const overDesktop = await installOver({
+        script: "install.sh",
+        home: `${home}//`,
+        binDir: `${binDir}/`,
+      });
+      expect(overDesktop.code, overDesktop.output).toBe(0);
+      expect(await NodeFSP.readFile(link, "utf8")).toBe(
+        launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3")),
+      );
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("prints a shell-ready launcher command when another t3 runs first", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-shadow-"));
+    try {
+      const otherBin = NodePath.join(root, "old-bin");
+      const binDir = NodePath.join(root, "new bin");
+      await NodeFSP.mkdir(otherBin, { recursive: true });
+      await NodeFSP.writeFile(NodePath.join(otherBin, "t3"), "#!/bin/sh\n", { mode: 0o755 });
+      const shadowed = await installOver({
+        script: "install.sh",
+        home: NodePath.join(root, "home"),
+        binDir,
+        env: { HOME: root, PATH: `${otherBin}:${binDir}:/usr/bin:/bin` },
+      });
+      expect(shadowed.code, shadowed.output).toBe(0);
+      expect(shadowed.output).toContain(`so run '${binDir}/t3' to use this one.`);
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+});
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
 
         // Another vibecodinger first on PATH still runs, so the installer names this one in full.
         const otherBin = NodePath.join(root, "other");
