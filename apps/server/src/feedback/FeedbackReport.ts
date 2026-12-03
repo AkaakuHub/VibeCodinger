@@ -86,6 +86,10 @@ export const MAX_REPORTS_PER_TURN = 3;
 // Reports from no turn, such as `vibecodinger feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
+// One machine sends a problem (a subject and the failed call it follows) once in this long, so a
+// day's reports of a problem count machines. Repeats are kept here and not sent.
+export const REPEAT_REPORT_WINDOW_HOURS = 24;
+
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
   "FeedbackLimitError",
   { scope: Schema.Literals(["turn", "hour", "cards"]) },
@@ -201,9 +205,12 @@ export const VIBECODINGER_CLI_COMMANDS: ReadonlyArray<string> = [
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
 export const FEEDBACK_SUBJECT_MESSAGE =
   "Set subject to the exact tool name, the vibecodinger command, or `general`.";
 
+=======
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `vibe-codinger-direct` for T3 tools it keeps out of Code Mode.
 const VIBECODINGER_PREFIX =
@@ -220,9 +227,21 @@ export const resolveVibeCodingerToolName = (name: string, toolNames: ReadonlyArr
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
 /** The stored subject, or undefined when the value names no T3 tool, `vibecodinger` command, or `general`. */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
   if (subject === "general" || VIBECODINGER_CLI_COMMANDS.includes(subject)) return subject;
   return resolveVibeCodingerToolName(subject, toolNames);
+=======
+/**
+ * The stored subject: a T3 tool, a `t3` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
+export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
+  const subject = value.trim();
+  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveT3ToolName(subject, toolNames) ?? "general";
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
 };

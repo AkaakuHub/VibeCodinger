@@ -1,16 +1,24 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
+import * as Console from "effect/Console";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
+import { Command } from "effect/cli";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import { installCli, isForegroundProcStat, isForegroundPs, offerCliInstall } from "./install.ts";
+import {
+  installCli,
+  installCommand,
+  isForegroundProcStat,
+  isForegroundPs,
+  offerCliInstall,
+} from "./install.ts";
 
 const VERSION = packageJson.version;
 
@@ -200,6 +208,7 @@ it.layer(NodeServices.layer)("vibecodinger install", (it) => {
       }),
   );
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
   it.effect(
     "asks npx users without a vibecodinger command once per minor release and installs on yes",
     () =>
@@ -304,10 +313,64 @@ it.layer(NodeServices.layer)("vibecodinger install", (it) => {
         assert.equal(
           (yield* fs.readFileString(declined)).trim(),
           VERSION.split(".").slice(0, 2).join("."),
+=======
+  it.effect("prints a shell-ready launcher command when another t3 runs first", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, provide } = yield* setup;
+      const otherBin = path.join(root, "other-bin");
+      const newBin = path.join(root, "new bin");
+      yield* fs.makeDirectory(otherBin);
+      yield* fs.writeFileString(path.join(otherBin, "t3"), "", { mode: 0o755 });
+      const output: Array<string> = [];
+      yield* provide(Command.runWith(installCommand, { version: VERSION })([]), {
+        PATH: `${otherBin}:${newBin}`,
+        T3CODE_INSTALL_BIN_DIR: newBin,
+      }).pipe(
+        Effect.provideService(Console.Console, {
+          ...globalThis.console,
+          log: (...args: ReadonlyArray<unknown>) => {
+            output.push(args.join(" "));
+          },
+        }),
+      );
+      assert.include(output.join("\n"), `so run '${path.join(newBin, "t3")}' to use this one.`);
+    }),
+  );
+
+  it.effect("asks npx users without a t3 command once per minor release and installs on yes", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { root, npmPackage, runtimeDir, executable, link, provide } = yield* setup;
+      let asked = 0;
+      const offer = (
+        answer: boolean | undefined | Effect.Effect<boolean>,
+        options: {
+          readonly args?: ReadonlyArray<string>;
+          readonly env?: NodeJS.ProcessEnv;
+          readonly interactive?: boolean;
+          readonly foreground?: boolean;
+        } = {},
+      ) =>
+        provide(
+          offerCliInstall({
+            args: options.args ?? ["connect"],
+            interactive: options.interactive ?? true,
+            foreground: Effect.succeed(options.foreground ?? true),
+            confirm: Effect.andThen(
+              Effect.sync(() => (asked += 1)),
+              Effect.isEffect(answer) ? answer : Effect.succeed(answer),
+            ),
+          }),
+          options.env,
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
         );
         yield* offer(true);
         assert.equal(asked, 1);
 
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
         yield* fs.remove(declined);
         yield* fs.remove(link);
         const waiting = yield* Deferred.make<void>();
@@ -320,6 +383,99 @@ it.layer(NodeServices.layer)("vibecodinger install", (it) => {
         assert.isTrue(yield* fs.exists(declined));
         assert.isFalse(yield* fs.exists(link));
       }),
+=======
+      // Scripts, CI, sudo, dumb terminals, background jobs, and help never ask.
+      yield* offer(false, { interactive: false });
+      yield* offer(false, { env: { CI: "true" } });
+      yield* offer(false, { env: { SUDO_USER: "theo" } });
+      yield* offer(false, { env: { TERM: "dumb" } });
+      yield* offer(false, { env: { npm_config_yes: "true" } });
+      yield* offer(false, { args: ["--completions", "zsh"] });
+      yield* offer(false, { foreground: false });
+      yield* offer(false, { args: ["connect", "--help"] });
+      yield* offer(false, { args: ["--log-level", "debug", "install"] });
+      yield* offer(false, { args: ["status", "--json"] });
+      yield* offer(false, { args: ["up", "--yes"] });
+      yield* offer(false, { args: ["status", "--json=true"] });
+      yield* offer(false, { args: ["auth", "session", "issue", "--token-only"] });
+      const globalBin = path.join(root, "global-bin");
+      yield* fs.makeDirectory(globalBin);
+      yield* fs.writeFileString(path.join(globalBin, "t3"), "");
+      yield* fs.chmod(path.join(globalBin, "t3"), 0o755);
+      yield* offer(false, { env: { PATH: globalBin } });
+      assert.equal(asked, 0);
+      assert.isFalse(yield* fs.exists(link));
+
+      // A directory or non-executable file named `t3` on PATH is not an installed t3.
+      const dirBin = path.join(root, "dir-bin");
+      yield* fs.makeDirectory(path.join(dirBin, "t3"), { recursive: true });
+      const nonExecBin = path.join(root, "non-exec-bin");
+      yield* fs.makeDirectory(nonExecBin);
+      yield* fs.writeFileString(path.join(nonExecBin, "t3"), "");
+      assert.isFalse(yield* offer(undefined, { env: { PATH: dirBin } }));
+      assert.equal(asked, 1);
+      assert.isFalse(yield* offer(undefined, { env: { PATH: nonExecBin } }));
+      assert.equal(asked, 2);
+      asked = 0;
+
+      // A runner's own .bin on PATH, even found through a bare launcher record, is not an installed t3.
+      const npxBin = path.join(npmPackage, "../.bin");
+      const pnpmBin = path.join(root, ".cache/pnpm/dlx/abc/node_modules/.bin");
+      for (const bin of [npxBin, pnpmBin]) {
+        yield* fs.makeDirectory(bin, { recursive: true });
+        yield* fs.writeFileString(path.join(bin, "t3"), "");
+        yield* fs.chmod(path.join(bin, "t3"), 0o755);
+      }
+      yield* fs.writeFileString(path.join(runtimeDir, "launchers"), "t3\n");
+      assert.isFalse(yield* offer(undefined, { env: { PATH: `${npxBin}:${pnpmBin}` } }));
+      assert.equal(asked, 1);
+      assert.isFalse(yield* fs.exists(path.join(runtimeDir, "install-prompt-declined")));
+      asked = 0;
+
+      // `service install` is not `t3 install`; it still leaves the command unlinked.
+      yield* offer(false, { args: ["service", "install"] });
+      assert.equal(asked, 1);
+      yield* offer(false);
+      assert.equal(asked, 1);
+      assert.isFalse(yield* fs.exists(link));
+
+      yield* fs.writeFileString(path.join(runtimeDir, "install-prompt-declined"), "0.0\n");
+      yield* offer(true);
+      assert.equal(asked, 2);
+      assert.equal(yield* fs.readFileString(link), posixLauncherScript(executable));
+
+      yield* fs.remove(path.join(runtimeDir, "install-prompt-declined"));
+      yield* offer(true);
+      assert.equal(asked, 2);
+
+      // A yes that cannot install, and no answer at all, also wait for the next minor release.
+      const declined = path.join(runtimeDir, "install-prompt-declined");
+      yield* fs.remove(link);
+      yield* fs.remove(path.join(runtimeDir, "launchers"));
+      yield* fs.writeFileString(link, "#!/bin/sh\necho mine\n");
+      asked = 0;
+      assert.isTrue(yield* offer(true));
+      assert.equal(yield* fs.readFileString(link), "#!/bin/sh\necho mine\n");
+      assert.equal(
+        (yield* fs.readFileString(declined)).trim(),
+        VERSION.split(".").slice(0, 2).join("."),
+      );
+      yield* offer(true);
+      assert.equal(asked, 1);
+
+      yield* fs.remove(declined);
+      yield* fs.remove(link);
+      const waiting = yield* Deferred.make<void>();
+      const unanswered = yield* offer(
+        Effect.andThen(Deferred.succeed(waiting, undefined), Effect.never),
+      ).pipe(Effect.forkChild);
+      yield* Deferred.await(waiting);
+      yield* TestClock.adjust("30 seconds");
+      assert.isTrue(yield* Fiber.join(unanswered));
+      assert.isTrue(yield* fs.exists(declined));
+      assert.isFalse(yield* fs.exists(link));
+    }),
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
   );
 
   it.effect("reads the terminal's foreground group from /proc and ps", () =>

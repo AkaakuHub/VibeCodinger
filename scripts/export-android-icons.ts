@@ -187,10 +187,17 @@ const exportAndroidIcons = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const repositoryRoot = path.resolve(import.meta.dirname, "..");
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
   const foreground = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
   const outputs = [
     ["android-icon-foreground.png", foreground],
     ["android-icon-mark.png", foreground],
+=======
+  const wordmark = yield* renderForeground(repositoryRoot, ADAPTIVE_CANVAS);
+  const outputs = [
+    ["android-icon-foreground.png", wordmark],
+    ["android-icon-mark.png", wordmark],
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
     [
       "android-icon-background-dev.png",
       yield* renderDevelopmentBackground(repositoryRoot, ADAPTIVE_CANVAS),

@@ -134,8 +134,13 @@ export function renderBootServiceUnit(plan: BootServicePlan): string {
     // Reclaim takes the agents' unprotected pages first. The kernel caps this at the
     // protection of user.slice and user@.service, which only root can grant.
     "MemoryLow=1536M",
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
     // A user manager's own score, the lowest it may set: below its other services (200) and agents (800).
     // `vibecodinger service protect` lowers it further through a drop-in.
+=======
+    // A user manager's own score, the lowest it may set: below its other services (200) and agents (300).
+    // `t3 service protect` lowers it further through a drop-in.
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
     "OOMScoreAdjust=100",
     // systemd-oomd ignores this preference when the watched cgroup is root-owned, as user-1000.slice usually is.
     "ManagedOOMPreference=avoid",

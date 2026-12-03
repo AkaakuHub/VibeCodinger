@@ -356,7 +356,7 @@ function followHandedOffServers(
       releaseState();
       settleUpdateRunMachine(server.environmentId, failure);
       if (failure === null) updatedServers += 1;
-      else failures.push(m(msg("{machine}: {failure}", { machine: server.label, failure })));
+      else failures.push(m(msg`${{ machine: server.label }}: ${{ failure }}`));
       remaining -= 1;
       if (remaining === 0) {
         showUpdateEverythingResult({
@@ -369,10 +369,7 @@ function followHandedOffServers(
       }
     };
     const timer = setTimeout(
-      () =>
-        settle(
-          m(msg("Not back after {minutes} minutes", { minutes: HANDOFF_TIMEOUT_MS / 60_000 })),
-        ),
+      () => settle(m(msg`Not back after ${{ minutes: HANDOFF_TIMEOUT_MS / 60_000 }} minutes`)),
       server.startedAt + HANDOFF_TIMEOUT_MS - Date.now(),
     );
     const stopReconnectNudge = Effect.runCallback(
@@ -444,6 +441,7 @@ export function startDesktopUpdateLaunchNotice(): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
             msg(
               "VibeCodinger is still on {current}. Install {version} again from the update button.",
               {
@@ -451,6 +449,9 @@ export function startDesktopUpdateLaunchNotice(): () => void {
                 version: notAppliedVersion,
               },
             ),
+=======
+            msg`T3 Code is still on ${{ current: APP_VERSION }}. Install ${{ version: notAppliedVersion }} again from the update button.`,
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
           ),
         }),
       );

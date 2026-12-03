@@ -42,7 +42,11 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
+<<<<<<< 96e915e134692e7c60dcd81e325414045a452bfe
       accessibilityLabel={props.accessibilityLabel ?? gt("VibeCodinger, Threads")}
+=======
+      accessibilityLabel={props.accessibilityLabel ?? gt`T3 Code, Threads`}
+>>>>>>> 1729d1611ffea3b902c564e60a0da8ec6ea55c08
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"
