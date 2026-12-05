@@ -50,6 +50,7 @@ vi.mock("electron", () => ({
 
 vi.mock("node:fs", () => ({
   readFileSync: readFileSyncMock,
+  existsSync: () => false,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
   copyFileSync: copyFileSyncMock,
@@ -133,6 +134,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopName = "t3code.desktop";
     let desktopEntry = previousEntry;
     let iconInstalled = false;
+    let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
     const iconPath = "/xdg/icons/net.akaaku.vibecodinger.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -144,8 +146,13 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       if (path === "/xdg/applications/net.akaaku.vibecodinger.desktop")
         desktopEntry = String(contents);
+=======
+      if (path === "/xdg/applications/com.t3tools.T3Code.desktop") desktopEntry = String(contents);
+      if (path === "/xdg/com.t3tools.T3Code/open-url") handler = String(contents);
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -155,6 +162,7 @@ describe("DesktopPreReadyPlatform", () => {
           desktopName,
           desktopEntry,
           iconInstalled,
+          handler,
         }));
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
@@ -168,10 +176,18 @@ describe("DesktopPreReadyPlatform", () => {
           ),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
         assert.equal(identity.desktopName, "net.akaaku.vibecodinger.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
         assert.include(identity.desktopEntry ?? "", "Name=VibeCodinger (Beta)");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/vibecodinger;");
+=======
+        assert.equal(identity.desktopName, "com.t3tools.T3Code.desktop");
+        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.t3tools.T3Code/open-url %U");
+        assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
+        assert.include(identity.desktopEntry ?? "", "Name=T3 Code (Beta)");
+        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
         assert.include(
           identity.desktopEntry ?? "",
           "Icon=/xdg/icons/net.akaaku.vibecodinger.desktop.png",
@@ -221,7 +237,10 @@ describe("DesktopPreReadyPlatform", () => {
               ? [["T3-Code-x86_64.AppImage", "/Applications/T3-Code-0.1.8-x86_64.AppImage"]]
               : [],
           );
-          assert.include(files.get(entryPath), "Exec=/Applications/T3-Code-x86_64.AppImage %U");
+          assert.include(
+            files.get("/xdg/com.t3tools.T3Code/open-url"),
+            "app='/Applications/T3-Code-x86_64.AppImage'",
+          );
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },

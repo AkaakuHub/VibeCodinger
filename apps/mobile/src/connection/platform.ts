@@ -126,10 +126,8 @@ const layerWakeups = Wakeups.layer({
                 return;
               }
               if (state === "active") {
-                Queue.offerUnsafe(
-                  queue,
-                  mobileApplicationActiveWakeup(backgroundedAtMs, Date.now()),
-                );
+                const wakeup = mobileApplicationActiveWakeup(backgroundedAtMs, Date.now());
+                if (wakeup !== null) Queue.offerUnsafe(queue, wakeup);
                 backgroundedAtMs = null;
               }
             });
@@ -148,7 +146,40 @@ const layerCapabilities = Layer.effectContext(
     const storage = yield* MobileStorage.MobileStorage;
     return Context.make(
       ClientCapabilities.CloudSession,
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       ClientCapabilities.CloudSession.disabled,
+=======
+      ClientCapabilities.CloudSession.of({
+        identity: Effect.sync(() =>
+          Option.fromNullishOr(appAtomRegistry.get(managedRelaySessionAtom)),
+        ),
+        clerkToken: Effect.gen(function* () {
+          const session = appAtomRegistry.get(managedRelaySessionAtom);
+          if (session === null) {
+            return yield* new ConnectionBlockedError({
+              reason: "authentication",
+              detail: m(msg`Sign in to ${{ product: "T3 Connect" }} to connect this environment.`),
+            });
+          }
+          const token = yield* session.readClerkToken().pipe(
+            Effect.mapError(
+              (error) =>
+                new ConnectionTransientError({
+                  reason: "network",
+                  detail: error.message,
+                }),
+            ),
+          );
+          if (token === null) {
+            return yield* new ConnectionBlockedError({
+              reason: "authentication",
+              detail: m(msg`The ${{ product: "T3 Connect" }} session is unavailable.`),
+            });
+          }
+          return token;
+        }),
+      }),
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
     ).pipe(
       Context.add(
         ClientCapabilities.PrimaryEnvironmentAuth,
@@ -165,9 +196,7 @@ const layerCapabilities = Layer.effectContext(
                 new ConnectionTransientError({
                   reason: "remote-unavailable",
                   detail: m(
-                    msg("Could not load the mobile device identity: {cause}", {
-                      cause: String(cause),
-                    }),
+                    msg`Could not load the mobile device identity: ${{ cause: String(cause) }}`,
                   ),
                 }),
             ),
@@ -189,9 +218,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 detail: m(
-                  msg("{feature} environments are only available in the desktop app.", {
-                    feature: "SSH",
-                  }),
+                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
                 ),
               }),
             ),
@@ -201,9 +228,7 @@ const layerCapabilities = Layer.effectContext(
               new ConnectionBlockedError({
                 reason: "unsupported",
                 detail: m(
-                  msg("{feature} environments are only available in the desktop app.", {
-                    feature: "SSH",
-                  }),
+                  msg`${{ feature: "SSH" }} environments are only available in the desktop app.`,
                 ),
               }),
             ),

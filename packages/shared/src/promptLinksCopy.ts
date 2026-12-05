@@ -1,5 +1,5 @@
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import {
   type LinkedPrompt,
@@ -11,13 +11,17 @@ import {
   type PromptLinkResult,
 } from "./promptLinks.ts";
 
-function promptLinkErrorMessage(error: PromptLinkError, resolve: MFunctionType): string {
+function promptLinkErrorMessage(error: PromptLinkError, resolve: M): string {
   switch (error) {
     case "prompt-too-long":
       return resolve(
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
         msg("This prompt is longer than {maxLength} characters, so VibeCodinger did not open it.", {
           maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US"),
         }),
+=======
+        msg`This prompt is longer than ${{ maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US") }} characters, so T3 Code did not open it.`,
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       );
     case "prompt-only-hidden":
       return resolve(
@@ -37,7 +41,7 @@ function promptLinkErrorMessage(error: PromptLinkError, resolve: MFunctionType):
 /** @public */
 export function parseNewThreadLink(
   search: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): PromptLinkResult<NewThreadLink> {
   return parseNewThreadLinkWith(search, (error) => promptLinkErrorMessage(error, resolve));
 }
@@ -45,7 +49,7 @@ export function parseNewThreadLink(
 /** @public */
 export function parseThreadLinkPrompt(
   search: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): PromptLinkResult<LinkedPrompt | null> {
   return parseThreadLinkPromptWith(search, (error) => promptLinkErrorMessage(error, resolve));
 }

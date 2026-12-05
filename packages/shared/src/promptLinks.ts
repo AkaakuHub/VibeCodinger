@@ -77,7 +77,9 @@ function repositoryOf(owner: string, name: string): PromptLinkRepository | null 
 
 export function parsePromptLinkRepository(value: string): PromptLinkRepository | null {
   const trimmed = value.trim();
-  const url = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/?$/i.exec(trimmed);
+  const url = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/i.exec(
+    trimmed,
+  );
   const short = /^([^/\s]+)\/([^/\s]+)$/.exec(trimmed);
   const match = url ?? short;
   return match?.[1] && match[2] ? repositoryOf(match[1], match[2]) : null;
@@ -217,8 +219,13 @@ export function promptLinkAppPath(value: string, hostedAppUrl?: string): string 
     const thread = url.host === "threads" ? THREAD_PATH.exec(url.pathname) : null;
     return thread ? `/${thread[1]}/${thread[2]}${url.search}` : null;
   }
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
   if (!hostedAppUrl || url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
   if (url.pathname === "/new") return `/new${url.search}`;
+=======
+  if (url.origin !== parseUrl(hostedAppUrl)?.origin) return null;
+  if (url.pathname === "/new" || url.pathname === "/new/") return `/new${url.search}`;
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   // The web app's own thread route is a link only with a prompt, so reloading a tab never asks.
   const thread = url.pathname.startsWith("/threads/")
     ? THREAD_PATH.exec(url.pathname.slice("/threads".length))

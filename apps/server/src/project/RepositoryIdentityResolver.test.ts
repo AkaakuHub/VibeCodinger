@@ -128,6 +128,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
   it.effect("keys a remote by its configured URL when insteadOf rewrites it", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -146,10 +147,28 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       yield* git(cwd, ["config", "remote.origin.gh-resolved", "base"]);
       const remotes = yield* git(cwd, ["remote", "-v"]);
       expect(remotes.stdout).toContain("https://proxy.example/ExampleOrg/vibecodinger.git (fetch)");
+=======
+  it.effect.each(["origin", "team\u3000"])(
+    "keys remote %j by its configured URL when insteadOf rewrites it",
+    (remoteName) =>
+      Effect.gen(function* () {
+        const fileSystem = yield* FileSystem.FileSystem;
+        const cwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-instead-of-test-",
+        });
 
-      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
-      const identity = yield* resolver.resolve(cwd);
+        yield* git(cwd, ["init"]);
+        yield* git(cwd, ["remote", "add", remoteName, "https://github.com/T3Tools/t3code.git"]);
+        yield* git(cwd, ["config", "url.https://proxy.example/.insteadOf", "https://github.com/"]);
+        yield* git(cwd, ["config", `remote.${remoteName}.gh-resolved`, "base"]);
+        const remotes = yield* git(cwd, ["remote", "-v"]);
+        expect(remotes.stdout).toContain("https://proxy.example/T3Tools/t3code.git (fetch)");
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
 
+        const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+        const identity = yield* resolver.resolve(cwd);
+
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       expect(identity?.canonicalKey).toBe("github.com/exampleorg/vibecodinger");
       expect(identity?.provider).toBe("github");
       expect(identity?.displayName).toBe("ExampleOrg/vibecodinger");
@@ -165,15 +184,54 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       yield* git(shorthandCwd, ["init"]);
       yield* git(shorthandCwd, ["remote", "add", "origin", "gh:ExampleOrg/vibecodinger.git"]);
       yield* git(shorthandCwd, ["config", "url.https://github.com/.insteadOf", "gh:"]);
+=======
+        expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+        expect(identity?.provider).toBe("github");
+        expect(identity?.displayName).toBe("T3Tools/t3code");
+        expect(identity?.locator).toEqual({
+          source: "git-remote",
+          remoteName,
+          remoteUrl: "https://github.com/T3Tools/t3code.git",
+        });
 
-      const shorthandIdentity = yield* resolver.resolve(shorthandCwd);
+        const shorthandCwd = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: "t3-repository-identity-instead-of-shorthand-test-",
+        });
+        yield* git(shorthandCwd, ["init"]);
+        for (const [prefix, target, provider, canonicalKey, keepConfigured] of [
+          ["gh:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
+          ["github:", "https://github.com/", "github", "github.com/t3tools/t3code", false],
+          ["https://gitlab/", "https://github.com/", "gitlab", "gitlab/t3tools/t3code", true],
+        ] as const) {
+          yield* git(shorthandCwd, ["config", `url.${target}.insteadOf`, prefix]);
+          yield* git(shorthandCwd, [
+            "remote",
+            prefix === "gh:" ? "add" : "set-url",
+            remoteName,
+            `${prefix}T3Tools/t3code.git`,
+          ]);
+          const rewritten = yield* git(shorthandCwd, ["remote", "-v"]);
+          expect(rewritten.stdout).toContain(`${target}T3Tools/t3code.git (fetch)`);
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
 
+          const shorthandIdentity = yield* resolver.resolve(shorthandCwd, { refresh: true });
+
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       expect(shorthandIdentity?.canonicalKey).toBe("github.com/exampleorg/vibecodinger");
       expect(shorthandIdentity?.provider).toBe("github");
       expect(shorthandIdentity?.locator.remoteUrl).toBe(
         "https://github.com/ExampleOrg/vibecodinger.git",
       );
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+=======
+          expect(shorthandIdentity?.canonicalKey).toBe(canonicalKey);
+          expect(shorthandIdentity?.provider).toBe(provider);
+          expect(shorthandIdentity?.locator.remoteUrl).toBe(
+            `${keepConfigured ? prefix : target}T3Tools/t3code.git`,
+          );
+        }
+      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   );
 
   it.effect("keeps a literal .git in an Azure DevOps repository name", () =>

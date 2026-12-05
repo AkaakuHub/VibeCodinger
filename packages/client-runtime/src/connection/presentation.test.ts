@@ -1,9 +1,29 @@
 import { describe, expect, it } from "@effect/vitest";
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
 import { ConnectionTransientError, type SupervisorConnectionState } from "./model.ts";
 import {
   connectionStatusText,
   connectionStatusTitle,
+=======
+import {
+  BearerConnectionProfile,
+  type ConnectionCatalogEntry,
+  type ConnectionRoute,
+} from "./catalog.ts";
+import {
+  BearerConnectionTarget,
+  ConnectionTransientError,
+  PrimaryConnectionTarget,
+  RelayConnectionTarget,
+  type SupervisorConnectionState,
+} from "./model.ts";
+import {
+  connectionStatusText,
+  connectionStatusTitle,
+  environmentMcpUrl,
+  localEnvironmentMcpUrl,
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   presentConnectionState,
 } from "./presentation.ts";
 
@@ -23,6 +43,100 @@ function supervisorState(overrides: Partial<SupervisorConnectionState>): Supervi
 }
 
 describe("connection presentation", () => {
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
+=======
+  it("copies the T3 Connect MCP address first, then the route this device is connected over", () => {
+    const route = (connectionId: string, httpBaseUrl: string): ConnectionRoute => {
+      const target = new BearerConnectionTarget({ ...TARGET, connectionId });
+      return {
+        target,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId,
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl,
+            wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
+          }),
+        ),
+      };
+    };
+    const lan = route("lan", "http://192.168.4.53:3773/");
+    const tailnet = route("tailnet", "http://100.115.1.44:3773/");
+    const serve = route("serve", "https://machine.tailnet.ts.net/");
+    const entry: ConnectionCatalogEntry = {
+      ...ENTRY,
+      target: lan.target,
+      profile: lan.profile,
+      alternateRoutes: [tailnet, serve],
+    };
+
+    expect(environmentMcpUrl({ entry, connectedTarget: tailnet.target })).toBe(
+      "http://100.115.1.44:3773/mcp",
+    );
+    expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+    expect(
+      environmentMcpUrl({
+        entry,
+        connectedTarget: lan.target,
+        relayHttpBaseUrl: "https://tunnel.example.test",
+      }),
+    ).toBe("https://tunnel.example.test/mcp");
+  });
+
+  // regression: #16909 Copy MCP URL falls back to an alternate route when the relay route has no address
+  it("passes over routes without an address of their own", () => {
+    const relay = new RelayConnectionTarget({
+      environmentId: TARGET.environmentId,
+      label: TARGET.label,
+    });
+    const entry: ConnectionCatalogEntry = {
+      ...ENTRY,
+      target: relay,
+      profile: Option.none(),
+      alternateRoutes: [{ target: ENTRY.target, profile: ENTRY.profile }],
+    };
+
+    expect(environmentMcpUrl({ entry, connectedTarget: relay })).toBe(
+      "https://environment.example.test/mcp",
+    );
+    expect(
+      environmentMcpUrl({
+        entry,
+        connectedTarget: relay,
+        relayHttpBaseUrl: "https://tunnel.example.test",
+      }),
+    ).toBe("https://tunnel.example.test/mcp");
+  });
+
+  it("offers loopback and https, but never a plain-http LAN address", () => {
+    const primary = new PrimaryConnectionTarget({
+      environmentId: TARGET.environmentId,
+      label: "This machine",
+      httpBaseUrl: "http://127.0.0.1:3773",
+      wsBaseUrl: "ws://127.0.0.1:3773",
+    });
+    const entry: ConnectionCatalogEntry = {
+      ...ENTRY,
+      target: primary,
+      profile: Option.none(),
+    };
+
+    expect(localEnvironmentMcpUrl({ entry })).toBe("http://127.0.0.1:3773/mcp");
+
+    const lan: ConnectionCatalogEntry = {
+      ...entry,
+      target: new PrimaryConnectionTarget({
+        environmentId: TARGET.environmentId,
+        label: "This machine",
+        httpBaseUrl: "http://192.168.4.53:3773",
+        wsBaseUrl: "ws://192.168.4.53:3773",
+      }),
+    };
+    expect(localEnvironmentMcpUrl({ entry: lan })).toBeNull();
+  });
+
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   it("distinguishes initial connection, reconnect, and retry errors", () => {
     expect(presentConnectionState(supervisorState({ phase: "connecting", attempt: 1 }))).toEqual({
       phase: "connecting",

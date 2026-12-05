@@ -76,7 +76,12 @@ test(
       }
       await runPromise(settle(SECOND_HOME, host, threadIds));
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(host);

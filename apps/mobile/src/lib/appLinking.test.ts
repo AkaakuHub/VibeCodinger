@@ -1,7 +1,9 @@
+import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { NavigationState } from "@react-navigation/native";
 import {
+  FILE_PATH_LINK_PARAM,
   findLinkedRoute,
   findStackRoute,
   restoreDraftLinkState,
@@ -11,12 +13,22 @@ import {
 
 describe("shouldHandleAppLink", () => {
   it.each([
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
     "vibecodinger://",
     "vibecodinger:///",
     "vibecodinger-dev://",
     "vibecodinger-preview://",
   ])("ignores scheme-only URL %s", (url) => {
     expect(shouldHandleAppLink(url)).toBe(false);
+=======
+    "t3code://threads/env-1/thread-1",
+    "t3code-dev://threads/env-1/thread-1/files/packages/expo-development-client.ts",
+    "t3code://pair?pairingUrl=x",
+    "t3code-dev://settings/usage?tab=limits",
+    "https://app.t3.codes/threads/env/thread?prompt=Fix%20expo-development-client%20and%20t3code://expo-sharing",
+  ])("handles path-bearing URL %s", (url) => {
+    expect(shouldHandleAppLink(url, true)).toBe(true);
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   });
 
   it.each([
@@ -36,7 +48,42 @@ describe("shouldHandleAppLink", () => {
   });
 });
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
 describe("removed deep links", () => {
+=======
+describe("file deep links", () => {
+  const { getStateFromPath } = NodeModule.createRequire(
+    NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
+  )("@react-navigation/core") as {
+    readonly getStateFromPath: typeof import("@react-navigation/native").getStateFromPath;
+  };
+  const screens = {
+    ThreadFiles: "threads/:environmentId/:threadId/files",
+    ThreadFile: `threads/:environmentId/:threadId/files/${FILE_PATH_LINK_PARAM}`,
+    NotFound: "*",
+  };
+
+  it.each(["package.json", "packages/expo-development-client.ts", "a%20b/c.ts"])(
+    "opens the file %s",
+    (path) => {
+      expect(getStateFromPath(`threads/env-1/thread-1/files/${path}`, { screens })?.routes).toEqual(
+        [
+          expect.objectContaining({
+            name: "ThreadFile",
+            params: {
+              environmentId: "env-1",
+              threadId: "thread-1",
+              path: decodeURIComponent(path),
+            },
+          }),
+        ],
+      );
+    },
+  );
+});
+
+describe("cloud-only deep links", () => {
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   it.each([
     "vibecodinger://connect-onboarding",
     "vibecodinger-dev://connect-onboarding/?source=x",
