@@ -35,7 +35,7 @@ export function NativeChildWorkSheet(props: {
   );
   const children = query.data?.children;
   return (
-    <Sheet title={gt("Subagent work")} onClose={props.onClose}>
+    <Sheet title={gt`Subagent work`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
@@ -65,7 +65,7 @@ export function NativeChildWorkSheet(props: {
         )}
         <View className="flex-row justify-end">
           <Button
-            label={gt("Refresh")}
+            label={gt`Refresh`}
             tone="secondary"
             disabled={query.isPending}
             onPress={query.refresh}
@@ -81,7 +81,11 @@ function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) 
   const { child } = props;
   return (
     <View className="gap-2">
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       <Text className="font-vc-bold text-sm text-foreground">{child.role || gt("Subagent")}</Text>
+=======
+      <Text className="font-t3-bold text-sm text-foreground">{child.role || gt`Subagent`}</Text>
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       <Text selectable className="font-sans text-sm text-foreground-secondary">
         {child.prompt}
       </Text>

@@ -1,3 +1,4 @@
+import { imageMimeTypeFromBytes } from "@vibecodinger/shared/image";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NodeUtil from "node:util";
 import { AgentScope } from "@vibecodinger/shared/AgentScope";
@@ -1324,7 +1325,10 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             Effect.andThen(
               Effect.suspend(() => {
                 item.flushScheduled = false;
-                return item.completed ? Effect.void : emitStreamItem(turn, item, true);
+                // Gemini sends an empty text part on tool-use steps; publishing it would leave an empty message.
+                return item.completed || item.text.length === 0
+                  ? Effect.void
+                  : emitStreamItem(turn, item, true);
               }),
             ),
             Effect.forkIn(scope),
@@ -3424,7 +3428,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             images.push({
               type: "image",
               data: Buffer.from(bytes).toString("base64"),
-              mimeType: attachment.mimeType,
+              mimeType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
             });
           }
         }
@@ -3438,6 +3442,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
         get providerSession() {
           return sessionEntity;
         },
+        canResumeAfterRestart: true,
         events: Stream.fromQueue(events),
         backgroundTasksEndWithProcess: true,
         // An async pi-subagents run dies with the Pi process, so the session stays loaded for it.

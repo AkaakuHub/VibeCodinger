@@ -63,10 +63,23 @@ export function SettingsEnvironmentsRouteScreen() {
 
   return (
     <SettingsScreen
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       title={gt("Environments")}
+=======
+      title={gt`Environments`}
+      refresh={
+        relaySession
+          ? {
+              accessibilityLabel: gt`Refresh cloud environments`,
+              disabled: isRefreshingCloud,
+              onPress: () => void refreshCloudEnvironments(),
+            }
+          : undefined
+      }
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       actions={[
         {
-          accessibilityLabel: gt("Add environment"),
+          accessibilityLabel: gt`Add environment`,
           icon: "plus",
           tintColor: headerIconColor,
           onPress: () => navigation.navigate("SettingsEnvironmentNew"),
@@ -83,16 +96,19 @@ export function SettingsEnvironmentsRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <LocalEnvironmentList
-          environments={localEnvironments}
-          expandedId={null}
-          onToggle={openEnvironment}
-          opensDetails
-          onReconnect={onReconnectEnvironment}
-          onRemove={onRemoveEnvironmentPress}
-          onSetEnabled={onSetEnvironmentEnabled}
-          onUpdate={handleUpdateEnvironment}
-        />
+        {/* Its empty state would claim nothing is connected while saved T3 Connect rows are listed below. */}
+        {localEnvironments.length > 0 || connectedCloudEnvironments.length === 0 ? (
+          <LocalEnvironmentList
+            environments={localEnvironments}
+            expandedId={null}
+            onToggle={openEnvironment}
+            opensDetails
+            onReconnect={onReconnectEnvironment}
+            onRemove={onRemoveEnvironmentPress}
+            onSetEnabled={onSetEnvironmentEnabled}
+            onUpdate={handleUpdateEnvironment}
+          />
+        ) : null}
 
         <PullRequestRoutingSettings />
       </ScrollView>

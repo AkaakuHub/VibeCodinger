@@ -292,7 +292,12 @@ const environmentListCommand = Command.make("list", { ...authLocationFlags, json
 const environmentUnlinkCommand = Command.make("unlink", {
   ...authLocationFlags,
   environmentId: Argument.String("environment-id").pipe(
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
     Argument.withDescription("The linked environment's id, from `vibecodinger environment list`."),
+=======
+    Argument.withDescription("The linked environment's id, from `t3 environment list`."),
+    Argument.withSchema(Schema.String.pipe(Schema.decodeTo(Schema.toType(EnvironmentId)))),
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   ),
 }).pipe(
   Command.withDescription(
@@ -301,9 +306,7 @@ const environmentUnlinkCommand = Command.make("unlink", {
   Command.withHandler((flags) =>
     runWithPeerLinks(flags, (links) =>
       Effect.gen(function* () {
-        const { removed, endedThere } = yield* links.unlink(
-          EnvironmentId.make(flags.environmentId),
-        );
+        const { removed, endedThere } = yield* links.unlink(flags.environmentId);
         yield* Console.log(
           !removed
             ? `No linked environment ${flags.environmentId}.\n`

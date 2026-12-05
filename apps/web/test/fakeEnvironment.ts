@@ -59,6 +59,8 @@ export const PROJECT_ID = ProjectId.make("project-render");
 const CODEX = ProviderInstanceId.make("codex");
 const MODEL = { instanceId: CODEX, model: "gpt-5.4" };
 const AT = DateTime.makeUnsafe("2026-03-17T19:12:28.000Z");
+// After the last visit, so the wake is unseen.
+const WOKE_AT = DateTime.makeUnsafe("2026-03-17T20:12:28.000Z");
 
 const descriptor = {
   environmentId: ENVIRONMENT_ID,
@@ -111,6 +113,7 @@ const decodeServerConfig = Schema.decodeUnknownSync(ServerConfig);
 const makeServerConfig = (
   providers: ReadonlyArray<unknown>,
   supportsIssues = false,
+  settings: Record<string, unknown> = {},
 ): ServerConfig => ({
   ...decodeServerConfig({
     environment: {
@@ -128,7 +131,7 @@ const makeServerConfig = (
       logsDirectoryPath: "/workspace/.vibecodinger/logs",
       localTracingEnabled: false,
     },
-    settings: {},
+    settings,
     threadSnapshotPagination: true,
     threadResumeCompletionMarker: true,
     shellResumeCompletionMarker: true,
@@ -234,6 +237,8 @@ export interface FakeThread {
   readonly providerSubagentOf?: ThreadId;
   /** Makes this an older settled thread the shell leaves out; only its family read returns it. */
   readonly olderSettled?: true;
+  /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
+  readonly woke?: true;
   readonly id: ThreadId;
   readonly title: string;
   /** Defaults to GPT-5.4 on Codex. */
@@ -359,6 +364,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     settledAt: thread.olderSettled ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
+    ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
   };
 }
 
@@ -435,6 +441,18 @@ let pendingDispatches: Array<{
 }> = [];
 let pendingAssetUrls: Array<Deferred.Deferred<AssetCreateUrlResult>> = [];
 let sequence = 1;
+let configGate: Deferred.Deferred<void> | null = null;
+const awaitConfig = Effect.suspend(() =>
+  configGate === null ? Effect.void : Deferred.await(configGate),
+);
+const subscribeConfig = () =>
+  Stream.unwrap(
+    awaitConfig.pipe(
+      Effect.as(
+        subscribe([{ version: 1 as const, type: "snapshot" as const, config: serverConfig() }]),
+      ),
+    ),
+  );
 let vcsStatusSubscriber: Queue.Queue<VcsStatusStreamEvent> | null = null;
 
 const subscribe = <A>(first: ReadonlyArray<A>, register?: (queue: Queue.Queue<A>) => () => void) =>
@@ -550,8 +568,7 @@ const handlers: Record<string, (input: never) => unknown> = {
         if (vcsStatusSubscriber === queue) vcsStatusSubscriber = null;
       };
     }),
-  [WS_METHODS.subscribeServerConfig]: () =>
-    subscribe([{ version: 1 as const, type: "snapshot" as const, config: serverConfig() }]),
+  [WS_METHODS.subscribeServerConfig]: subscribeConfig,
 };
 
 // Unanswered calls stay pending, like a server that has not replied yet.
@@ -566,12 +583,12 @@ const client = new Proxy(handlers, {
 
 const session: EnvironmentConnectionLease["session"] = {
   client: client as unknown as WsRpcProtocolClient,
-  initialConfig: Effect.sync(serverConfig),
-  subscribeServerConfig: () =>
-    subscribe([{ version: 1 as const, type: "snapshot" as const, config: serverConfig() }]),
-  ready: Effect.void,
+  initialConfig: awaitConfig.pipe(Effect.map(serverConfig)),
+  subscribeServerConfig: subscribeConfig,
+  ready: awaitConfig,
   probe: Effect.void,
   inboundFrames: Effect.succeed(0),
+  awaitingReply: Effect.succeed(false),
   closed: Effect.never,
 };
 
@@ -580,24 +597,36 @@ export const fakeDriver = {
   connect: (
     entry: ConnectionCatalogEntry,
   ): Effect.Effect<EnvironmentConnectionLease, ConnectionAttemptError, Scope.Scope> =>
-    Effect.succeed({
-      prepared: {
-        environmentId: ENVIRONMENT_ID,
-        label: descriptor.label,
-        httpBaseUrl: window.location.origin,
-        socketUrl: window.location.origin.replace(/^http/, "ws"),
-        httpAuthorization: null,
-        target: entry.target,
-      },
-      session,
-      refusedRouteIds: [],
-    }),
+    // Like the real driver, a connection is not up until its session is ready.
+    session.ready.pipe(
+      Effect.as({
+        prepared: {
+          environmentId: ENVIRONMENT_ID,
+          label: descriptor.label,
+          httpBaseUrl: window.location.origin,
+          socketUrl: window.location.origin.replace(/^http/, "ws"),
+          httpAuthorization: null,
+          target: entry.target,
+        },
+        session,
+        refusedRouteIds: [],
+      }),
+    ),
   preflight: () => Effect.succeed(true),
   checkHost: () => Effect.succeed<RouteCheck>("unchecked"),
 };
 export type FakeDriver = typeof fakeDriver;
 
 const realFetch = globalThis.fetch;
+// The app polls for its environment from import, before a test installs one. Hold that
+// first discovery until then, so it neither asks the dev server nor waits for the next poll.
+let releaseFirstDiscovery = () => {};
+const firstInstall = new Promise<void>((resolve) => (releaseFirstDiscovery = resolve));
+globalThis.fetch = (input, init) =>
+  new URL(input instanceof Request ? input.url : String(input), window.location.href).pathname ===
+  "/.well-known/t3/environment"
+    ? firstInstall.then(() => globalThis.fetch(input, init))
+    : realFetch(input, init);
 const encodedDescriptor = Schema.encodeSync(ExecutionEnvironmentDescriptor)(
   Schema.decodeUnknownSync(ExecutionEnvironmentDescriptor)(descriptor),
 );
@@ -612,13 +641,17 @@ export function installFakeEnvironment(
     /** Commands left unanswered even when accepting, until `rejectPendingCommand`. */
     readonly holdCommand?: (command: OrchestrationV2Command) => boolean;
     readonly providers?: ReadonlyArray<unknown>;
+    readonly settings?: Record<string, unknown>;
+    readonly holdConfig?: boolean;
   },
 ): Disposable {
   threads = fixtures;
+  configGate = options?.holdConfig === true ? Deferred.makeUnsafe<void>() : null;
   baseServerConfig = {
     ...makeServerConfig(
       options?.providers ?? [CODEX_PROVIDER],
       fixtures.some((thread) => (thread.issues?.length ?? 0) > 0),
+      options?.settings,
     ),
     keybindings: options?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS,
   };
@@ -650,6 +683,7 @@ export function installFakeEnvironment(
     if (/^\/(api|oauth|\.well-known)\//.test(url.pathname)) return json({}, 404);
     return realFetch(input, init);
   };
+  releaseFirstDiscovery();
   return {
     [Symbol.dispose]: () => {
       globalThis.fetch = realFetch;
@@ -659,10 +693,18 @@ export function installFakeEnvironment(
       acceptCommands = false;
       projects = [project];
       holdCommand = () => false;
+      configGate = null;
       pendingDispatches = [];
       pendingAssetUrls = [];
     },
   };
+}
+
+export async function releaseConfig(): Promise<void> {
+  const gate = configGate;
+  if (gate === null) throw new Error("No held config");
+  configGate = null;
+  await Effect.runPromise(Deferred.succeed(gate, undefined));
 }
 
 /** Answers the oldest unanswered command with the server's rejection. */

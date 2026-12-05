@@ -838,10 +838,17 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(plan.program).toEqual([runtime.entryPath, "__service-launcher"]);
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
       expect(yield* fs.readFileString(plan.unitPath)).not.toContain("VIBECODINGER_INSTALL_BIN_DIR");
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
         `ExecStart=${runtime.entryPath} __service-launcher`,
       );
+=======
+      const unit = yield* fs.readFileString(plan.unitPath);
+      expect(unit).not.toContain("T3CODE_INSTALL_BIN_DIR");
+      expect(unit).toContain(`ExecStart=${runtime.entryPath} __service-launcher`);
+      expect(unit).not.toContain("ManagedOOMPreference=");
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
       expect(yield* service.status).toMatchObject({
         current: true,
         installedVersion: "1.2.3",

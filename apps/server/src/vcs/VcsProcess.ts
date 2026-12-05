@@ -69,8 +69,16 @@ const VCS_PROCESS_CONCURRENCY = 8;
 // Forge CLIs can take seconds per call; cap them together so git, checkpoints included, keeps slots.
 const NON_GIT_PROCESS_CONCURRENCY = VCS_PROCESS_CONCURRENCY / 2;
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
 /** Background non-git calls, such as the pull request sync sweep's, leave one slot for the rest. */
 export const Background = Context.Reference<boolean>("vibecodinger/vcs/VcsProcess/Background", {
+=======
+/**
+ * Background non-git calls, such as the pull request sync sweep's, get slots of their own and take
+ * none from foreground reads or git.
+ */
+export const Background = Context.Reference<boolean>("t3/vcs/VcsProcess/Background", {
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
   defaultValue: () => false,
 });
 
@@ -421,12 +429,16 @@ export const make = Effect.gen(function* () {
         }),
       );
     }
-    const shared = input.command === "git" ? bounded : nonGitProcesses.withPermits(1)(bounded);
+    const background = input.command !== "git" && (yield* Background);
+    const shared =
+      input.command === "git"
+        ? bounded
+        : background
+          ? runUnbounded(input)
+          : nonGitProcesses.withPermits(1)(bounded);
     const keyed = input.concurrency === undefined ? shared : keyedPermit(input.concurrency)(shared);
-    // Taken first, so a background call still waiting holds no permit another call needs.
-    return yield* input.command !== "git" && (yield* Background)
-      ? backgroundProcesses.withPermits(1)(keyed)
-      : keyed;
+    // Taken first, so a background call still waiting holds no keyed permit another call needs.
+    return yield* background ? backgroundProcesses.withPermits(1)(keyed) : keyed;
   });
 
   return VcsProcess.of({ run });

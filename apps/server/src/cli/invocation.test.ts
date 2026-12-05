@@ -84,7 +84,32 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     }),
   );
 
+<<<<<<< 620b153ec8b042a15c54d4a42586f7ddddb912ce
   it.effect("names this install's launcher when vibecodinger is not on PATH", () =>
+=======
+  it.effect("keeps a user-local t3 reachable under sudo with system Node", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const prefix = yield* fs.makeTempDirectoryScoped();
+      const bin = path.join(prefix, "npm bin");
+      const launcher = path.join(bin, "t3");
+      yield* fs.makeDirectory(bin);
+      yield* fs.writeFileString(launcher, "#!/bin/sh\n", { mode: 0o755 });
+
+      expect(
+        yield* rootCommand({
+          node: "/usr/bin/node",
+          entry: path.join(prefix, "lib/node_modules/t3/dist/bin.mjs"),
+          path: bin,
+          args: ["--base-dir", "/tmp/my home"],
+        }),
+      ).toBe(`sudo '${launcher}' browser setup --base-dir '/tmp/my home'`);
+    }),
+  );
+
+  it.effect("names this install's launcher when t3 is not on PATH", () =>
+>>>>>>> 2bf81d324be39795c6fc9f49f4aeaed581c9ae6c
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
