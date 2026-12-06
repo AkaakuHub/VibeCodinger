@@ -7,7 +7,11 @@ import {
   injectMcpAppDocumentBootstrap,
   injectMcpAppThemeBootstrap,
 } from "@vibecodinger/shared/mcpApp";
-import { FILE_PREVIEW_SCROLL_SCRIPT } from "@vibecodinger/shared/htmlRender";
+import {
+  FILE_PREVIEW_SCROLL_SCRIPT,
+  HTML_RENDER_ESCAPE_SCRIPT,
+  HTML_RENDER_FULLSCREEN_PARAM,
+} from "@vibecodinger/shared/htmlRender";
 import { hostPreviewMimeTypeFromExtension } from "@vibecodinger/shared/filePreview";
 import {
   DESKTOP_READINESS_CHALLENGE_MAX_LENGTH,
@@ -15,6 +19,11 @@ import {
   DESKTOP_READINESS_PROOF_PATH,
   desktopReadinessProof,
 } from "@vibecodinger/shared/desktopReadinessProof";
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
+=======
+import { decodeOtlpTraceRecords } from "@vibecodinger/shared/observability";
+import * as HttpObservability from "@vibecodinger/shared/httpObservability";
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -167,12 +176,19 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     readonly mimeType?: string;
     readonly file?: OpenMediaFile;
     readonly renderIntent?: "mcp-app" | "file-preview";
+    readonly mcpAppDocumentProof?: string;
+    readonly forwardHtmlEscape?: boolean;
   },
   rangeHeader?: string,
   ifRangeHeader?: string,
   method: "GET" | "HEAD" = "GET",
+  isFrameNavigation = false,
 ) {
   const headers = assetResponseHeaders(asset.path, asset);
+  if (asset.renderIntent === "file-preview") {
+    // The signed URL stays the same while the workspace file changes, so a reload must revalidate.
+    headers["Cache-Control"] = "private, no-cache";
+  }
   if (
     asset.renderIntent === "mcp-app" &&
     !asset.download &&
@@ -182,13 +198,17 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
     }
-    const body = pipe(
+    const html = pipe(
       new TextDecoder().decode(bytes),
       injectMcpAppThemeBootstrap,
       injectMcpAppCookieBootstrap,
-      // Applied last so it is the document's first script.
-      injectMcpAppDocumentBootstrap,
-      (html) => new TextEncoder().encode(html),
+    );
+    // Never return the proof in a readable cross-origin fetch or cache it for one.
+    const proof = asset.mcpAppDocumentProof;
+    if (proof !== undefined) headers["Cache-Control"] = "private, no-store";
+    headers["Referrer-Policy"] = "no-referrer";
+    const body = new TextEncoder().encode(
+      proof === undefined || isFrameNavigation ? injectMcpAppDocumentBootstrap(html, proof) : html,
     );
     headers["Content-Length"] = String(body.byteLength);
     return method === "HEAD"
@@ -212,6 +232,20 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
         ? HttpServerResponse.empty({ status: 200, headers })
         : HttpServerResponse.uint8Array(body, { headers });
     }
+  }
+  if (
+    asset.forwardHtmlEscape &&
+    !asset.download &&
+    headers["Content-Type"] === "text/html; charset=utf-8"
+  ) {
+    if (method === "HEAD") return HttpServerResponse.empty({ status: 200, headers });
+    const fs = yield* FileSystem.FileSystem;
+    return HttpServerResponse.stream(
+      fs
+        .stream(asset.path)
+        .pipe(Stream.concat(Stream.make(new TextEncoder().encode(HTML_RENDER_ESCAPE_SCRIPT)))),
+      { headers },
+    );
   }
   const mediaFile = asset.file;
   const mediaInfo = mediaFile ? yield* statMediaFile(asset.path, mediaFile) : undefined;
@@ -318,7 +352,8 @@ export const layerBrowserApiCors = Layer.unwrap(
         const withWildcardCors = wildcardCors(httpEffect);
         const withDevCors = devCors ? devCors(httpEffect) : undefined;
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
-          if (request.url.split("?", 1)[0] === MCP_HTTP_PATH) return httpEffect;
+          const path = request.url.split("?", 1)[0];
+          if (path === MCP_HTTP_PATH || path?.startsWith(`${MCP_HTTP_PATH}/up/`)) return httpEffect;
           if (!withDevCors) return withWildcardCors;
           if (request.headers.origin !== undefined) return withDevCors;
           if (request.method === "OPTIONS") {
@@ -393,6 +428,81 @@ export const layerDesktopReadinessProofRoute = HttpRouter.add(
   }),
 );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
+=======
+class DecodeOtlpTraceRecordsError extends Schema.TaggedError<DecodeOtlpTraceRecordsError>()(
+  "DecodeOtlpTraceRecordsError",
+  { cause: Schema.Defect() },
+) {}
+
+// Tracing once-per-second renderer exports would create more spans than it forwards.
+export const layerOtlpTracesProxyRoute = HttpRouter.add(
+  "POST",
+  OTLP_TRACES_PROXY_PATH,
+  Effect.gen(function* () {
+    yield* authenticateRawRouteWithScope(AuthOrchestrationOperateScope);
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const config = yield* ServerConfig.ServerConfig;
+    const otlpTracesUrl = config.otlpTracesUrl;
+    const otlpHeaders = config.otlpTracesExport.headers;
+    const browserTraceCollector = yield* BrowserTraceCollector.BrowserTraceCollector;
+    const httpClient = yield* HttpClient.HttpClient;
+    const serialization = yield* OtlpSerialization.OtlpSerialization;
+    const bodyJson = cast<unknown, OtlpTracer.TraceData>(yield* request.json);
+
+    yield* Effect.try({
+      try: () => decodeOtlpTraceRecords(bodyJson),
+      catch: (cause) => new DecodeOtlpTraceRecordsError({ cause }),
+    }).pipe(
+      Effect.flatMap((records) => browserTraceCollector.record(records)),
+      Effect.catch((cause) => Effect.logWarning("Failed to decode browser OTLP traces", { cause })),
+    );
+
+    if (otlpTracesUrl === undefined) {
+      return HttpServerResponse.empty({ status: 204 });
+    }
+
+    return yield* httpClient
+      .post(otlpTracesUrl, {
+        body: serialization.traces(bodyJson),
+        headers: otlpHeaders,
+      })
+      .pipe(
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.as(HttpServerResponse.empty({ status: 204 })),
+        Effect.tapError((cause) =>
+          Effect.logWarning("Failed to export browser OTLP traces", {
+            cause,
+            otlpTracesUrl: HttpObservability.redactConfiguredUrl(otlpTracesUrl),
+          }),
+        ),
+        // The configured URL can carry a collector key under any query name.
+        HttpObservability.redactingEveryUrlParam,
+        Effect.orElseSucceed(() =>
+          HttpServerResponse.text("Trace export failed.", { status: 502 }),
+        ),
+      );
+  }).pipe(
+    Effect.catchTags({
+      EnvironmentAuthInvalidError: HttpServerRespondable.toResponse,
+      EnvironmentInternalError: HttpServerRespondable.toResponse,
+      EnvironmentScopeRequiredError: HttpServerRespondable.toResponse,
+    }),
+    Effect.withTracerEnabled(false),
+  ),
+);
+
+const UNTRACED_REQUEST_PATHS: ReadonlySet<string> = new Set([OTLP_TRACES_PROXY_PATH]);
+
+// HttpRouter.serve builds routes privately; provide the server-wide TracerDisabledWhen to the served layer.
+const layerUntracedRequests = Layer.succeed(HttpMiddleware.TracerDisabledWhen)((request) => {
+  const queryIndex = request.url.indexOf("?");
+  return UNTRACED_REQUEST_PATHS.has(
+    queryIndex === -1 ? request.url : request.url.slice(0, queryIndex),
+  );
+});
+
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 // Signed URLs carry their bearer token in the path; spans and request logs record it as REDACTED.
 const SIGNED_URL_ROUTE_OPTIONS = { redactedParams: ["*"] };
 
@@ -456,10 +566,13 @@ export const layerAssetRoute = HttpRouter.add(
       );
     }
     return yield* assetFileResponse(
-      asset,
+      { ...asset, forwardHtmlEscape: url.value.searchParams.has(HTML_RENDER_FULLSCREEN_PARAM) },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],
       request.method === "HEAD" ? "HEAD" : "GET",
+      request.headers.origin === undefined &&
+        (request.headers["sec-fetch-mode"] ?? "navigate") === "navigate" &&
+        (request.headers["sec-fetch-dest"] ?? "iframe") === "iframe",
     ).pipe(
       Effect.orElseSucceed(() => HttpServerResponse.text("Internal Server Error", { status: 500 })),
     );

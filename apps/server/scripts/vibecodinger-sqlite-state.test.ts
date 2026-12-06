@@ -25,6 +25,7 @@ const createFixtureDatabase = Effect.fn("createSqliteStateFixtureDatabase")(func
   }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: databasePath })));
 });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda:apps/server/scripts/vibecodinger-sqlite-state.test.ts
 it.layer(NodeServices.layer)("vibecodinger-sqlite-state", (it) => {
   it.effect("enables checkpoint_fullfsync on its direct connection", () =>
     Effect.gen(function* () {
@@ -47,6 +48,9 @@ it.layer(NodeServices.layer)("vibecodinger-sqlite-state", (it) => {
     }),
   );
 
+=======
+it.layer(NodeServices.layer)("t3-sqlite-state", (it) => {
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8:apps/server/scripts/t3-sqlite-state.test.ts
   it.effect.skipIf(!symlinksSupported)(
     "backs up isolated state before writes and refuses the shared home",
     () =>

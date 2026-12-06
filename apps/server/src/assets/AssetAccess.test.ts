@@ -29,7 +29,6 @@ import * as AssetSigner from "./AssetSigner.ts";
 import * as WorkspacePreviewRevisions from "./WorkspacePreviewRevisions.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
-import { makeFakeWslHost } from "../testUtils/fakeWsl.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as VibeCodingerProjectFileLoader from "../project/VibeCodingerProjectFileLoader.ts";
@@ -104,8 +103,35 @@ const oversizedScreenshotItem = {
   },
 };
 
+const gitHubMedia = sourceControlDefinitions.mediaUrl(
+  "https://raw.githubusercontent.com/owner/repo/main/shot.png",
+)!.definition;
+
+/** Only GitHub's driver, as with TanStack Source's feature flag off (the default). */
+const gitHubMediaDriver = (respond: (url: string) => Response, upstreamMillis = () => 0) =>
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, [
+    {
+      driver: { kind: gitHubMedia.kind, definition: gitHubMedia },
+      instance: fakeSourceControlDriverInstance(gitHubMedia.kind, {
+        pullRequests: null,
+        fetchMedia: (request) =>
+          TestClock.adjust(upstreamMillis()).pipe(
+            Effect.andThen(
+              Effect.sync(() =>
+                HttpClientResponse.fromWeb(
+                  HttpClientRequest.get(request.url),
+                  respond(request.url),
+                ),
+              ),
+            ),
+          ),
+      }),
+    },
+  ]);
+
 const layerTest = Layer.mergeAll(
   NodeHttpPlatform.layer,
+  gitHubMediaDriver(() => new Response(null, { status: 404 })),
   Layer.mock(Orchestrator.OrchestratorV2)({
     getTurnItem: ({ itemId }) =>
       Effect.succeed(
@@ -131,6 +157,7 @@ const layerTest = Layer.mergeAll(
 
 describe("AssetAccess", () => {
   describe("readMcpAppHtml", () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
     it.effect("accepts snapshots at the stored HTML byte limit", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -148,6 +175,8 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     it.effect("rejects snapshots one byte past the limit and much larger files", () =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
@@ -163,6 +192,7 @@ describe("AssetAccess", () => {
         }
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
     it.effect("preserves UTF-8 bytes across stream chunks and accepts empty snapshots", () =>
       Effect.gen(function* () {
@@ -195,6 +225,8 @@ describe("AssetAccess", () => {
         expect(error.reason._tag).toBe("NotFound");
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   });
 
   it.effect("serves an image a tool returned inline from the stored item", () =>
@@ -486,36 +518,28 @@ describe("AssetAccess", () => {
   );
 
   it.effect.skipIf(!symlinksSupported)(
-    "rejects draft media symlinks escaping the workspace or targeting disallowed types",
+    "serves only the target file through a folder linked in from outside the workspace",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
         const directory = yield* fs.makeTempDirectoryScoped({
           prefix: "vibecodinger-draft-symlink-",
         });
+=======
+        const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linked-folder-" });
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
         const root = path.join(directory, "workspace");
+        const outside = path.join(directory, "files");
         yield* fs.makeDirectory(root);
-        const outside = path.join(directory, "outside.mp4");
-        const secret = path.join(root, "secret.txt");
-        yield* fs.writeFileString(outside, "outside bytes");
-        yield* fs.writeFileString(secret, "private bytes");
-        for (const [name, target] of [
-          ["escape.mp4", outside],
-          ["disguised.wav", secret],
-        ] as const) {
-          yield* fs.symlink(target, path.join(root, name));
-          const error = yield* issueAssetUrl({
-            resource: { _tag: "draft-workspace-file", cwd: root, path: name },
-            workspaceRoot: root,
-          }).pipe(Effect.flip);
-          expect(["AssetWorkspaceAssetNotFoundError", "AssetPreviewTypeValidationError"]).toContain(
-            error._tag,
-          );
-        }
-      }).pipe(Effect.provide(layerTest)),
-  );
+        yield* fs.makeDirectory(path.join(outside, "specs"), { recursive: true });
+        yield* fs.writeFileString(path.join(outside, "specs", "diagram.png"), "png bytes");
+        yield* fs.writeFileString(path.join(outside, "specs", "page.html"), "<p>page</p>");
+        yield* fs.writeFileString(path.join(outside, "specs", "style.css"), "p {}");
+        yield* fs.symlink(outside, path.join(root, "_files"));
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect.skipIf(!symlinksSupported)(
     "preserves absolute draft previews through stable symlinks",
     () =>
@@ -532,15 +556,37 @@ describe("AssetAccess", () => {
             resource: { _tag: "draft-workspace-file", cwd: root, path: alias },
             workspaceRoot: root,
           });
+=======
+        for (const resource of [
+          {
+            _tag: "workspace-file",
+            threadId: ThreadId.make("thread-1"),
+            path: "_files/specs/diagram.png",
+          },
+          { _tag: "draft-workspace-file", cwd: root, path: "_files/specs/diagram.png" },
+          {
+            _tag: "workspace-file",
+            threadId: ThreadId.make("thread-1"),
+            path: "_files/specs/page.html",
+          },
+        ] as const) {
+          const result = yield* issueAssetUrl({ resource, workspaceRoot: root });
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
           const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
           const separator = suffix.indexOf("/");
-          expect(
-            yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1)),
-          ).toMatchObject({ kind: "file", path: yield* fs.realPath(target) });
+          const token = suffix.slice(0, separator);
+          const fileName = path.basename(resource.path);
+          expect(yield* resolveAsset(token, fileName)).toMatchObject({
+            kind: "file",
+            path: yield* fs.realPath(path.join(outside, "specs", fileName)),
+          });
+          // The grant covers the one file, never its neighbours.
+          expect(yield* resolveAsset(token, "style.css")).toBeNull();
         }
       }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect.skipIf(!symlinksSupported)(
     "rejects a draft media path swapped after workspace containment validation",
     () =>
@@ -580,6 +626,8 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect.each(["media-file", "draft-workspace-file"] as const)(
     "resolves home-relative %s paths independently of the workspace",
     (tag) =>
@@ -629,6 +677,7 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "resolves a Windows drive media path under WSL to where wslpath mounts it",
     () =>
@@ -689,6 +738,8 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   // Resolving `file://attacker.test/share/cat.jpg` from an agent's markdown sent the
   // Windows user's NTLM credentials to attacker.test.
   it.effect("never resolves a network media path outside the thread's project", () =>
@@ -727,42 +778,6 @@ describe("AssetAccess", () => {
         expect(error._tag).toBe("AssetWorkspaceAssetNotFoundError");
       }
       expect(resolved).toEqual([path.resolve(`${share}/a.png`)]);
-    }).pipe(Effect.provide(layerTest)),
-  );
-
-  // Windows' native realpath fails with ENOENT on some removable drives (an exFAT USB
-  // drive) whose files Node can still stat, open and resolve with the JS realpath.
-  it.effect("previews a readable media file when the native realpath cannot resolve it", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const directory = yield* fs.realPath(
-        yield* fs.makeTempDirectoryScoped({ prefix: "t3-media-no-native-realpath-" }),
-      );
-      const filePath = path.join(directory, "preview-test.jpg");
-      yield* fs.writeFileString(filePath, "media");
-      const nativeRealPathFails = FileSystem.FileSystem.of({
-        ...fs,
-        realPath: (requestedPath) =>
-          Effect.fail(
-            PlatformError.systemError({
-              _tag: "NotFound",
-              module: "FileSystem",
-              method: "realPath",
-              pathOrDescriptor: requestedPath,
-            }),
-          ),
-      });
-      const result = yield* issueAssetUrl({
-        resource: { _tag: "media-file", threadId: ThreadId.make("thread-1"), path: filePath },
-      }).pipe(Effect.provideService(FileSystem.FileSystem, nativeRealPathFails));
-      const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
-      const separator = suffix.indexOf("/");
-      expect(
-        yield* resolveAsset(suffix.slice(0, separator), suffix.slice(separator + 1)).pipe(
-          Effect.provideService(FileSystem.FileSystem, nativeRealPathFails),
-        ),
-      ).toMatchObject({ kind: "file", path: filePath });
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -970,6 +985,7 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect.skipIf(!symlinksSupported)(
     "rejects a symlink swapped in after canonical validation but before open",
     () =>
@@ -1064,6 +1080,8 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("versions media by file changes rather than by re-signing", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1149,81 +1167,6 @@ describe("AssetAccess", () => {
         ),
       ).toBeNull();
     }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect.skipIf(!symlinksSupported)("validates canonical preview dependency paths", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const root = yield* fs.makeTempDirectoryScoped();
-      const page = path.join(root, "report.html");
-      yield* fs.writeFileString(page, "<!doctype html>");
-      for (const name of ["report.css", ".internal.css", "notes.txt"]) {
-        yield* fs.writeFileString(path.join(root, name), "fixture");
-      }
-      yield* fs.symlink(path.join(root, "report.css"), path.join(root, "theme.css"));
-      yield* fs.symlink(path.join(root, ".internal.css"), path.join(root, "internal.css"));
-      yield* fs.symlink(path.join(root, "notes.txt"), path.join(root, "notes.css"));
-
-      const result = yield* issueAssetUrl({
-        resource: { _tag: "workspace-file", threadId: ThreadId.make("thread-1"), path: page },
-        workspaceRoot: root,
-      });
-      const suffix = result.relativeUrl.slice(ASSET_ROUTE_PREFIX.length + 1);
-      const token = suffix.slice(0, suffix.indexOf("/"));
-      expect(yield* resolveAsset(token, "theme.css")).toMatchObject({
-        path: yield* fs.realPath(path.join(root, "report.css")),
-      });
-      expect(yield* resolveAsset(token, "internal.css")).toBeNull();
-      expect(yield* resolveAsset(token, "notes.css")).toBeNull();
-    }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect.skipIf(!symlinksSupported)(
-    "validates canonical sibling assets for previews in dot-prefixed folders",
-    () =>
-      Effect.gen(function* () {
-        const fs = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const root = yield* fs.makeTempDirectoryScoped();
-        const reportsDirectory = path.join(root, ".reports");
-        yield* fs.makeDirectory(path.join(reportsDirectory, ".cache"), { recursive: true });
-        yield* fs.makeDirectory(path.join(root, ".secret"));
-        const page = path.join(reportsDirectory, "report.html");
-        yield* fs.writeFileString(page, "<!doctype html>");
-        const dependencies = [
-          { name: "linked.css", target: path.join(root, ".secret", "key.css"), allowed: false },
-          {
-            name: "inner.css",
-            target: path.join(reportsDirectory, ".cache", "hidden.css"),
-            allowed: false,
-          },
-          { name: "shared.css", target: path.join(root, "shared.css"), allowed: false },
-          { name: "local.css", target: path.join(reportsDirectory, "real.css"), allowed: true },
-        ];
-        for (const { name, target } of dependencies) {
-          yield* fs.writeFileString(target, "fixture");
-          yield* fs.symlink(target, path.join(reportsDirectory, name));
-        }
-        const result = yield* issueAssetUrl({
-          resource: { _tag: "workspace-file", threadId: ThreadId.make("thread-1"), path: page },
-          workspaceRoot: root,
-        });
-        const suffix = result.relativeUrl.slice(ASSET_ROUTE_PREFIX.length + 1);
-        const token = suffix.slice(0, suffix.indexOf("/"));
-        for (const { name, target, allowed } of dependencies) {
-          const resolved = yield* resolveAsset(token, name);
-          if (allowed) {
-            expect(resolved).toEqual({
-              kind: "file",
-              path: yield* fs.realPath(target),
-              renderIntent: "file-preview",
-            });
-          } else {
-            expect(resolved).toBeNull();
-          }
-        }
-      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect.skipIf(!symlinksSupported)(
@@ -1623,6 +1566,7 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("previews workspace files with literal fragment characters in their paths", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -1688,6 +1632,8 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("signs MCP render intent only for inline HTML attachments", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -1707,6 +1653,7 @@ describe("AssetAccess", () => {
               attachmentId,
               disposition,
               renderIntent: "mcp-app",
+              mcpAppDocumentId: "00000000-0000-4000-8000-000000000001",
             },
           });
           const suffix = result.relativeUrl.slice(`${ASSET_ROUTE_PREFIX}/`.length);
@@ -1716,9 +1663,26 @@ describe("AssetAccess", () => {
             suffix.slice(separator + 1),
           );
           if (asset?.kind !== "file") throw new Error("Expected attachment file");
-          expect("renderIntent" in asset ? asset.renderIntent : undefined).toBe(
+          const renderIntent = "renderIntent" in asset ? asset.renderIntent : undefined;
+          expect(renderIntent).toBe(
             extension === "html" && disposition === "inline" ? "mcp-app" : undefined,
           );
+          expect("mcpAppDocumentProof" in asset ? asset.mcpAppDocumentProof : undefined).toBe(
+            result.mcpAppDocumentProof,
+          );
+          if (renderIntent === "mcp-app") {
+            expect(result.mcpAppDocumentProof).toBeTruthy();
+            const other = yield* issueAssetUrl({
+              resource: {
+                _tag: "attachment",
+                attachmentId,
+                disposition,
+                renderIntent: "mcp-app",
+                mcpAppDocumentId: "00000000-0000-4000-8000-000000000002",
+              },
+            });
+            expect(other.mcpAppDocumentProof).not.toBe(result.mcpAppDocumentProof);
+          }
           const token = suffix.slice(0, separator);
           const [payload, signature] = token.split(".");
           const claims = JSON.parse(Buffer.from(payload!, "base64url").toString("utf8"));
@@ -1730,6 +1694,7 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect.skipIf(!symlinksSupported)(
     "reports image attachment dimensions when the attachments directory is a symlink",
     () =>
@@ -1759,6 +1724,8 @@ describe("AssetAccess", () => {
       }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("serves document attachments inline when a viewer requests it", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
@@ -1918,6 +1885,7 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("issues an exact capability for a saved favicon outside the workspace", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -2047,6 +2015,8 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("serves a host's credentialed media through that host's driver", () => {
     const fetched: Array<{
       url: string;
@@ -2126,6 +2096,8 @@ describe("AssetAccess", () => {
       for (const url of [
         "https://example.com/shot.png",
         "https://example.com/shot.png?token=private-media-token",
+        // Claimed by TanStack Source, whose driver is off: clients then load it directly.
+        "https://source.tanstack.com/acme/app/assets/shot.png",
       ]) {
         const error = yield* issueAssetUrl({
           resource: { _tag: SOURCE_CONTROL_MEDIA_ASSET, cwd: "/repo", url },

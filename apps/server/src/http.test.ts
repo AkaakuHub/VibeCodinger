@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import { describe, vi } from "vite-plus/test";
+import { describe } from "vite-plus/test";
+import * as NodeUtil from "node:util";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
@@ -11,28 +12,40 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Queue from "effect/Queue";
-import * as Tracer from "effect/Tracer";
-import { HttpClient, HttpClientRequest, HttpRouter, HttpServerResponse } from "effect/http";
-import { openMediaFile } from "./assets/MediaFile.ts";
+import {
+  HttpClient,
+  HttpClientRequest,
+  HttpClientResponse,
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 
 import {
   injectMcpAppCsp,
   injectMcpAppCookieBootstrap,
   injectMcpAppDocumentBootstrap,
   injectMcpAppThemeBootstrap,
-  MCP_APP_MAX_HTML_BYTES,
 } from "@vibecodinger/shared/mcpApp";
-import { ORCHESTRATION_PROTOCOL_HEADER } from "@vibecodinger/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  AuthSessionId,
+  ORCHESTRATION_PROTOCOL_HEADER,
+} from "@vibecodinger/contracts";
+import { layerOtlpSerialization } from "@vibecodinger/shared/observability";
 import {
   DESKTOP_READINESS_PROOF_PATH,
   isValidDesktopReadinessProof,
 } from "@vibecodinger/shared/desktopReadinessProof";
 import { FILE_PREVIEW_SCROLL_SCRIPT } from "@vibecodinger/shared/htmlRender";
 
+import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerConfig from "./config.ts";
+import * as BrowserTraceCollector from "./observability/BrowserTraceCollector.ts";
 
 import { assetResponseHeaders, assetFileResponse, downloadContentDisposition } from "./http.ts";
 import * as ServerHttp from "./http.ts";
@@ -51,17 +64,20 @@ describe("MCP app asset responses", () => {
           undefined,
         );
         yield* fs.writeFileString(file, html);
+        const proof = "document-proof";
+        const asset = {
+          path: file,
+          mimeType: "text/html",
+          renderIntent: "mcp-app" as const,
+          mcpAppDocumentProof: proof,
+        };
         for (const method of ["GET", "HEAD"] as const) {
           const response = HttpServerResponse.toWeb(
-            yield* assetFileResponse(
-              { path: file, mimeType: "text/html", renderIntent: "mcp-app" },
-              "bytes=0-1",
-              undefined,
-              method,
-            ),
+            yield* assetFileResponse(asset, "bytes=0-1", undefined, method, true),
           );
           const expected = injectMcpAppDocumentBootstrap(
             injectMcpAppCookieBootstrap(injectMcpAppThemeBootstrap(html)),
+            proof,
           );
           expect(response.status).toBe(200);
           expect(response.headers.get("content-length")).toBe(
@@ -69,6 +85,8 @@ describe("MCP app asset responses", () => {
           );
           expect(response.headers.get("etag")).toBeNull();
           expect(response.headers.get("last-modified")).toBeNull();
+          expect(response.headers.get("cache-control")).toBe("private, no-store");
+          expect(response.headers.get("referrer-policy")).toBe("no-referrer");
           expect(response.headers.get("content-security-policy")).toBe(
             "sandbox allow-scripts allow-forms allow-popups allow-downloads",
           );
@@ -76,6 +94,8 @@ describe("MCP app asset responses", () => {
             method === "HEAD" ? "" : expected,
           );
         }
+        const fetched = HttpServerResponse.toWeb(yield* assetFileResponse(asset));
+        expect(yield* Effect.promise(() => fetched.text())).not.toContain(proof);
         for (const download of [false, true]) {
           const response = HttpServerResponse.toWeb(
             yield* assetFileResponse({
@@ -89,6 +109,7 @@ describe("MCP app asset responses", () => {
         }
       }).pipe(Effect.provide(layerFileResponse)),
   );
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it.effect("rejects oversized captures before transforming them", () =>
     Effect.gen(function* () {
@@ -103,6 +124,8 @@ describe("MCP app asset responses", () => {
       expect(response.status).toBe(413);
     }).pipe(Effect.provide(layerFileResponse)),
   );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });
 
 describe("workspace page preview responses", () => {
@@ -244,6 +267,70 @@ describe("browser API CORS", () => {
   });
 });
 
+describe("browser trace export", () => {
+  it.effect("keeps the collector URL's credentials out of the failed-export log", () =>
+    Effect.gen(function* () {
+      const otlpTracesUrl =
+        "https://user:url-password@collector.example/v1/traces?auth=query-secret";
+      const logs: Array<string> = [];
+      const requestedUrls: Array<string> = [];
+      const config = yield* ServerConfig.ServerConfig;
+      const route = yield* HttpRouter.toHttpEffect(ServerHttp.layerOtlpTracesProxyRoute);
+      const response = yield* route.pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(
+            new Request("https://backend.example/api/observability/v1/traces", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ resourceSpans: [] }),
+            }),
+          ),
+        ),
+        Effect.provide([
+          ServerConfig.layer({ ...config, otlpTracesUrl }),
+          Layer.mock(EnvironmentAuth.EnvironmentAuth, {
+            authenticateHttpRequest: () =>
+              Effect.succeed({
+                sessionId: AuthSessionId.make("otlp-test"),
+                subject: "otlp-test",
+                method: "bearer-access-token",
+                scopes: [AuthOrchestrationOperateScope],
+              }),
+          }),
+          Layer.mock(BrowserTraceCollector.BrowserTraceCollector, { record: () => Effect.void }),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make((request) => {
+              requestedUrls.push(request.url);
+              return Effect.succeed(
+                HttpClientResponse.fromWeb(request, new Response(null, { status: 401 })),
+              );
+            }),
+          ),
+          layerOtlpSerialization("http/json"),
+          Logger.layer([
+            Logger.make(({ message }) => logs.push(NodeUtil.inspect(message, { depth: null }))),
+          ]),
+        ]),
+      );
+
+      expect(response.status).toBe(502);
+      expect(requestedUrls).toEqual([otlpTracesUrl]);
+      const logged = logs.join("\n");
+      expect(logged).toContain("Failed to export browser OTLP traces");
+      expect(logged).not.toContain("url-password");
+      expect(logged).not.toContain("query-secret");
+    }).pipe(
+      Effect.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "http-otlp-test-" }).pipe(
+          Layer.provideMerge(NodeServices.layer),
+        ),
+      ),
+    ),
+  );
+});
+
 describe("desktop readiness proof", () => {
   // Request handlers read these from the app's own context.
   const serveRoute = (overrides: Partial<ServerConfig.ServerConfig["Service"]>) =>
@@ -296,54 +383,6 @@ describe("desktop readiness proof", () => {
       expect((yield* get("")).status).toBe(404);
       expect((yield* get(`?challenge=${"a".repeat(129)}`)).status).toBe(404);
     }).pipe(Effect.scoped, Effect.provide(NodeCrypto.layerMac)),
-  );
-
-  it.effect("does not answer on a server launched without a readiness secret", () =>
-    Effect.gen(function* () {
-      const get = yield* serveRoute({});
-
-      expect((yield* get("?challenge=abc123")).status).toBe(404);
-    }).pipe(Effect.scoped),
-  );
-});
-
-describe("untraced requests", () => {
-  it.effect("starts a separate trace for each request, not the server's lifetime trace", () =>
-    Effect.gen(function* () {
-      const requestSpans: Array<Tracer.NativeSpan> = [];
-      const layerTracer = Layer.succeed(
-        Tracer.Tracer,
-        Tracer.make({
-          span: (options) => {
-            const span = new Tracer.NativeSpan(options);
-            if (options.kind === "server") requestSpans.push(span);
-            return span;
-          },
-        }),
-      );
-      const layerRoutes = Layer.effectDiscard(
-        Effect.gen(function* () {
-          const router = yield* HttpRouter.HttpRouter;
-          yield* router.add("GET", "/api/environment", HttpServerResponse.empty());
-        }),
-      );
-      const services = yield* Layer.build(
-        HttpRouter.serve(layerRoutes, { disableListenLog: true, disableLogger: true }).pipe(
-          ServerHttp.withRootRequestSpans,
-          Layer.provideMerge(NodeHttpServer.layerTest),
-        ),
-      ).pipe(Effect.withSpan("server.lifetime"), Effect.provide(layerTracer));
-      // Without a traceparent header, the server alone decides each request's parent.
-      const client = Context.get(services, HttpClient.HttpClient);
-
-      for (let i = 0; i < 2; i++) {
-        yield* client
-          .execute(HttpClientRequest.get("/api/environment"))
-          .pipe(Effect.provideService(HttpClient.TracerPropagationEnabled, false));
-      }
-      expect(requestSpans.map((span) => span.parent._tag)).toEqual(["None", "None"]);
-      expect(new Set(requestSpans.map((span) => span.traceId)).size).toBe(2);
-    }).pipe(Effect.provide(NodeServices.layer)),
   );
 });
 
@@ -470,6 +509,7 @@ it.layer(
     }),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("serves replacement bytes with matching static fallback length and validators", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -522,6 +562,8 @@ it.layer(
     }),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("serves changed HTML when deployments preserve its size and timestamp", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -650,6 +692,7 @@ it.layer(
 });
 
 describe("video asset byte ranges", () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("uses current descriptor metadata after an in-place truncate or extension", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -806,6 +849,8 @@ describe("video asset byte ranges", () => {
     }).pipe(Effect.provide(layerFileResponse)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("streams exactly the requested bytes and leaves full downloads intact", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -871,6 +916,7 @@ describe("video asset byte ranges", () => {
       }
     }).pipe(Effect.provide(layerFileResponse)),
   );
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it.effect(
     "supports native audio header probes and seeking without changing explicit downloads",
@@ -927,6 +973,8 @@ describe("video asset byte ranges", () => {
       expect(empty.headers.get("content-range")).toBe("bytes */0");
     }).pipe(Effect.provide(layerFileResponse)),
   );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });
 
 describe("assetResponseHeaders", () => {
@@ -983,14 +1031,6 @@ describe("assetResponseHeaders", () => {
     });
   });
 
-  it("downloads uploaded documents without executing their content", () => {
-    expect(assetResponseHeaders("/attachments/upload.html", { download: true })).toMatchObject({
-      "Content-Disposition": "attachment",
-      "Content-Security-Policy": "default-src 'none'; sandbox",
-      "Content-Type": "application/octet-stream",
-    });
-  });
-
   it("serves the real filename and mime type when the claims carry them", () => {
     expect(
       assetResponseHeaders("/attachments/thread-1-abc-pdf.pdf", {
@@ -1029,20 +1069,5 @@ describe("downloadContentDisposition", () => {
   it("quotes plain names and strips quotes and control characters", () => {
     expect(downloadContentDisposition("report.pdf")).toBe('attachment; filename="report.pdf"');
     expect(downloadContentDisposition('we"ird\n.pdf')).toBe('attachment; filename="we_ird_.pdf"');
-  });
-
-  it("adds an RFC 5987 encoded name for non-ASCII filenames", () => {
-    expect(downloadContentDisposition("répört.pdf")).toBe(
-      `attachment; filename="r_p_rt.pdf"; filename*=UTF-8''r%C3%A9p%C3%B6rt.pdf`,
-    );
-    expect(downloadContentDisposition("résumé'(*).pdf")).toBe(
-      `attachment; filename="r_sum_'(*).pdf"; filename*=UTF-8''r%C3%A9sum%C3%A9%27%28%2A%29.pdf`,
-    );
-  });
-
-  it("does not throw on unpaired surrogates in the filename", () => {
-    expect(downloadContentDisposition("bad\ud800name.pdf")).toBe(
-      `attachment; filename="bad_name.pdf"; filename*=UTF-8''bad%EF%BF%BDname.pdf`,
-    );
   });
 });

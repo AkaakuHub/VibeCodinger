@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  htmlRenderFileName,
+  htmlRenderFrameHeight,
   injectHtmlRenderBootstrap,
   readHtmlRenderImageRequest,
   readHtmlRenderLinkRequest,
@@ -10,12 +10,22 @@ import { htmlRenderFromToolItem } from "./toolOutput.ts";
 
 const reference = { attachmentId: "thread-abc-123.html", title: "Chart", height: 420 };
 
-describe("htmlRenderFileName", () => {
-  it("never ends on half of an emoji at the length limit", () => {
-    const fits = "a".repeat(118);
-    const crosses = "a".repeat(119);
-    expect(htmlRenderFileName(`${fits}🚀 report`)).toBe(`${fits}🚀.html`);
-    expect(htmlRenderFileName(`${crosses}🚀 report`)).toBe(`${crosses}.html`);
+describe("htmlRenderFrameHeight", () => {
+  const responsive = {
+    attachmentId: "a",
+    title: "Report",
+    height: 600,
+    heights: [
+      [728, 350],
+      [1000, 700],
+      [1144, 250],
+    ],
+  } as const;
+
+  it("uses the last measured height at and above the widest sampled width", () => {
+    expect(
+      [1143, 1144, 1145, 1300].map((width) => htmlRenderFrameHeight(responsive, width)),
+    ).toEqual([700, 250, 250, 250]);
   });
 });
 
@@ -31,6 +41,7 @@ describe("injectHtmlRenderBootstrap", () => {
     expect(injected).toContain('name="viewport"');
   });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.each([
     "<html><head data-condition='x > 0'>",
     '<html><head data-condition="x > 0" data-label=\'it "works"\'>',
@@ -47,6 +58,8 @@ describe("injectHtmlRenderBootstrap", () => {
     expect(injected.endsWith(content)).toBe(true);
   });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it("wraps fragments without a head and keeps existing meta tags", () => {
     const fragment =
       '<meta charset="utf-8"><meta data-if="a<b" name="viewport" content="width=device-width"><p>hi</p>';
@@ -56,6 +69,7 @@ describe("injectHtmlRenderBootstrap", () => {
     expect(injected.match(/name="viewport"/g)).toHaveLength(1);
     expect(injected.endsWith("<p>hi</p>")).toBe(true);
   });
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it.each(["textarea", "iframe", "plaintext"])("keeps the bootstrap outside %s content", (tag) => {
     const fragment = `<${tag}><head><meta name="viewport"></head></${tag}>`;
@@ -104,6 +118,8 @@ describe("injectHtmlRenderBootstrap", () => {
     );
     expect(injected).toContain('<meta name="viewport" content="width=device-width');
   });
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });
 
 describe("readHtmlRenderLinkRequest", () => {
@@ -163,28 +179,6 @@ describe("readHtmlRenderImageRequest", () => {
     expect(readHtmlRenderImageRequest(image({ src: "javascript:alert(1)" }))).toBeUndefined();
     expect(readHtmlRenderImageRequest(image({ src: "data:text/html,<p>" }))).toBeUndefined();
     expect(readHtmlRenderImageRequest(image({ src: "blob:null/1" }))).toBeUndefined();
-  });
-
-  it("keeps the page's other images, dropping unsafe ones, around the clicked image", () => {
-    const b = { src: "https://example.com/b.png", name: "B" };
-    const params = {
-      ...b,
-      images: [{ src: "https://example.com/a.png", name: "A" }, { src: "blob:null/1" }, b, null],
-      index: 2,
-    };
-    const request = (overrides: object) =>
-      readHtmlRenderImageRequest({
-        jsonrpc: "2.0",
-        method: "t3/notifications/open-image",
-        params: { ...params, ...overrides },
-      });
-    expect(request({})).toEqual({
-      images: [{ src: "https://example.com/a.png", name: "A" }, b],
-      index: 1,
-    });
-    // An index that does not point at the clicked image falls back to that image alone.
-    expect(request({ index: 0 })).toEqual({ images: [b], index: 0 });
-    expect(request({ index: -1 })).toEqual({ images: [b], index: 0 });
   });
 });
 

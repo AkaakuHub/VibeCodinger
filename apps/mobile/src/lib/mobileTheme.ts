@@ -1,3 +1,4 @@
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 import {
   BUILT_IN_THEMES,
   VIBECODINGER_CHAT_THEME,
@@ -518,3 +519,7 @@ export function getMobileThemePreviewColors(
     messageAction: themeColorToNativeColor(colors.messageAction),
   };
 }
+=======
+// The theme derivation is shared with apps/mobile-nitro.
+export * from "@vibecodinger/shared/mobileTheme";
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8

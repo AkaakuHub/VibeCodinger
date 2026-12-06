@@ -7,10 +7,20 @@ import * as McpToolExposure from "../../McpToolExposure.ts";
 
 const ToolSearchTool = Tool.make(McpToolExposure.TOOL_SEARCH, {
   description:
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
     "Load VibeCodinger tools you do not have yet, then call them by name. Search by name or purpose: threads (vc_thread_*), projects (vc_project_*), worktrees, preview_* browser, device_*, html_preview/html_render, schedule_task, pull requests and guides, attachments, request_secret, environment links. Exact names work too.",
+=======
+    "Find T3 Code tools you do not have yet. If tool_call is available, pass it the returned tool's name and your arguments. Otherwise search loads the tools so you can call them by name. Search by name or purpose: threads (t3_thread_*), projects (t3_project_*), worktrees, preview_* browser, device_*, html_preview/html_render, schedule_task, pull requests and guides, attachments, request_secret, environment links. Exact names work too.",
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   parameters: Schema.Struct({ query: Schema.String.check(Schema.isMaxLength(500)) }),
   success: Schema.Struct({
-    tools: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    tools: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        description: Schema.String,
+        inputSchema: Schema.optional(Schema.Unknown),
+      }),
+    ),
   }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",

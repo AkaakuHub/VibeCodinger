@@ -36,7 +36,13 @@ export default workflow(
 );
 ```
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 Start it with `vibecodinger workflow start release --input '{"name":"v1.4"}' --key v1.4`, then answer its question in the app. `T3`, `Effect`, `Schema` and `Option` are provided; a workflow file imports nothing from T3 or Effect. Name files with letters, digits, `-`, `_` and `.`; other names are skipped with a warning.
+=======
+- `T3`, `Effect`, `Schema`, and `Option` are globals—no imports needed.
+- Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; edits to them reload the workflows that import them).
+- **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 
 ## CLI commands
 
@@ -54,7 +60,26 @@ vibecodinger workflow store list
 vibecodinger workflow store set <key> '<json>'
 ```
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 Every start needs a `--key`: starting twice with the same key returns the same run — even after a version bump — so retries do not duplicate work. Use `signal` with `--run` and `--wait` to answer a question or wake a run, or with `--workflow` and `--channel` to wake whichever run waits on that channel. A signal for a question that is no longer open is kept for a later wait rather than refused, so check `vibecodinger workflow questions` first. Use `store` to read or change state kept between runs.
+=======
+- `--key` deduplicates starts across retries and version bumps.
+- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default).
+- `withdraw` cancels an open question so `ask` returns `None`.
+- `store` reads/writes shared state persisted between runs.
+
+## Questions, tags, and subjects
+
+- **Question kinds & tags**: Declare `asks: { kindKey: "Label" }` in workflow options and pass `kind` to `ask(...)` to filter open questions under **Needs you** (and `t3 workflow questions --kind <kind>`). Use `tags([...])` to label runs for filtering.
+- **Rich choices & links**: Pass `links: [{ label, url }]` and choice objects `{ value, description, requireReason }` to require an explanation before answering. Answers record `answeredAt` and `answeredBy`.
+- **Subjects**: Call `subject(issueOrPrOrThreadOrUrl)` (or pass `{ subject }` to `start(...)`) to display and link the target item in run lists, issue/PR views, and `t3 workflow list --subject <url>`. An issue or pull request view, and `--subject`, also show the runs that opened or touched that item, not only the run it is the subject of.
+
+## Concurrency limits
+
+- **Whole-workflow cap**: Set `concurrency: 4` in workflow options.
+- **Step pools**: Wrap a section in `within("builders", { limit: 4 }, ...)` (`limit: 1` acts as a lock). Waiting runs show as **Queued** in FIFO order; resumed runs re-acquire their pools first.
+- Avoid nesting `within` on the same pool name (or a workflow's own concurrency pool), and avoid holding a lock across `invoke` if the child needs the same pool. Step names starting with `@pool:` are reserved.
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 
 ## Triggers
 
@@ -64,7 +89,7 @@ Every start needs a `--key`: starting twice with the same key returns the same r
 
 ## Follow runs, agent threads, and failures
 
-Open **Open workflows** from the command palette (web/desktop) to filter **Needs you**, **Running**, or **All**, inspect agent threads, answer questions, resume, or cancel runs.
+Open **Open workflows** from the command palette (web/desktop). **Needs you** lists the questions waiting on you and moves to the next one once you answer; **All runs** lists recent runs, along with any older ones that still need you. Either way, pick a run to answer its question right there (press a number, then Enter), open its linked issue or pull request with L, read its steps and agent threads, or resume or cancel it. J and K move through the list.
 
 ### Agent threads
 

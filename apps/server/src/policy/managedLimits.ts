@@ -88,10 +88,21 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 // Node throws ENOTDIR, outside the spawner's error mapping, when PATH ends in a file.
+=======
+export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "T3 Connect");
+
+const isEnotdir = (cause: unknown) =>
+  cause instanceof Error && "code" in cause && cause.code === "ENOTDIR";
+
+// A PATH that ends in a file fails the spawn with ENOTDIR, typed or as a thrown defect.
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 const isMissingCli = (cause: unknown) =>
-  (PlatformError.isPlatformError(cause) && cause.reason._tag === "NotFound") ||
-  (cause instanceof Error && "code" in cause && cause.code === "ENOTDIR");
+  PlatformError.isPlatformError(cause)
+    ? cause.reason._tag === "NotFound" ||
+      (cause.reason._tag === "BadResource" && isEnotdir(cause.reason.cause))
+    : isEnotdir(cause);
 
 const NOTHING_FORWARDED: ReadonlyArray<TailscaleServeRoute> = [];
 

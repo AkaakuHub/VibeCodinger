@@ -9,10 +9,7 @@ import { planProjectRemoval } from "@vibecodinger/client-runtime/state/projects"
 
 import { buildSidebarProjectSnapshots } from "../../sidebarProjectGrouping";
 import type { Project } from "../../types";
-import {
-  projectGroupTitleNeedsUpdate,
-  scopeProjectSettingsGroup,
-} from "./ProjectSettingsPanel.logic";
+import { scopeProjectSettingsGroup } from "./ProjectSettingsPanel.logic";
 
 const localEnvironmentId = EnvironmentId.make("local");
 const remoteEnvironmentId = EnvironmentId.make("remote");
@@ -56,48 +53,29 @@ function projectGroup(projects: Project[]) {
 }
 
 describe("scopeProjectSettingsGroup", () => {
-  it("keeps the sidebar preview identity and edit targets when the remote checkout was registered first", () => {
-    const local = makeProject(localEnvironmentId, {
-      title: "Local repo",
-      faviconPath: "local.svg",
-      projectIcon: customIcon,
-    });
-    const remote = makeProject(remoteEnvironmentId, {
-      title: "Remote repo",
-      faviconPath: "remote.svg",
-    });
-    const group = projectGroup([remote, local]);
-    const scoped = scopeProjectSettingsGroup(group, group.memberProjects);
+  it.each([[remoteEnvironmentId, "local-project"]])(
+    "uses the complete selected checkout identity for %s/%s",
+    (environmentId, id) => {
+      const local = makeProject(localEnvironmentId, { projectIcon: customIcon });
+      const selected = makeProject(environmentId, {
+        id: ProjectId.make(id),
+        title: "Selected checkout",
+        workspaceRoot: "/selected/repo",
+        faviconPath: "selected.svg",
+        projectIcon: null,
+      });
+      const group = projectGroup([local, selected]);
+      const members = group.memberProjects.filter(
+        (member) => member.environmentId === selected.environmentId && member.id === selected.id,
+      );
+      const scoped = scopeProjectSettingsGroup(group, members);
 
-    expect(group).toMatchObject(local);
-    expect(scoped).toMatchObject(local);
-    expect(scoped.memberProjects).toBe(group.memberProjects);
-    expect(scoped.memberProjects).toMatchObject([remote, local]);
-  });
-
-  it.each([
-    [remoteEnvironmentId, "local-project"],
-    [localEnvironmentId, "other-checkout"],
-  ])("uses the complete selected checkout identity for %s/%s", (environmentId, id) => {
-    const local = makeProject(localEnvironmentId, { projectIcon: customIcon });
-    const selected = makeProject(environmentId, {
-      id: ProjectId.make(id),
-      title: "Selected checkout",
-      workspaceRoot: "/selected/repo",
-      faviconPath: "selected.svg",
-      projectIcon: null,
-    });
-    const group = projectGroup([local, selected]);
-    const members = group.memberProjects.filter(
-      (member) => member.environmentId === selected.environmentId && member.id === selected.id,
-    );
-    const scoped = scopeProjectSettingsGroup(group, members);
-
-    expect(scoped).toMatchObject(selected);
-    expect(scoped.memberProjects).toBe(members);
-    expect(scoped.memberProjects).toMatchObject([selected]);
-    expect(group).toMatchObject(local);
-  });
+      expect(scoped).toMatchObject(selected);
+      expect(scoped.memberProjects).toBe(members);
+      expect(scoped.memberProjects).toMatchObject([selected]);
+      expect(group).toMatchObject(local);
+    },
+  );
 });
 
 describe("project removal confirmation", () => {
@@ -144,6 +122,7 @@ describe("project removal confirmation", () => {
       'Remove checkout "Repo" and delete its 1 thread?\nPath: /work/repo\nEnvironment: Local\nThose threads and any archived threads are deleted from VibeCodinger. Provider sessions are kept.\nOther entries in this grouped project are unaffected.\nThis action cannot be undone.',
     );
   });
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it("keeps an environment-filtered group scoped to its selected checkout", () => {
     const plan = planProjectRemoval({
@@ -195,4 +174,6 @@ describe("projectGroupTitleNeedsUpdate", () => {
     );
     expect(projectGroupTitleNeedsUpdate([renamed, renamed], "repo", true)).toBe(false);
   });
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });

@@ -116,9 +116,13 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
           msg("Update VibeCodinger on {host} manually; it cannot update itself.", {
             host: descriptor.label,
           }),
+=======
+          msg`Update T3 Code on ${{ host: descriptor.label }} manually; it cannot update itself.`,
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
         ),
       });
     }
@@ -241,9 +245,13 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
           msg("{host} did not come back on a compatible VibeCodinger version.", {
             host: descriptor.label,
           }),
+=======
+          msg`${{ host: descriptor.label }} did not come back on a compatible T3 Code version.`,
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
         ),
       });
     }

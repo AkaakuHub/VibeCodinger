@@ -1,5 +1,5 @@
 import type { LinkedPrompt } from "@vibecodinger/shared/promptLinks";
-import { msg } from "gt-react";
+import { msg, plural, part } from "gt-react";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { m } from "~/i18n/messages";
@@ -12,10 +12,18 @@ export function warnAboutHiddenCharacters(prompt: LinkedPrompt): void {
     type: "warning",
     title: m(msg("This prompt had hidden characters, it may be malicious")),
     description: m(
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
       msg(
         "{count, plural, one {VibeCodinger removed {count} hidden character. Read the prompt before you send it.} other {VibeCodinger removed {count} hidden characters. Read the prompt before you send it.}}",
+=======
+      msg`${plural(
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
         { count: prompt.hiddenCharacters },
-      ),
+        {
+          one: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden character. Read the prompt before you send it.`,
+          other: part`T3 Code removed ${{ count: prompt.hiddenCharacters }} hidden characters. Read the prompt before you send it.`,
+        },
+      )}`,
     ),
     timeout: 0,
   });

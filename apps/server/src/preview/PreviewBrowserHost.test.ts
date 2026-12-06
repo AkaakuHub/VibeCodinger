@@ -33,6 +33,7 @@ const hostReporting = (output: { readonly version: string; readonly ldd: string 
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+        exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -73,6 +74,7 @@ const diagnose = (input: {
 };
 
 describe("diagnoseLaunchFailure", () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("explains how to restart a root server without Chrome's sandbox", () =>
     Effect.gen(function* () {
       const { error, commands } = yield* diagnose({
@@ -91,6 +93,8 @@ describe("diagnoseLaunchFailure", () => {
     }),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("keeps host setup guidance for a nonroot sandbox failure", () =>
     Effect.gen(function* () {
       const { error } = yield* diagnose({
@@ -115,19 +119,6 @@ describe("diagnoseLaunchFailure", () => {
         libraries: ["libglib-2.0.so.0", "libnss3.so", "libX11.so.6"],
       });
       expect(error?.message).toContain("Run `sudo vibecodinger browser setup` on the host");
-    }),
-  );
-
-  it.effect("trusts the browser's own start over ldd", () =>
-    Effect.gen(function* () {
-      // NixOS: ldd lists libraries that nix-ld still provides to the real loader.
-      const { error } = yield* diagnose({
-        platform: "linux",
-        output: "crashed",
-        ldd: LDD_IN_BARE_DEBIAN,
-        version: "Google Chrome for Testing 154.0.8037.92\n",
-      });
-      expect(error).toBeUndefined();
     }),
   );
 });

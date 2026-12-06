@@ -8,14 +8,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import {
-  decryptChromiumValue,
-  readChromiumCookieDatabase,
-  readChromiumCookies,
-} from "./ChromiumCookies.ts";
-import { ChromiumKeyError } from "./ChromiumKeys.ts";
-import { LinuxBrowserSecretPath } from "./LinuxBrowserSecret.ts";
-import { cookieScope } from "./CookieDatabase.ts";
+import { decryptChromiumValue, readChromiumCookieDatabase } from "./ChromiumCookies.ts";
 
 const encryptChromium = (
   prefix: "v10" | "v11",
@@ -35,26 +28,6 @@ const encryptWindowsV10 = (value: string | Buffer, key: Buffer): Uint8Array => {
   const encrypted = Buffer.concat([cipher.update(value), cipher.final()]);
   return Buffer.concat([Buffer.from("v10"), nonce, encrypted, cipher.getAuthTag()]);
 };
-
-describe("cookieScope", () => {
-  it("keeps a host-only cookie host-only", () => {
-    expect(cookieScope("example.test", "/", true)).toEqual({
-      url: "https://example.test/",
-      domain: undefined,
-    });
-  });
-
-  it("brackets bare IPv6 hosts without duplicating existing brackets", () => {
-    expect(cookieScope("::1", "/", false)).toEqual({
-      url: "http://[::1]/",
-      domain: undefined,
-    });
-    expect(cookieScope("[::1]", "/app", true)).toEqual({
-      url: "https://[::1]/app",
-      domain: undefined,
-    });
-  });
-});
 
 describe("readChromiumCookieDatabase", () => {
   it("decrypts Windows v10 AES-GCM records and rejects app-bound v20 records", () => {
@@ -82,6 +55,7 @@ describe("readChromiumCookieDatabase", () => {
     ).toBeNull();
   });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect(
     "reports the missing key when no cookies can be read, while preserving partial imports",
     () =>
@@ -189,6 +163,8 @@ describe("readChromiumCookieDatabase", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("enforces domain binding only for schema 24 and newer", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -276,6 +252,7 @@ describe("readChromiumCookieDatabase", () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("recovers records written with the empty-passphrase key", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -381,6 +358,8 @@ describe("readChromiumCookieDatabase", () => {
     }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("skips partitioned cookies without breaking pre-CHIPS schemas", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

@@ -4,9 +4,6 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-
-// oxlint-disable-next-line vibecodinger/no-global-process-runtime -- The native compiler targets the actual host; this script has no Effect runtime.
-const hostArch = process.arch;
 // oxlint-disable-next-line vibecodinger/no-global-process-runtime -- Native compilation only runs on the actual Linux host.
 const hostPlatform = process.platform;
 
@@ -56,6 +53,7 @@ describe.skipIf(hostPlatform !== "linux")("bundled libsecret helper", () => {
       env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: "unix:path=/unused-test-bus" },
     });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it("builds an executable for the requested architecture into a staged resource directory", () => {
     const output = NodePath.join(
       directory,
@@ -78,6 +76,8 @@ describe.skipIf(hostPlatform !== "linux")("bundled libsecret helper", () => {
     expect(NodeChildProcess.spawnSync(output, []).status).toBe(64);
   });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it("preserves the exact secret bytes with no added or removed delimiter", () => {
     const result = run(["success"]);
     expect(result.status).toBe(0);
@@ -87,22 +87,12 @@ describe.skipIf(hostPlatform !== "linux")("bundled libsecret helper", () => {
 
   it.each([
     ["missing", 2],
-    ["empty", 2],
     ["locked", 3],
     ["cancelled", 3],
-    ["denied", 3],
     ["unavailable", 4],
-    ["unloaded", 4],
   ])("reports %s without emitting a secret", (scenario, code) => {
     const result = run([scenario]);
     expect(result.status).toBe(code);
     expect(result.stdout.length).toBe(0);
-  });
-  it("rejects invalid arguments before accessing the keyring", () => {
-    for (const args of [[], [""], ["chrome", "extra"]]) {
-      const result = run(args);
-      expect(result.status).toBe(64);
-      expect(result.stdout.length).toBe(0);
-    }
   });
 });

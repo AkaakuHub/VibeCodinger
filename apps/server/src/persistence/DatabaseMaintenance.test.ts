@@ -16,6 +16,7 @@ import * as Sqlite from "./Sqlite.ts";
 it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "DatabaseMaintenance",
   (it) => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
     it.effect("reports an unreadable database as an inspection failure", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -31,6 +32,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     it.effect("reports and deletes only the database from before 0.1.0", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -182,6 +185,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
     it.effect("refuses a repair whose copies would not fit on disk", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -198,6 +202,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     it.effect("compacts an existing database offline only once its server has stopped", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;

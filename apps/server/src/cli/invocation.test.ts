@@ -7,12 +7,7 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import {
-  hostShellWord,
-  resolveHostCliCommand,
-  resolveRootCliCommand,
-  resolveServerInstallation,
-} from "./invocation.ts";
+import { resolveRootCliCommand, resolveServerInstallation } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -58,6 +53,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     }),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("keeps the arguments, so root runs setup on the same VibeCodinger data directory", () =>
     Effect.gen(function* () {
       const args = ["--base-dir", "/srv/vibecodinger home"];
@@ -85,6 +81,9 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   );
 
   it.effect("names this install's launcher when vibecodinger is not on PATH", () =>
+=======
+  it.effect("names this install's launcher when t3 is not on PATH", () =>
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -158,6 +157,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   );
 });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 it.layer(NodeServices.layer)("host CLI commands", (it) => {
   it.effect("renders a PowerShell command line on Windows", () =>
     Effect.gen(function* () {
@@ -239,6 +239,8 @@ it.layer(NodeServices.layer)("host CLI commands", (it) => {
   );
 });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
   it.effect("recognizes runner caches for script packages and the npm launcher", () =>
     Effect.gen(function* () {
@@ -307,6 +309,7 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("proves the downloaded executable was started by a global npm launcher", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -344,6 +347,8 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("names the launcher that started a downloaded runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -397,6 +402,7 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
       });
     }),
   );
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it.effect("leaves local, standalone, missing and unreadable installs unknown", () =>
     Effect.gen(function* () {
@@ -423,4 +429,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
       }
     }),
   );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });

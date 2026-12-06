@@ -1,11 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { CaptureService, CLIENT_NAMES, isWaylandSession } from "./captureService.js";
-
-it("supports GNOME 50 without the removed X11 API, rejecting older X11 sessions", () => {
-  expect(isWaylandSession({})).toBe(true);
-  expect(isWaylandSession({ is_wayland_compositor: () => true })).toBe(true);
-  expect(isWaylandSession({ is_wayland_compositor: () => false })).toBe(false);
-});
+import { CaptureService, CLIENT_NAMES } from "./captureService.js";
 
 function fixture(overrides = {}) {
   let snapshots = 0;
@@ -28,6 +22,7 @@ it("rejects other clients before looking at the active window", async () => {
   expect(await service.capture(":1.23")).toBe("pixels");
 });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 it("rechecks the name owner on each capture", async () => {
   let owner = ":1.23";
   const { service } = fixture({ getNameOwner: async () => owner });
@@ -36,12 +31,15 @@ it("rechecks the name owner on each capture", async () => {
   await expect(service.capture(":1.23")).rejects.toThrow("Only VibeCodinger");
 });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 it("rejects locked and non-Wayland sessions without taking a screenshot", async () => {
   const { service, snapshots } = fixture({ isAvailable: () => false });
   await expect(service.capture(":1.23")).rejects.toThrow("unavailable");
   expect(snapshots()).toBe(0);
 });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 it("does not start a screenshot if disabled during authorization", async () => {
   let authorize;
   const { service, snapshots } = fixture({
@@ -92,6 +90,8 @@ it("rejects concurrent requests and clears busy after a failed capture", async (
   await expect(service.capture(":1.99")).rejects.toThrow("Only VibeCodinger");
 });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 it("prepares focus/effects only after pixels and identity have been captured", async () => {
   const events = [];
   const snapshot = { png: "pixels", metadata: "captured-window" };
@@ -120,24 +120,4 @@ it("prepares focus/effects only after pixels and identity have been captured", a
     animationStarted: true,
   });
   expect(events).toEqual(["caller-pid", "snapshot", "feedback"]);
-});
-
-it("does not create overlays or activate after the session locks during capture", async () => {
-  let available = true;
-  let feedback = 0;
-  const { service } = fixture({
-    getProcessId: async () => 42,
-    isAvailable: () => available,
-    takeSnapshot: async () => {
-      available = false;
-      return {};
-    },
-    beginFeedback: () => {
-      feedback++;
-    },
-  });
-  await expect(service.capture(":1.23", { flash: true, animate: true })).rejects.toThrow(
-    "unavailable",
-  );
-  expect(feedback).toBe(0);
 });

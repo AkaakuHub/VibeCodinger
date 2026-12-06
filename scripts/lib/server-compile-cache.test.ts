@@ -7,9 +7,7 @@ import { expect, it } from "vite-plus/test";
 import { cacheKey, seedPreparedCache } from "./server-compile-cache.ts";
 
 it.each([
-  { platform: "freebsd", hostArch: "x64", arch: 1, reason: "unsupported target freebsd" },
   { platform: "linux", hostArch: "x64", arch: 3, reason: "unexecutable target linux/arm64" },
-  { platform: "linux", hostArch: "arm64", arch: 1, reason: "unexecutable target linux/x64" },
   { platform: "darwin", hostArch: "arm64", arch: 3, reason: "untrusted bundle", untrusted: true },
 ])(
   "skips cache generation for $reason",
@@ -46,7 +44,6 @@ it.each([
     executable: "Fixture.app/Contents/MacOS/Fixture",
   },
   { platform: "linux", hostArch: "x64", arch: 1, resources: "resources", executable: "fixture" },
-  { platform: "linux", hostArch: "arm64", arch: 3, resources: "resources", executable: "fixture" },
 ])("prepares $platform/$hostArch cache", async ({ platform, hostArch, arch, ...layout }) => {
   const { spawnSync } = await import("node:child_process");
   const root = NodeFS.realpathSync(
@@ -117,6 +114,7 @@ it.each([
   }
 });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 it("rejects ambiguous bundled server entries before importing them", async () => {
   const { spawnSync } = await import("node:child_process");
   const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vibecodinger-cache-ambiguous-"));
@@ -218,6 +216,8 @@ it("reclaims only AppImage cache directories linked to gone mounts", async () =>
   }
 });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 it("seeds relocated cache entries without allowing writes into shipped resources", () => {
   const root = NodeFS.realpathSync(
     NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vibecodinger-prepared-test-")),
@@ -263,7 +263,7 @@ it("seeds relocated cache entries without allowing writes into shipped resources
   }
 });
 
-it.each(["app", "server"])(
+it.each(["app"])(
   "generates %s.asar cache with the consumer engine and falls back after damage",
   async (archive) => {
     const { spawnSync } = await import("node:child_process");

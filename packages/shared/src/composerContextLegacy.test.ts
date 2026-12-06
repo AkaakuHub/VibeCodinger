@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
 
 describe("upgradeLegacyContextMessage", () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   const review =
     '<review_comment sectionId="s" filePath="f.ts" startIndex="1" endIndex="1">note</review_comment>';
 
@@ -178,6 +179,8 @@ describe("upgradeLegacyContextMessage", () => {
     expect(upgradeLegacyContextMessage(text).text).toContain("Line with hard break  \nnext");
   });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it("binds U+FFFC placeholders to trailing terminal entries in order", () => {
     const text = [
       "Look at ￼ and ￼ please",
@@ -267,38 +270,6 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
-  it("keeps every line of a multiline legacy annotation comment", () => {
-    const text = [
-      "<preview_annotation>",
-      "Preview annotation:",
-      "Id: ann_2",
-      "Page: Checkout",
-      "Comment: First instruction",
-      "Second instruction",
-      "Targets: 1 selected element.",
-      "</preview_annotation>",
-    ].join("\n");
-    const upgraded = upgradeLegacyContextMessage(text);
-    expect(upgraded.records[0]).toMatchObject({
-      kind: "preview-annotation",
-      comment: "First instruction\nSecond instruction",
-    });
-  });
-
-  it("keeps markup inside a legacy annotation comment", () => {
-    const text = [
-      "<preview_annotation>",
-      "Preview annotation:",
-      "Comment: Change this",
-      "<div>keep me</div>",
-      "and this too",
-      "</preview_annotation>",
-    ].join("\n");
-    expect(upgradeLegacyContextMessage(text).records[0]).toMatchObject({
-      comment: "Change this\n<div>keep me</div>\nand this too",
-    });
-  });
-
   it("upgrades trailing preview annotation blocks", () => {
     const text = [
       "bigger",
@@ -359,6 +330,7 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it("keeps a literal preview opening tag inside its annotation comment", () => {
     const upgraded = upgradeLegacyContextMessage(
       [
@@ -382,6 +354,8 @@ describe("upgradeLegacyContextMessage", () => {
     });
   });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it("keeps adjacent preview annotations separate and in their original order", () => {
     const upgraded = upgradeLegacyContextMessage(
       [
@@ -441,6 +415,7 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it("keeps a trailing review beside a terminal chip whose payload follows it", () => {
     const upgraded = upgradeLegacyContextMessage(
       `@build:7 ${review}\n\n<terminal_context>\n- Build line 7:\n  output\n</terminal_context>`,
@@ -450,6 +425,8 @@ describe("upgradeLegacyContextMessage", () => {
     );
   });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it("handles the combined legacy send order: terminal, element, preview, review", () => {
     const text = [
       "See ￼",

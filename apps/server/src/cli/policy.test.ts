@@ -1,17 +1,11 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import * as NetService from "@vibecodinger/shared/Net";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { Command } from "effect/cli";
-import * as TestConsole from "effect/testing/TestConsole";
-
-import { cli } from "../binCli.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import {
   makePersistedServerRuntimeState,
@@ -59,6 +53,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
       assert.include(yield* running(undefined), "does not report which policy it loaded");
     }),
   );
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
   it.effect("templates expands ~/ in the output directory and --policy file", () =>
     Effect.gen(function* () {
@@ -117,4 +112,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))((it) => {
       assert.include((yield* TestConsole.logLines).join("\n"), `Managed by Tilde Corp (${file}`);
     }).pipe(Effect.provide(Layer.fresh(TestConsole.layer))),
   );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });

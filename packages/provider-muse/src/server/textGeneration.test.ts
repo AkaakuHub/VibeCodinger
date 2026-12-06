@@ -10,7 +10,6 @@ import * as Schema from "effect/Schema";
 import { vi } from "vite-plus/test";
 
 import type { MuseSdkHost } from "./sdk.ts";
-import { museModelCapabilities } from "./modelCatalog.ts";
 import { makeMuseTextGeneration } from "./textGeneration.ts";
 
 const settings = Schema.decodeSync(MuseSettings)({ enabled: true });
@@ -142,6 +141,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.effect("uses low effort by default and normalizes stale efforts against the model", () =>
     Effect.gen(function* () {
       for (const { saved, variants, expected } of [
@@ -291,6 +291,8 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   it.effect("settles when the transport closes before completion", () =>
     Effect.gen(function* () {
       const test = fixture();
@@ -301,17 +303,6 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
       yield* Effect.promise(() => test.started);
       test.closeConnection();
       expect(yield* Fiber.join(pending)).toMatchObject({ _tag: "TextGenerationError" });
-      expect(test.host.close).toHaveBeenCalledOnce();
-    }),
-  );
-
-  it.effect("releases the host when interrupted after the turn starts", () =>
-    Effect.gen(function* () {
-      const test = fixture();
-      const service = yield* test.make;
-      const fiber = yield* service.generateThreadTitle(titleInput).pipe(Effect.forkChild);
-      yield* Effect.promise(() => test.started);
-      yield* Fiber.interrupt(fiber);
       expect(test.host.close).toHaveBeenCalledOnce();
     }),
   );

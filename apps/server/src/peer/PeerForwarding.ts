@@ -97,14 +97,20 @@ export const remoteTarget = (scope: Scope, environmentId: EnvironmentId | undefi
 
 // Older peers reject beforePosition during parameter validation.
 const BEFORE_POSITION_REFUSAL =
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   /^Invalid parameters for tool 'vc_thread_read': Unknown arguments? (?:"[^"]+", )*"beforePosition"(?:, "[^"]+")*\. Accepted arguments: /;
 export const refusesBeforePosition = (failure: {
   readonly code: string;
   readonly message: string;
 }) => failure.code === "invalid_request" && BEFORE_POSITION_REFUSAL.test(failure.message);
+=======
+  /^Invalid parameters for tool 't3_thread_read': Unknown arguments? (?:"[^"]+", )*"beforePosition"(?:, "[^"]+")*\. Accepted arguments: /;
+const refusesBeforePosition = (failure: { readonly code: string; readonly message: string }) =>
+  failure.code === "invalid_request" && BEFORE_POSITION_REFUSAL.test(failure.message);
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 
 /** A newest-page read, retried as the peer always served it when the peer refuses the cursor. */
-export const readNewestOrRetry = Effect.fn("PeerForwarding.readNewestOrRetry")(function* <A>(
+const readNewestOrRetry = Effect.fn("PeerForwarding.readNewestOrRetry")(function* <A>(
   read: (args: unknown) => Effect.Effect<A, OrchestratorMcpFailure>,
   newest: unknown,
   params: unknown,

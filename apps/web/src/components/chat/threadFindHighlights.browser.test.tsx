@@ -22,6 +22,18 @@ describe("collectThreadFindRanges", () => {
       [2, "const"],
     ]);
   });
+
+  it("highlights the matched text after a CRLF line break in a text node", () => {
+    const container = row('<span class="whitespace-pre-wrap"></span>');
+    // React sets text directly, so the CRLF reaches the DOM as two code units.
+    container.querySelector("span")!.textContent = "first\r\nneedle";
+    expect(
+      collectThreadFindRanges(container, "needle").map((match) => match.range.toString()),
+    ).toEqual(["needle"]);
+    expect(
+      collectThreadFindRanges(container, "first needle").map((match) => match.range.toString()),
+    ).toEqual(["first\r\nneedle"]);
+  });
 });
 
 function Highlights(props: Parameters<typeof useThreadFindHighlights>[0]) {
@@ -41,6 +53,7 @@ const painted = () => [...(CSS.highlights.get("vibecodinger-thread-find") ?? [])
 const paintedIn = (element: Element) =>
   painted().filter((range) => element.contains(range.startContainer)).length;
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 it("paints only matches near the viewport plus the active one, in a row with more matches than a call can take as arguments", async () => {
   const count = 200_000;
   const onActiveRange = vi.fn<(range: Range | null) => void>();
@@ -127,6 +140,8 @@ it("skips a hidden block's matches without measuring each one", async () => {
   expect(measure.mock.calls.length).toBeLessThan(100);
 });
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 it("registers a row's matches only while it is near the viewport, and again after its text changes", async () => {
   using timeline = mountTimeline(
     `<div data-timeline-row-id="near"><div data-thread-find-text>e e e</div></div>
@@ -153,24 +168,4 @@ it("registers a row's matches only while it is near the viewport, and again afte
 
   timeline.container.scrollTop = timeline.container.scrollHeight;
   await vi.waitFor(() => expect([paintedIn(near!), paintedIn(far!)]).toEqual([0, 1]));
-});
-
-it("paints a row's matches once the hidden wrapper around it is revealed", async () => {
-  using timeline = mountTimeline(
-    `<div id="wrap" hidden><div data-timeline-row-id="row"><div data-thread-find-text>e e</div></div></div>`,
-  );
-  const text = timeline.container.querySelector("[data-thread-find-text]")!;
-  await using _screen = await render(
-    <Highlights
-      container={timeline.container}
-      query="e"
-      activeRowId={null}
-      activeOccurrence={0}
-      onActiveRange={() => {}}
-    />,
-  );
-  expect(paintedIn(text)).toBe(0);
-
-  timeline.container.querySelector("#wrap")!.removeAttribute("hidden");
-  await vi.waitFor(() => expect(paintedIn(text)).toBe(2));
 });

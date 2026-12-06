@@ -384,7 +384,12 @@ fi
 first_t3="$(command -v vibecodinger 2>/dev/null | tr -s / || true)"
 case "$first_t3" in "" | "${bin_dir}/vibecodinger") first_t3= ;; esac
 if [ -n "$first_t3" ]; then
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   printf '  Another vibecodinger at %s runs first, so run %s%s/vibecodinger%s to use this one.\n\n' "$first_t3" "$bold" "$bin_dir" "$reset"
+=======
+  shown="$(printf '%sx' "${bin_dir}/t3" | sed "s/'/'\\\\''/g")"
+  printf "  Another t3 at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %svibecodinger%s to use VibeCodinger here, or %svibecodinger up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;

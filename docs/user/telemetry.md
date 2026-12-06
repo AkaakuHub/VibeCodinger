@@ -24,6 +24,14 @@ names, activity status, and environment and thread identifiers to the T3 Connect
 [mobile notifications and live activities](./mobile-notifications.md). This is separate from
 product events and relay diagnostics. The telemetry opt-out does not disable it.
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 To stop publishing, turn off **Publish agent activity** under **Settings > Sharing & access** on
 the host. Turning off notifications on a phone controls that phone's alerts, not the host's
 publishing setting.
+=======
+## Export diagnostics to your own OpenTelemetry receiver
+
+Open **Settings → Maintenance → Diagnostics** (per environment) and enter OTLP HTTP endpoints (e.g. `http://localhost:4318/v1/traces`), save, and restart the server. Use **Test** to verify connectivity.
+
+`T3CODE_OTLP_*_URL` and standard `OTEL_EXPORTER_OTLP_*` env vars override saved settings (use `T3CODE_OTLP_HEADERS` / `T3CODE_OTLP_PROTOCOL=http/protobuf` or the standard `OTEL_EXPORTER_OTLP_*` equivalents for auth and protobuf). Saved endpoints are sent without headers (neither `T3CODE_OTLP_HEADERS` nor `OTEL_EXPORTER_OTLP_*HEADERS`). For a collector that needs auth headers, set its endpoint with `T3CODE_OTLP_*_URL` plus `T3CODE_OTLP_HEADERS`, or with `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_<SIGNAL>_ENDPOINT` plus the matching `OTEL_EXPORTER_OTLP_[<SIGNAL>_]HEADERS`.
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8

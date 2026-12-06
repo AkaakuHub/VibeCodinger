@@ -1,7 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Drive actual subprocesses and their file permissions.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
-import * as NodeFS from "node:fs";
 import * as NodeEvents from "node:events";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
@@ -103,6 +101,7 @@ async function checkPortIsFree(port: number) {
 describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "linux")(
   "desktop backend recovery",
   () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
     it.runIf(NodeProcess.platform === "darwin")(
       "cleans up a truncated record only after the writer releases it",
       async () => {
@@ -153,6 +152,8 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
       },
     );
 
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     it("releases a frozen orphan's port and leaves a backend with a live launcher running", async () => {
       await using cleanup = new AsyncDisposableStack();
       const appDataDirectory = await NodeFSP.mkdtemp(
@@ -210,6 +211,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
       await checkPortIsFree(orphan.port);
       assert.equal(native.read(live.pid), live.token);
     });
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
     it.runIf(NodeProcess.platform === "linux")(
       "recovers an AppImage orphan after a relaunch mounts the app at a new path",
@@ -257,5 +259,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
         assert.isUndefined(native.read(orphan.pid));
       },
     );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   },
 );

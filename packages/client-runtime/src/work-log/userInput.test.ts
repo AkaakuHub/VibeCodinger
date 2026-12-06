@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { getQuestionAnswerPreview, getQuestionAnswerText } from "./userInput.js";
 
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 // Shape the web client submits for an answer holding a review-comment chip.
 const answerWithReviewComment = [
   "See my note: [Review comment: notes.md L2; ref=review-comment_c1]",
@@ -35,5 +36,35 @@ describe("question answer display", () => {
     const typedXml =
       'Use this XML literally: <vc_context version="1"><context kind="review-comment" id="example">keep me</context></vc_context>';
     expect(getQuestionAnswerText(typedXml)).toBe(typedXml);
+=======
+// agy's ask_question submits 1-based option values that differ from the labels shown.
+const numberedQuestion = {
+  id: "q1",
+  header: "Question 1",
+  question: "What should happen next?",
+  options: [
+    { label: "Add focused tests", description: "Add focused tests", value: "1" },
+    { label: "Refactor the module", description: "Refactor the module", value: "2" },
+  ],
+};
+
+describe("answers to questions whose option values differ from their labels", () => {
+  it("shows the picked option labels, not the submitted values", () => {
+    expect(getQuestionAnswerText("1", numberedQuestion)).toBe("Add focused tests");
+    expect(getQuestionAnswerText(["1", "2"], numberedQuestion)).toBe(
+      "Add focused tests, Refactor the module",
+    );
+    expect(
+      getQuestionAnswerPreview(
+        {
+          requestId: "request-1",
+          answers: { q1: "1" },
+          attachmentsByQuestionId: {},
+          questionTextById: { q1: "What should happen next?" },
+        },
+        [numberedQuestion],
+      ),
+    ).toBe("Add focused tests");
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   });
 });

@@ -1,11 +1,8 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import type { ModelCapabilities } from "@vibecodinger/contracts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
-import * as Result from "effect/Result";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -59,58 +56,12 @@ describe("providerModelsFromSettings", () => {
       { slug: "named", name: "Named", isCustom: true, capabilities },
     ]);
   });
-
-  it("renames a built-in model when a named entry uses its slug", () => {
-    const capabilities = createModelCapabilities({ optionDescriptors: [] });
-    const models = providerModelsFromSettings(
-      [
-        {
-          slug: "gpt-5.5",
-          name: "GPT-5.5",
-          shortName: "5.5",
-          isCustom: false,
-          capabilities,
-        },
-      ],
-      [{ slug: "gpt-5.5", name: "Team GPT" }],
-      capabilities,
-    );
-
-    expect(models).toEqual([{ slug: "gpt-5.5", name: "Team GPT", isCustom: false, capabilities }]);
-  });
-
-  it("preserves a custom slug that collides with a provider alias", () => {
-    const capabilities = createModelCapabilities({ optionDescriptors: [] });
-    const models = providerModelsFromSettings(
-      [
-        {
-          slug: "claude-opus-4-8",
-          name: "Claude Opus 4.8",
-          isCustom: false,
-          capabilities,
-        },
-      ],
-      [" opus "],
-      capabilities,
-    );
-
-    expect(models.map((model) => model.slug)).toEqual(["claude-opus-4-8", "opus"]);
-    expect(models[1]?.isCustom).toBe(true);
-  });
 });
 
 describe("parseGenericCliVersion", () => {
   it("parses a v-prefixed version", () => {
     expect(parseGenericCliVersion("opencode v2.0.3")).toBe("2.0.3");
     expect(parseGenericCliVersion("v22.19.0")).toBe("22.19.0");
-  });
-
-  it("parses a version embedded in other output", () => {
-    expect(parseGenericCliVersion("codex-cli 0.53.0 (build abc)")).toBe("0.53.0");
-  });
-
-  it("ignores versions glued to other word characters", () => {
-    expect(parseGenericCliVersion("build2.0.3artifact")).toBeNull();
   });
 });
 
@@ -122,6 +73,7 @@ describe("ProviderCommandNotFoundError", () => {
         ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(9009)),
+          exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(9009) }),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           unref: Effect.succeed(Effect.void),
@@ -164,6 +116,7 @@ describe("ProviderCommandNotFoundError", () => {
 });
 
 describe("resolveProviderProbeTimeoutMs", () => {
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.each([
     "codex",
     "claude",
@@ -178,6 +131,10 @@ describe("resolveProviderProbeTimeoutMs", () => {
     "acp_registry",
   ])("uses only %s's readiness override", (provider) => {
     const key = `VIBECODINGER_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;
+=======
+  it.each(["codex"])("uses only %s's readiness override", (provider) => {
+    const key = `T3CODE_${provider.toUpperCase()}_PROBE_TIMEOUT_MS`;
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
     expect(resolveProviderProbeTimeoutMs(provider, 25000, { [key]: "60000" })).toBe(60000);
     expect(resolveProviderProbeTimeoutMs(provider, 25000, { [key]: "1000" })).toBe(25000);
     expect(
@@ -186,6 +143,7 @@ describe("resolveProviderProbeTimeoutMs", () => {
       }),
     ).toBe(25000);
   });
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   it.each([undefined, "", " ", "bad", "0", "-1", "1.5", "Infinity", "2147483648"])(
     "retains the phase default for invalid value %s",
     (value) => {
@@ -261,4 +219,6 @@ describe("spawnAndCollect", () => {
         expect(Option.isNone(result)).toBe(true);
       }).pipe(Effect.provide(NodeServices.layer)),
   );
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 });

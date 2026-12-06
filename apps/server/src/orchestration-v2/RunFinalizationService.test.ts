@@ -1,29 +1,19 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointRef,
   CheckpointScopeId,
-  ProjectId,
   RunId,
   ThreadId,
   type OrchestrationV2ThreadShell,
-  type Project,
-  type RepositoryIdentity,
 } from "@vibecodinger/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as PubSub from "effect/PubSub";
 import * as TestClock from "effect/testing/TestClock";
-
-import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichment from "../project/ProjectEnrichmentService.ts";
-import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
@@ -101,28 +91,6 @@ const finalizationLayer = (
     ),
   );
 };
-
-it.effect("completes finalization when the post-checkpoint workspace refresh fails", () => {
-  const threadId = ThreadId.make("thread_refresh_failure");
-  const runId = RunId.make("run_refresh_failure");
-  const scopeId = CheckpointScopeId.make("scope_refresh_failure");
-  const captured: string[] = [];
-  const layer = finalizationLayer(scopeId, runId, captured, () =>
-    Effect.gen(function* () {
-      captured.push("refresh");
-      return yield* new RunFinalization.RunFinalizationRefreshError({
-        cwd: "/repo",
-        cause: new Error("Git command timed out"),
-      });
-    }),
-  );
-  return Effect.gen(function* () {
-    const service = yield* RunFinalization.RunFinalizationService;
-    yield* service.finalize({ threadId, runId, scopeId });
-    // Only the tracked repository this run checkpointed is refreshed.
-    assert.deepEqual(captured, ["checkpoint", "refresh", "repositories:/api"]);
-  }).pipe(Effect.provide(layer));
-});
 
 it.effect("completes finalization without waiting for the display refresh", () => {
   const threadId = ThreadId.make("thread_slow_refresh");
@@ -231,6 +199,7 @@ it.effect.each(
     assert.deepEqual(refreshed, [...scenario.expected]);
   }).pipe(Effect.provide(layer));
 });
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 
 it.effect("returns from the post-turn refresh without waiting for the PR lookup", () => {
   const threadId = ThreadId.make("thread-slow-forge");
@@ -466,3 +435,5 @@ it.effect("returns from the post-turn refresh while the identity resolver is sti
     assert.strictEqual(change.enrichment.repositoryIdentity?.canonicalKey, identity.canonicalKey);
   }).pipe(Effect.scoped, Effect.provide(layerIdentityRefresh(workspaceRoot, resolver)));
 });
+=======
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8

@@ -1,25 +1,43 @@
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 import { DEFAULT_SERVER_SETTINGS, type ScopedProjectRef } from "@vibecodinger/contracts";
 import {
   resolveNewThreadEnvMode,
   resolveProjectSettings,
 } from "@vibecodinger/shared/projectSettings";
+=======
+import {
+  DEFAULT_SERVER_SETTINGS,
+  type ScopedProjectRef,
+  type T3ProjectFile,
+} from "@vibecodinger/contracts";
+import { resolveNewThreadEnvMode, resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 
 import type { DraftSessionState } from "../composerDraftStore";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readProject, readThreadShells } from "../state/entities";
 import { readEnvironment } from "../state/environments";
 import { readUnloadedThreadCount } from "../state/olderSettledShelf";
-import { environmentSummaries } from "../state/presentation";
 import { resolveNewDraftStartFromOrigin } from "./chatThreadActions";
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 import { peekVibeCodingerProjectFile } from "./vibeCodingerProjectFileDefaults";
+=======
+import { peekT3ProjectFile, readT3ProjectFile } from "./t3ProjectFileDefaults";
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 
-function newThreadWorkspace(projectRef: ScopedProjectRef) {
+function readWorkspaceContext(projectRef: ScopedProjectRef) {
   const project = readProject(projectRef);
   const serverConfig = readEnvironment(projectRef.environmentId)?.serverConfig;
-  const settings = serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
-  const consultProjectFile =
-    project !== null &&
+  return { project, serverConfig, settings: serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS };
+}
+
+async function newThreadWorkspace(projectRef: ScopedProjectRef, signal: AbortSignal) {
+  let { project, serverConfig, settings } = readWorkspaceContext(projectRef);
+  let projectFile: T3ProjectFile | null = null;
+  const workspaceRoot = project?.workspaceRoot;
+  if (
+    workspaceRoot &&
     resolveProjectSettings(settings, projectRef.projectId, project).settings
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
       .defaultThreadEnvMode === null &&
     appAtomRegistry
       .get(environmentSummaries.connectedEnvironmentIdsAtom)
@@ -27,6 +45,19 @@ function newThreadWorkspace(projectRef: ScopedProjectRef) {
   const projectFile = consultProjectFile
     ? (peekVibeCodingerProjectFile(projectRef.environmentId, project.workspaceRoot) ?? null)
     : null;
+=======
+      .defaultThreadEnvMode === null
+  ) {
+    const cached = peekT3ProjectFile(projectRef.environmentId, workspaceRoot);
+    if (cached === undefined) {
+      // A paired project can appear before its connection summary reports connected.
+      projectFile = await readT3ProjectFile(projectRef.environmentId, workspaceRoot, signal);
+      ({ project, serverConfig, settings } = readWorkspaceContext(projectRef));
+    } else {
+      projectFile = cached;
+    }
+  }
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
   const projectSettings = resolveProjectSettings(
     settings,
     projectRef.projectId,
@@ -61,11 +92,12 @@ function newThreadWorkspace(projectRef: ScopedProjectRef) {
  * The workspace for a draft moving to another project or machine: the default a new thread
  * there starts with, unless the user chose one, which carries over.
  */
-export function retargetDraftWorkspace(
+export async function retargetDraftWorkspace(
   draft: Pick<DraftSessionState, "workspaceExplicit" | "worktreePath">,
   projectRef: ScopedProjectRef,
-): { envMode?: DraftSessionState["envMode"]; startFromOrigin?: boolean } {
+  signal: AbortSignal,
+): Promise<{ envMode?: DraftSessionState["envMode"]; startFromOrigin?: boolean }> {
   return draft.workspaceExplicit || draft.worktreePath !== null
     ? {}
-    : newThreadWorkspace(projectRef);
+    : newThreadWorkspace(projectRef, signal);
 }

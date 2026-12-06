@@ -1,6 +1,11 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
+import { promptLinkSourceControl } from "@vibecodinger/client-runtime/prompt-links";
+import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
-import { isAttachmentOnlyBootstrapPrompt } from "@vibecodinger/shared/composerContextReferences";
+import {
+  isAttachmentOnlyBootstrapPrompt,
+  replaceComposerContextReferences,
+} from "@vibecodinger/shared/composerContextReferences";
 import {
   type ModelSelection,
   repositoryGroupingKeyOf,
@@ -8,9 +13,9 @@ import {
 } from "@vibecodinger/contracts";
 import {
   buildNewThreadLink,
-  parsePromptLinkRepository,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
+  sanitizeLinkedPrompt,
 } from "@vibecodinger/shared/promptLinks";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
@@ -31,8 +36,14 @@ export function promptLinkFor(
   },
 ): string | null {
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
   if (trimmed.length === 0 || trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context });
+=======
+  if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
+  if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;
+  return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 }
 
 export function promptLinkRepositoryOf(
@@ -40,10 +51,8 @@ export function promptLinkRepositoryOf(
 ): PromptLinkRepository | null {
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
-  const key = repositoryGroupingKeyOf(identity);
-  return key.startsWith("github.com/")
-    ? parsePromptLinkRepository(key.slice("github.com/".length))
-    : null;
+  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
+  return promptLinkSourceControl.repository(`https://${key}`);
 }
 
 export function composerPromptLink(input: {
@@ -56,7 +65,9 @@ export function composerPromptLink(input: {
 }): string | null {
   const draft = useComposerDraftStore.getState().getComposerDraft(input.target);
   if (!draft) return null;
-  if (!input.withContext) return promptLinkFor(draft.prompt);
+  // A link carries plain text, so context chips become their labels, as on a sent message.
+  const prompt = replaceComposerContextReferences(draft.prompt, (reference) => reference.label);
+  if (!input.withContext) return promptLinkFor(prompt);
   const selection =
     (draft.activeProvider && draftModelSelectionApplies(draft, input.threadStarted)
       ? draft.modelSelectionByProvider[draft.activeProvider]
@@ -65,7 +76,7 @@ export function composerPromptLink(input: {
     ? (input.providers.find((candidate) => candidate.instanceId === selection.instanceId)?.driver ??
       null)
     : null;
-  return promptLinkFor(draft.prompt, {
+  return promptLinkFor(prompt, {
     repository: promptLinkRepositoryOf(input.project),
     provider,
     model: provider === null ? null : (selection?.model ?? null),

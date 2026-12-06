@@ -2,11 +2,16 @@ import { errorDisplayMessage } from "@vibecodinger/client-runtime/errors";
 import { useAtomValue } from "@effect/atom-react";
 import { visibleLinkedThreads } from "@vibecodinger/client-runtime/state/threads";
 import { AsyncResult } from "effect/reactivity";
+<<<<<<< 276e6b39d0472a10295f0ffa7f709aedad8ceeda
 import { useGT } from "gt-react-native";
 import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
+=======
+import { useGT, select } from "gt-react-native";
+import { settlePromise, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+>>>>>>> 75eafc51f8e3bf5ac944c8716ae7b99e537fcdc8
 import * as Dialog from "../../components/ui/Dialog";
 import {
   StackActions,
@@ -27,10 +32,10 @@ import { sourceControlClients } from "@vibecodinger/client-runtime/source-contro
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { normalizeThreadPullRequestKey } from "@vibecodinger/client-runtime/thread-pull-requests";
 import { useRef, useState } from "react";
-import { pullRequestComposerContext } from "../../lib/composerContext";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
 import { useEnvironmentServerConfig } from "../../state/entities";
+import { useOpenThread } from "../threads/thread-inspector-navigation";
 import { composerPullRequests } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
 import { environmentThreadShells } from "../../state/threads";
@@ -48,8 +53,9 @@ import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff"
 import {
   appendPullRequestAgentPrompt,
   pullRequestAgentPrompt,
+  pullRequestComposerContext,
   type PullRequestAgentTask,
-} from "./pullRequestAgentTasks";
+} from "@vibecodinger/client-runtime/pull-request-agent-tasks";
 import { m } from "../../i18n/messages";
 
 type LinkedThread = PullRequestLinkedThreadsResult["threads"][number];
@@ -97,8 +103,9 @@ export function usePullRequestThreads(
   const gt = useGT();
   const pending = useRef(false);
   const previousPrompts = useRef(new Map<string, string>());
+  const openExistingThread = useOpenThread();
   const openThread = (thread: LinkedThread) => {
-    openThreadRoute({ environmentId: params.environmentId, threadId: thread.id });
+    openExistingThread({ environmentId: params.environmentId, threadId: thread.id });
   };
   const openThreadRoute = (destination: ReactNavigation.RootParamList["Thread"]) => {
     navigation.dispatch(StackActions.push("Thread", destination));
@@ -112,12 +119,14 @@ export function usePullRequestThreads(
     const result = await settlePromise(async () => {
       if (connected && !thread && !canCheckout)
         throw new Error(
-          gt(
-            "Starting work from this {term, select, mr {MR} cr {change request} other {PR}} requires source control write access.",
+          gt`Starting work from this ${select(
+            { term: changeRequestTermKind(terminology) },
             {
-              term: changeRequestTermKind(terminology),
+              mr: "MR",
+              cr: "change request",
+              other: "PR",
             },
-          ),
+          )} requires source control write access.`,
         );
       await waitForComposerDraftsLoaded();
       const draftKey = thread
@@ -168,7 +177,7 @@ export function usePullRequestThreads(
           { text: draft.text, start: draft.text.length, end: draft.text.length },
         )
       )
-        throw new Error(gt("Remove some context from this thread's draft, then try again."));
+        throw new Error(gt`Remove some context from this thread's draft, then try again.`);
       const withContext = getComposerDraftSnapshot(draftKey);
       setComposerDraftText(
         draftKey,
@@ -183,7 +192,7 @@ export function usePullRequestThreads(
       if (thread) openThread(thread);
       else
         openThreadRoute({
-          draft: { draftId: draftKey, title: gt("Ask about #{number}", { number: pr.number }) },
+          draft: { draftId: draftKey, title: gt`Ask about #${{ number: pr.number }}` },
         });
     });
     pending.current = false;
@@ -191,10 +200,8 @@ export function usePullRequestThreads(
     if (AsyncResult.isFailure(result)) {
       const cause = squashAtomCommandFailure(result);
       Dialog.alert(
-        gt("Couldn't open a thread"),
-        cause instanceof Error
-          ? (errorDisplayMessage(cause, m) ?? cause.message)
-          : gt("Try again."),
+        gt`Couldn't open a thread`,
+        cause instanceof Error ? (errorDisplayMessage(cause, m) ?? cause.message) : gt`Try again.`,
       );
     }
   };
