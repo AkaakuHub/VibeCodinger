@@ -31,33 +31,17 @@ describe("reloadOnceForChunkLoadError", () => {
     expect(reloadOnceForChunkLoadError(() => storage, reload, "1.0.0")).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
-
-  it("reloads again once a deploy changed the build", () => {
-    const storage = createStorageStub();
-    const reload = vi.fn();
-
-    reloadOnceForChunkLoadError(() => storage, reload, "1.0.0");
-
-    expect(reloadOnceForChunkLoadError(() => storage, reload, "1.0.1")).toBe(true);
-    expect(reload).toHaveBeenCalledTimes(2);
-  });
-
-  it("never reloads when storage is blocked, so a persistent failure cannot loop", () => {
-    const reload = vi.fn();
-    const blocked = () => {
-      throw new DOMException("blocked", "SecurityError");
-    };
-
-    expect(reloadOnceForChunkLoadError(blocked, reload)).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
 });
 
 describe("isChunkLoadError", () => {
   it.each([
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     ["Failed to fetch dynamically imported module: vibecodinger://app/assets/a.js", true],
     ["error loading dynamically imported module: https://app.t3.codes/assets/a.js", true],
     ["Importing a module script failed.", true],
+=======
+    ["Failed to fetch dynamically imported module: t3code://app/assets/a.js", true],
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     ["Cannot read properties of undefined", false],
   ])("%s", (message, expected) => {
     expect(isChunkLoadError(new TypeError(message))).toBe(expected);

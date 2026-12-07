@@ -9,6 +9,7 @@ import * as Stream from "effect/Stream";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { type ClaudeSettings, TextGenerationError } from "@vibecodinger/contracts";
+import { imageMimeTypeFromBytes } from "@vibecodinger/shared/image";
 import { resolveSpawnCommand } from "@vibecodinger/shared/shell";
 import { deepMerge } from "@vibecodinger/shared/Struct";
 
@@ -197,7 +198,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         type: "image",
         source: {
           type: "base64",
-          media_type: attachment.mimeType,
+          media_type: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
           data: Buffer.from(bytes).toString("base64"),
         },
       });
@@ -218,8 +219,11 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     TextGenerationError,
     S["DecodingServices"] | Scope.Scope
   > {
+    // One fixed folder: Claude Code keeps a ~/.claude/projects entry for every cwd it runs in.
+    const titleDirectory = path.join(serverConfig.providerStatusCacheDir, "claude-title");
     const workingDirectory =
       operation === "generateThreadTitle"
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         ? yield* fileSystem
             .makeTempDirectoryScoped({ prefix: "vibecodinger-claude-title-" })
             .pipe(
@@ -227,6 +231,14 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
                 normalizeCliError("claude", operation, cause, "Failed to create title directory"),
               ),
             )
+=======
+        ? yield* fileSystem.makeDirectory(titleDirectory, { recursive: true }).pipe(
+            Effect.as(titleDirectory),
+            Effect.mapError((cause) =>
+              normalizeCliError("claude", operation, cause, "Failed to create title directory"),
+            ),
+          )
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         : cwd;
     const catalog = yield* routeModelCatalog(yield* scopedModelCatalog, workingDirectory);
     const resolvedModelSelection = {

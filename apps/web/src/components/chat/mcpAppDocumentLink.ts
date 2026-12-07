@@ -1,3 +1,4 @@
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 import {
   MCP_APP_DOCUMENT_MESSAGE,
   MCP_APP_DOCUMENT_MESSAGE_KEY,
@@ -20,11 +21,19 @@ const documentLinks = new WeakMap<HTMLIFrameElement, DocumentLink>();
  * Ties the bridge to the frame's first document. A frame's window outlives its document, so the
  * bridge follows the port that document's bootstrap sends first.
  */
+=======
+import { MCP_APP_DOCUMENT_MESSAGE, MCP_APP_DOCUMENT_TIMEOUT_MS } from "@vibecodinger/shared/mcpApp";
+
+const MAX_UNCONFIRMED_MESSAGES = 256;
+
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 export function attachMcpAppDocumentLink(
   frame: HTMLIFrameElement,
+  proof: string,
   deliver: (data: unknown) => void,
-  onMissing: () => void,
+  onStop: (reason: "missing" | "navigated") => void,
 ) {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   let state = documentLinks.get(frame);
   if (state === undefined) {
     state = { link: null, nextProbe: 0, deliver, unconfirmed: new Map() };
@@ -66,6 +75,81 @@ export function attachMcpAppDocumentLink(
     },
     post: (message: unknown) => {
       if (current.link) current.link.postMessage({ message, origin: window.location.origin });
+=======
+  let port: MessagePort | undefined;
+  let disposed = false;
+  let loaded = false;
+  let handshakeTimeout: ReturnType<typeof setTimeout> | undefined;
+  let nextProbe = 0;
+  const unconfirmed = new Map<number, unknown>();
+
+  const dispose = () => {
+    disposed = true;
+    clearTimeout(handshakeTimeout);
+    window.removeEventListener("message", receive);
+    frame.removeEventListener("load", onLoad);
+    if (port !== undefined) {
+      port.onmessage = null;
+      port.close();
+      port = undefined;
+    }
+    unconfirmed.clear();
+  };
+  const stop = (reason: "missing" | "navigated") => {
+    dispose();
+    onStop(reason);
+  };
+  const receive = (event: MessageEvent) => {
+    if (disposed || event.source === null || event.source !== frame.contentWindow) return;
+    if (port === undefined) {
+      const candidate = event.ports[0];
+      if (
+        event.data?.t3 !== MCP_APP_DOCUMENT_MESSAGE ||
+        event.data?.proof !== proof ||
+        event.ports.length !== 1 ||
+        candidate === undefined
+      ) {
+        for (const transferred of event.ports) transferred.close();
+        stop("missing");
+        return;
+      }
+      clearTimeout(handshakeTimeout);
+      port = candidate;
+      port.onmessage = (reply: MessageEvent) => {
+        if (disposed) return;
+        if (reply.data?.closed === true) {
+          stop("navigated");
+          return;
+        }
+        const probe: unknown = reply.data?.alive;
+        if (typeof probe !== "number" || !unconfirmed.has(probe)) return;
+        const data = unconfirmed.get(probe);
+        unconfirmed.delete(probe);
+        deliver(data);
+      };
+      return;
+    }
+    if (unconfirmed.size >= MAX_UNCONFIRMED_MESSAGES) return;
+    unconfirmed.set(nextProbe, event.data);
+    port.postMessage({ alive: nextProbe++ });
+  };
+  const onLoad = () => {
+    if (loaded) {
+      stop(port === undefined ? "missing" : "navigated");
+    } else if (port === undefined) {
+      // The bootstrap message and iframe load can arrive in either order.
+      handshakeTimeout = setTimeout(() => stop("missing"), MCP_APP_DOCUMENT_TIMEOUT_MS);
+    }
+    loaded = true;
+  };
+
+  window.addEventListener("message", receive);
+  frame.addEventListener("load", onLoad);
+  return {
+    dispose,
+    post: (message: unknown) => {
+      port?.postMessage({ message, origin: window.location.origin });
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     },
   };
 }

@@ -1,24 +1,13 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration uses temporary Node paths.
-import * as NodePath from "node:path";
-
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as NetService from "@vibecodinger/shared/Net";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { Command } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
 import { vi } from "vite-plus/test";
 
 import { cli } from "../binCli.ts";
-import {
-  makePersistedServerRuntimeState,
-  persistServerRuntimeState,
-} from "../serverRuntimeState.ts";
 
 const hooks = vi.hoisted(() => ({
   importsAttempted: [] as string[],
@@ -56,6 +45,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("CLI deferred imp
       assert.deepEqual(hooks.importsAttempted, []);
     }),
   );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it.effect("fails a server start on a broken import before resolving config", () =>
     Effect.gen(function* () {
@@ -174,4 +164,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("CLI deferred imp
       ]);
     }),
   );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

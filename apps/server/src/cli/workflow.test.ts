@@ -146,6 +146,7 @@ it.effect("cancel sends --reason, and steers nothing when the run cannot take it
     }
   }),
 );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
 it.effect("reports what the server refused instead of calling it unreachable", () =>
   Effect.gen(function* () {
@@ -264,3 +265,5 @@ it.effect("list --tag and questions --kind ask the server for only those", () =>
     assert.include((yield* TestConsole.logLines).join("\n"), "run-1  wanted  feature");
   }),
 );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412

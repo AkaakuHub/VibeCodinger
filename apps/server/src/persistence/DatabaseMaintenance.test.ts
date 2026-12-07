@@ -16,6 +16,7 @@ import * as Sqlite from "./Sqlite.ts";
 it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))(
   "DatabaseMaintenance",
   (it) => {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("reports an unreadable database as an inspection failure", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -31,6 +32,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("reports and deletes only the database from before 0.1.0", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -182,6 +185,7 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("refuses a repair whose copies would not fit on disk", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -198,6 +202,8 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("compacts an existing database offline only once its server has stopped", () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -286,6 +292,23 @@ it.layer(DatabaseMaintenance.layer.pipe(Layer.provideMerge(NodeServices.layer)))
             [{ messageId: "message-1" }],
           );
         }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: dbPath, readonly: true })));
+      }),
+    );
+
+    it.effect("checks free space where a symlinked database really lives", () =>
+      Effect.gen(function* () {
+        if ((yield* HostProcess.Platform) === "win32") return;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-space-home-" });
+        const data = yield* fs.makeTempDirectoryScoped({ prefix: "t3-space-data-" });
+        yield* fs.writeFileString(path.join(data, "statev2.sqlite"), "");
+        const linked = path.join(home, "statev2.sqlite");
+        yield* fs.symlink(path.join(data, "statev2.sqlite"), linked);
+
+        const shortfall = yield* DatabaseMaintenance.reclaimSpaceShortfall(linked, 2 ** 52);
+        assert.isNotNull(shortfall);
+        assert.equal(shortfall?.directory, yield* fs.realPath(data));
       }),
     );
   },

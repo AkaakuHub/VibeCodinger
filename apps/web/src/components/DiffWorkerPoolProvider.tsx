@@ -7,10 +7,15 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react
 import { getRenderedAppearance, subscribeRenderedAppearance } from "../hooks/useTheme";
 import { resolveDiffThemeName } from "../lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "../lib/syntaxHighlighting";
+import { subscribeToThemeSyntax } from "../themePalette";
 
 export class DiffWorkerError extends Schema.TaggedError<DiffWorkerError>()("DiffWorkerError", {
   operation: Schema.Literals(["create-worker", "get-render-options", "set-render-options"]),
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   themeName: Schema.Literals(["pierre-dark", "vc-light"]),
+=======
+  themeName: Schema.String,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   cause: Schema.Defect(),
 }) {
   override get message(): string {
@@ -71,9 +76,14 @@ function createDiffWorkerPool(poolSize: number) {
       useTokenTransformer: true,
     },
   );
+  const unsubscribeAppearance = subscribeRenderedAppearance(() => applyDiffWorkerTheme(pool));
+  const unsubscribeSyntax = subscribeToThemeSyntax(() => applyDiffWorkerTheme(pool));
   return {
     pool,
-    unsubscribeTheme: subscribeRenderedAppearance(() => applyDiffWorkerTheme(pool)),
+    unsubscribeTheme: () => {
+      unsubscribeAppearance();
+      unsubscribeSyntax();
+    },
     consumers: 0,
     idleTimer: undefined,
   };

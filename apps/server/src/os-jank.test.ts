@@ -3,51 +3,14 @@ import { it as effectIt } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { CommandAvailability, WindowsShellEnvironment } from "@vibecodinger/shared/shell";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- Observe the existing synchronous shell probe without launching the user's login shell.
 import * as NodeChildProcess from "node:child_process";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake login shell is a script the real probe spawns.
-import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- The fake login shell is a script the real probe spawns.
-import * as NodePath from "node:path";
-import { assert, it, vi } from "vite-plus/test";
+import { assert, vi } from "vite-plus/test";
 
-import {
-  fixPath,
-  hydratePosixHome,
-  refreshPathFromLoginShell,
-  refreshWindowsPath,
-} from "./os-jank.ts";
+import { fixPath, refreshWindowsPath } from "./os-jank.ts";
 
 vi.mock("node:child_process", { spy: true });
-
-it("hydrates HOME independently of a blank process HOME", () => {
-  const originalHome = process.env.HOME;
-  const env: NodeJS.ProcessEnv = { HOME: " " };
-
-  try {
-    process.env.HOME = " ";
-    hydratePosixHome(env);
-  } finally {
-    if (originalHome === undefined) {
-      delete process.env.HOME;
-    } else {
-      process.env.HOME = originalHome;
-    }
-  }
-
-  assert.equal(env.HOME, NodeOS.userInfo().homedir);
-});
-
-it("preserves an explicitly configured HOME", () => {
-  const env: NodeJS.ProcessEnv = { HOME: "/custom/home" };
-
-  hydratePosixHome(env, () => {
-    throw new Error("HOME lookup should not run");
-  });
-
-  assert.equal(env.HOME, "/custom/home");
-});
 
 effectIt.effect("hydrates PATH when the desktop handoff is absent", () =>
   Effect.acquireUseRelease(
@@ -73,6 +36,62 @@ effectIt.effect("hydrates PATH when the desktop handoff is absent", () =>
       }),
     (probe) => Effect.sync(() => probe.mockRestore()),
   ),
+);
+
+// The inherited PATH already holds the absolute fallback dirs, so each case only
+// depends on whether the fixture HOME has ~/.local/bin, not on this host.
+effectIt.effect("falls back to existing CLI dirs when probes return no PATH", () =>
+  Effect.gen(function* () {
+    const fileSystem = yield* FileSystem.FileSystem;
+    const cases = [
+      {
+        localBin: true,
+        inherited: (home: string) =>
+          `${home}/.nvm/bin:/usr/local/bin:/usr/bin:/opt/homebrew/bin:/usr/bin`,
+        probe: "",
+        expected: (home: string) =>
+          `${home}/.nvm/bin:/usr/local/bin:/usr/bin:/opt/homebrew/bin:${home}/.local/bin`,
+      },
+      {
+        localBin: false,
+        inherited: () => "/usr/local/bin:/opt/homebrew/bin:/usr/bin",
+        probe: "",
+        expected: () => "/usr/local/bin:/opt/homebrew/bin:/usr/bin",
+      },
+      {
+        localBin: true,
+        inherited: () => "/usr/bin",
+        probe: "__T3CODE_ENV_PATH_START__\n/opt/tools/bin\n__T3CODE_ENV_PATH_END__\n",
+        expected: () => "/opt/tools/bin:/usr/bin",
+      },
+    ];
+
+    for (const testCase of cases) {
+      const home = yield* fileSystem.makeTempDirectoryScoped();
+      if (testCase.localBin) {
+        yield* fileSystem.makeDirectory(`${home}/.local/bin`, { recursive: true });
+      }
+      const env: NodeJS.ProcessEnv = {
+        HOME: home,
+        SHELL: "/bin/zsh",
+        PATH: testCase.inherited(home),
+      };
+
+      yield* Effect.acquireUseRelease(
+        Effect.sync(() =>
+          vi.spyOn(NodeChildProcess, "execFileSync").mockReturnValue(testCase.probe),
+        ),
+        () =>
+          fixPath().pipe(
+            Effect.provideService(HostProcess.Platform, "darwin"),
+            Effect.provideService(HostProcess.Environment, env),
+          ),
+        (probe) => Effect.sync(() => probe.mockRestore()),
+      );
+
+      assert.equal(env.PATH, testCase.expected(home));
+    }
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 const timedOut = (file: string) =>
@@ -103,6 +122,7 @@ effectIt.effect("waits longer for a login shell that times out at startup", () =
   ),
 );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 effectIt.effect("waits longer for only one hung login shell", () =>
   Effect.acquireUseRelease(
     Effect.sync(() =>
@@ -249,6 +269,8 @@ effectIt.effect("re-reading an fnm login shell does not pile up its multishell f
   }),
 );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 effectIt.effect("replaces a Path-spelled Windows PATH instead of adding a second key", () =>
   Effect.gen(function* () {
     const env: NodeJS.ProcessEnv = { Path: "C:\\Windows" };

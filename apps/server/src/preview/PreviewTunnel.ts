@@ -202,9 +202,14 @@ const handler = Effect.gen(function* () {
         Effect.succeed(
           HttpServerResponse.text(error.message, { status: 403, headers: PORT_REFUSED_HEADERS }),
         ),
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
+=======
+      // Desktop dials a dead port to check for a shared machine, and intrusion filters block on 403.
+      // Not 502: Cloudflare, in front of T3 Connect, swaps an origin 502 for its own page.
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       PreviewTunnelConnectError: (error) =>
         Effect.succeed(
-          HttpServerResponse.text(error.message, { status: 403, headers: PORT_REFUSED_HEADERS }),
+          HttpServerResponse.text(error.message, { status: 404, headers: PORT_REFUSED_HEADERS }),
         ),
     }),
   );

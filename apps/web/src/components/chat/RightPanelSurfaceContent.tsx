@@ -5,6 +5,7 @@ import type {
   IssueTrackerKind,
   PreviewAnnotationPayload,
   ProjectId,
+  ProjectScript,
   ResolvedKeybindingsConfig,
   ScopedThreadRef,
   ThreadLinkedPullRequest,
@@ -17,12 +18,17 @@ import SideThreadPane from "./SideThreadPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
-import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import {
+  type FileTabMode,
+  type RightPanelSurface,
+  useRightPanelStore,
+} from "../../rightPanelStore";
 import {
   PersistentThreadTerminalPanel,
   type PersistentThreadTerminalPanelProps,
 } from "../PersistentThreadTerminals";
 import { IssueDetailPanel } from "../issue/IssueDetailPanel";
+import { getConfiguredPreviewUrls } from "../preview/previewEmptyStateLogic";
 import { pullRequestPanelContext } from "../pullRequest/pullRequestDetail.logic";
 import { PullRequestDetailPanel } from "../pullRequest/PullRequestDetailPanel";
 import { PullRequestDetailGhost } from "../pullRequest/PullRequestGhosts";
@@ -54,12 +60,13 @@ interface RightPanelPullRequestProps {
 }
 
 interface RightPanelFileProps {
+  readonly onAttachFile?: ((readFile: () => Promise<File>) => Promise<void>) | undefined;
   readonly projectId?: ProjectId | undefined;
   readonly projectName: string | null;
   readonly workspaceRoot: string | undefined;
   readonly availableEditors: ReadonlyArray<EditorId>;
   readonly pendingSurfaceIds: ReadonlySet<string>;
-  readonly onOpenFile: (relativePath: string) => void;
+  readonly onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }
 
@@ -71,7 +78,7 @@ export function RightPanelSurfaceContent(props: {
   readonly visible: boolean;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly configuredPreviewUrls: ReadonlyArray<string>;
+  readonly previewScripts: ReadonlyArray<ProjectScript> | undefined;
   readonly workspaceMutationId: string | null;
   /** What the diff is read under, as the Changes totals are; see `useWorkspaceRevision`. */
   readonly workspaceRevision: string | null;
@@ -98,7 +105,7 @@ export function RightPanelSurfaceContent(props: {
             mode="embedded"
             threadRef={threadRef}
             tabId={surface.resourceId}
-            configuredUrls={props.configuredPreviewUrls}
+            configuredUrls={getConfiguredPreviewUrls(props.previewScripts)}
             visible={visible}
             onSendAnnotation={props.onSendAnnotation}
           />
@@ -131,8 +138,13 @@ export function RightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
             title={gt("Pull requests unavailable")}
             error={gt("Update this environment's VibeCodinger server to browse pull requests.")}
+=======
+            title={gt`Pull requests unavailable`}
+            error={gt`Update this environment's T3 Code server to browse pull requests.`}
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           />
         );
       }
@@ -189,8 +201,13 @@ export function RightPanelSurfaceContent(props: {
       if (!props.issuesSupported) {
         return (
           <PullRequestsUnavailableState
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
             title={gt("Issues unavailable")}
             error={gt("Update this environment's VibeCodinger server to browse issues.")}
+=======
+            title={gt`Issues unavailable`}
+            error={gt`Update this environment's T3 Code server to browse issues.`}
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           />
         );
       }
@@ -293,6 +310,7 @@ export function RightPanelSurfaceContent(props: {
             revealLine={surface.kind === "file" ? (surface.revealLine ?? null) : null}
             revealRequestId={surface.kind === "file" ? surface.revealRequestId : 0}
             onOpenFile={files.onOpenFile}
+            onAttachFile={files.onAttachFile}
             onNavigateFolder={(relativePath, folderTrail, keepSource) =>
               useRightPanelStore
                 .getState()

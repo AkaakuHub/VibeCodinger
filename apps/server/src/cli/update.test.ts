@@ -15,8 +15,6 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { afterEach, vi } from "vite-plus/test";
-
-import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "../cloud/serviceProtocol.ts";
 import {
@@ -392,6 +390,7 @@ it.layer(NodeServices.layer)("vibecodinger update launcher", (it) => {
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   const launcherFixture = Effect.fnUntraced(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -477,6 +476,8 @@ it.layer(NodeServices.layer)("vibecodinger update launcher", (it) => {
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   it.effect("leaves a plain copy or a foreign symlink alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -545,6 +546,7 @@ it.layer(NodeServices.layer)("vibecodinger update launcher", (it) => {
   );
 });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 // Without terminals, update skips its restart prompt whatever runs the test.
 const withoutTerminals = Effect.acquireRelease(
   Effect.sync(() =>
@@ -646,6 +648,9 @@ it.layer(NodeServices.layer)("vibecodinger update with a background service", (i
 });
 
 it.layer(NodeServices.layer)("vibecodinger update checks the database before switching", (it) => {
+=======
+it.layer(NodeServices.layer)("t3 update checks the database before switching", (it) => {
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   const preflightOutput = (stdout: string, code = 0) => ({
     stdout,
     stderr: code === 0 ? "" : "Unknown command: __service-preflight",
@@ -773,6 +778,66 @@ it.layer(NodeServices.layer)("vibecodinger update checks the database before swi
     }).pipe(
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Environment, { PATH: "" }),
+    ),
+  );
+
+  it.effect("does not blame GH_TOKEN when a custom release base URL answers 401", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-mirror-401-" });
+      const service = Layer.mock(BootService.BootService, {
+        status: Effect.succeed<BootService.BootServiceStatus>({
+          supported: true,
+          installed: false,
+          current: false,
+          unitPath: path.join(baseDir, "t3code.service"),
+          logPath: path.join(baseDir, "boot-service.log"),
+        }),
+      });
+
+      const error = yield* runUpdate({
+        baseDir,
+        logsDir: baseDir,
+        databasePath: path.join(baseDir, "userdata", "statev2.sqlite"),
+        serverRuntimeStatePath: path.join(baseDir, "server-runtime.json"),
+        channel: undefined,
+        requestedVersion: "99.0.0",
+        allowDowngrade: false,
+        assumeYes: true,
+      }).pipe(
+        Effect.flip,
+        Effect.provide(
+          Layer.mergeAll(
+            service,
+            Layer.succeed(ProcessRunner.ProcessRunner, unrelatedLsof),
+            ManagedPolicy.layerTest(),
+            Layer.succeed(
+              HttpClient.HttpClient,
+              HttpClient.make((request) => {
+                assert.isUndefined(request.headers.authorization);
+                return Effect.succeed(
+                  HttpClientResponse.fromWeb(
+                    request,
+                    new Response("Unauthorized", { status: 401 }),
+                  ),
+                );
+              }),
+            ),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+
+      assert.notInclude(error.message, "GitHub rejected");
+    }).pipe(
+      Effect.provideService(HostProcess.Platform, "linux"),
+      Effect.provideService(HostProcess.Architecture, "x64"),
+      Effect.provideService(HostProcess.Environment, {
+        PATH: "",
+        GH_TOKEN: "gh-secret",
+        T3CODE_RELEASE_BASE_URL: "https://mirror.example.com/t3code",
+      }),
     ),
   );
 });

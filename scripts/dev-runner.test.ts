@@ -1,35 +1,26 @@
 // @effect-diagnostics nodeBuiltinImport:off - builds real worktree layouts on disk.
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NetService from "@vibecodinger/shared/Net";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import { assert, describe, it } from "@effect/vitest";
-import * as ByteSize from "effect/ByteSize";
+import { afterAll, assert, describe, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { ChildProcessSpawner } from "effect/process";
 
-import {
-  checkPortAvailabilityOnHosts,
-  createDevRunnerEnv,
-  findFirstAvailableOffset,
-  resolveModePortOffsets,
-  runDevRunnerWithInput,
-} from "./dev-runner.ts";
+import { createDevRunnerEnv, resolveModePortOffsets, runDevRunnerWithInput } from "./dev-runner.ts";
 
 const emptyConfigLayer = ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }));
 const netServiceLayer = Layer.succeed(NetService.NetService, {
   canListenOnHost: () => Effect.succeed(true),
+  probeListenOnHost: () => Effect.succeed(true),
   isPortAvailableOnLoopback: () => Effect.succeed(true),
   hasListenerOnHost: () => Effect.succeed(false),
   reserveLoopbackPort: () => Effect.succeed(49_152),
@@ -37,12 +28,14 @@ const netServiceLayer = Layer.succeed(NetService.NetService, {
 });
 
 function mockProcess(exit: number | PlatformError.PlatformError) {
+  const exitCode =
+    typeof exit === "number"
+      ? Effect.succeed(ChildProcessSpawner.ExitCode(exit))
+      : Effect.fail(exit);
   return ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
-    exitCode:
-      typeof exit === "number"
-        ? Effect.succeed(ChildProcessSpawner.ExitCode(exit))
-        : Effect.fail(exit),
+    exitCode,
+    exitStatus: Effect.map(exitCode, (code) => ({ _tag: "Exited", code })),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -55,9 +48,17 @@ function mockProcess(exit: number | PlatformError.PlatformError) {
   });
 }
 
+// The runner locks its home on disk, so tests never point it at a shared path.
+const devServerHome = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3code-dev-runner-"));
+afterAll(() => NodeFS.rmSync(devServerHome, { recursive: true, force: true }));
+
 const devServerInput = {
   mode: "dev:server",
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   appDataHome: "/tmp/vibecodinger-dev-runner",
+=======
+  t3Home: devServerHome,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   browser: undefined,
   autoBootstrapProjectFromCwd: undefined,
   logWebSocketEvents: undefined,
@@ -72,6 +73,7 @@ const devServerInput = {
 
 it.layer(NodeServices.layer)("dev-runner", (it) => {
   describe("createDevRunnerEnv", () => {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("forwards the reusable auth token to web dev and removes it for desktop", () =>
       Effect.gen(function* () {
         const input = {
@@ -79,6 +81,38 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           serverOffset: 0,
           webOffset: 0,
           appDataHome: undefined,
+=======
+    it.effect.each(["dev", "dev:web", "dev:desktop"] as const)(
+      "pins Vite to the host of the URL it announces in %s mode",
+      (mode) =>
+        Effect.gen(function* () {
+          // An inherited value, like one from .env, must not move Vite's bind.
+          const env = yield* createDevRunnerEnv({
+            mode,
+            baseEnv: { T3CODE_DEV_WEB_HOST: "::1" },
+            serverOffset: 0,
+            webOffset: 0,
+            t3Home: undefined,
+            browser: undefined,
+            autoBootstrapProjectFromCwd: undefined,
+            logWebSocketEvents: undefined,
+            host: undefined,
+            port: undefined,
+            devUrl: undefined,
+          });
+          assert.equal(env.T3CODE_DEV_WEB_HOST, "127.0.0.1");
+          assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5733");
+        }),
+    );
+
+    it.effect("turns product analytics off unless the developer opts in", () =>
+      Effect.gen(function* () {
+        const input = {
+          mode: "dev",
+          serverOffset: 0,
+          webOffset: 0,
+          t3Home: undefined,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           browser: undefined,
           autoBootstrapProjectFromCwd: undefined,
           logWebSocketEvents: undefined,
@@ -86,21 +120,37 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           port: undefined,
           devUrl: undefined,
         } as const;
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         const web = yield* createDevRunnerEnv({ ...input, mode: "dev" });
         const desktop = yield* createDevRunnerEnv({ ...input, mode: "dev:desktop" });
 
         assert.equal(web.VIBECODINGER_DEV_AUTH_TOKEN, input.baseEnv.VIBECODINGER_DEV_AUTH_TOKEN);
         assert.equal(desktop.VIBECODINGER_DEV_AUTH_TOKEN, undefined);
+=======
+        const byDefault = yield* createDevRunnerEnv({ ...input, baseEnv: {} });
+        const optedIn = yield* createDevRunnerEnv({
+          ...input,
+          baseEnv: { T3CODE_TELEMETRY_ENABLED: "true" },
+        });
+
+        assert.equal(byDefault.T3CODE_TELEMETRY_ENABLED, "false");
+        assert.equal(optedIn.T3CODE_TELEMETRY_ENABLED, "true");
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       }),
     );
 
-    it.effect("strips inherited service-launcher context", () =>
+    it.effect.each(["dev"] as const)("leaves the client backend URLs unset in %s mode", (mode) =>
       Effect.gen(function* () {
         const env = yield* createDevRunnerEnv({
-          mode: "dev",
+          mode,
           baseEnv: {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
             VIBECODINGER_SERVICE_LAUNCHER_CONTEXT: '{"childVersion":"9.9.9"}',
             VIBECODINGER_BOOT_SERVICE_UNIT: "vibecodinger.service",
+=======
+            VITE_HTTP_URL: "http://localhost:1234",
+            VITE_WS_URL: "ws://localhost:1234",
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           },
           serverOffset: 0,
           webOffset: 0,
@@ -113,6 +163,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           devUrl: undefined,
         });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         assert.equal(env.VIBECODINGER_SERVICE_LAUNCHER_CONTEXT, undefined);
         assert.equal(env.VIBECODINGER_BOOT_SERVICE_UNIT, undefined);
       }),
@@ -163,6 +214,16 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         });
 
         assert.equal(env.HOST, undefined);
+=======
+        assert.equal(env.VITE_HTTP_URL, undefined);
+        assert.equal(env.VITE_WS_URL, undefined);
+        assert.equal(env.T3CODE_PORT, "13773");
+        // Vite binds 127.0.0.1; a `localhost` pairing link could open another account's ::1.
+        assert.equal(env.VITE_DEV_SERVER_URL, "http://127.0.0.1:5733");
+        // Vite binds this even when a HOST from .env would point it elsewhere.
+        assert.equal(env.T3CODE_DEV_WEB_HOST, "127.0.0.1");
+        assert.equal(env.T3CODE_SINGLE_ORIGIN_DEV, "1");
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       }),
     );
 
@@ -195,6 +256,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     );
   });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   describe("cli", () => {
     it("ignores the parent T3 server's VIBECODINGER_PORT and VIBECODINGER_HOST", () => {
       const result = NodeChildProcess.spawnSync(
@@ -323,6 +385,8 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     );
   });
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   describe("resolveModePortOffsets", () => {
     it.effect("uses a shared fallback offset for dev mode", () =>
       Effect.gen(function* () {
@@ -338,53 +402,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.deepStrictEqual(offsets, { serverOffset: 1, webOffset: 1 });
       }),
     );
-
-    it.effect("keeps server offset stable for dev:web and only shifts web offset", () =>
-      Effect.gen(function* () {
-        const taken = new Set([5733]);
-        const offsets = yield* resolveModePortOffsets({
-          mode: "dev:web",
-          startOffset: 0,
-          hasExplicitServerPort: false,
-          hasExplicitDevUrl: false,
-          checkPortAvailability: (port) => Effect.succeed(!taken.has(port)),
-        });
-
-        assert.deepStrictEqual(offsets, { serverOffset: 0, webOffset: 1 });
-      }),
-    );
-
-    it.effect("shifts only server offset for dev:server", () =>
-      Effect.gen(function* () {
-        const taken = new Set([13773]);
-        const offsets = yield* resolveModePortOffsets({
-          mode: "dev:server",
-          startOffset: 0,
-          hasExplicitServerPort: false,
-          hasExplicitDevUrl: false,
-          checkPortAvailability: (port) => Effect.succeed(!taken.has(port)),
-        });
-
-        assert.deepStrictEqual(offsets, { serverOffset: 1, webOffset: 1 });
-      }),
-    );
-
-    it.effect("respects explicit dev-url override for dev:web", () =>
-      Effect.gen(function* () {
-        const offsets = yield* resolveModePortOffsets({
-          mode: "dev:web",
-          startOffset: 0,
-          hasExplicitServerPort: false,
-          hasExplicitDevUrl: true,
-          checkPortAvailability: () => Effect.succeed(false),
-        });
-
-        assert.deepStrictEqual(offsets, { serverOffset: 0, webOffset: 0 });
-      }),
-    );
   });
 
   describe("runDevRunnerWithInput", () => {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("preserves process spawn context and the exact platform cause", () => {
       const cause = PlatformError.systemError({
         _tag: "NotFound",
@@ -503,6 +524,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
     );
 
     it.effect("expands a home-relative VibeCodinger home the way the server does", () =>
+=======
+    it.effect("expands a home-relative T3 home the way the server does", () =>
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       Effect.gen(function* () {
         const path = yield* Path.Path;
         const homeFor = (appDataHome: string) =>
@@ -536,34 +560,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       }),
     );
 
-    it.effect("rejects a specific non-loopback --host for browser dev modes", () => {
-      const spawnerLayer = Layer.succeed(
-        ChildProcessSpawner.ChildProcessSpawner,
-        ChildProcessSpawner.make(() => Effect.succeed(mockProcess(0))),
-      );
-
-      return Effect.gen(function* () {
-        const error = yield* runDevRunnerWithInput({
-          ...devServerInput,
-          mode: "dev",
-          port: undefined,
-          host: "192.168.1.10",
-        }).pipe(
-          Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
-          Effect.provideService(HostProcess.Platform, "linux"),
-          Effect.flip,
-        );
-
-        if (error._tag !== "DevRunnerHostNotProxiableError") {
-          assert.fail(`Unexpected error: ${error._tag}`);
-        }
-        assert.equal(error.mode, "dev");
-        assert.equal(error.host, "192.168.1.10");
-        assert.include(error.message, "0.0.0.0");
-        assert.include(error.message, "--share");
-      });
-    });
-
     // A shared origin means a remote browser, where unbundled dev's
     // per-module waterfall pays a tailnet round trip per import level. The
     // runner defaults bundled dev on for the spawned stack, but only
@@ -596,6 +592,10 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
                 ChildProcessSpawner.makeHandle({
                   pid: ChildProcessSpawner.ProcessId(2),
                   exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                  exitStatus: Effect.succeed({
+                    _tag: "Exited",
+                    code: ChildProcessSpawner.ExitCode(0),
+                  }),
                   isRunning: Effect.succeed(false),
                   kill: () => Effect.void,
                   unref: Effect.succeed(Effect.void),
@@ -637,6 +637,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           return { env: captured, vpArgs, tailscaleCalls };
         });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
       it.effect("keeps an explicit VIBECODINGER_BUNDLED_DEV=0 opt-out", () =>
         Effect.gen(function* () {
           const { env } = yield* shareSpawned({ ambientBundledDev: "0" });
@@ -662,16 +663,22 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       it.effect("--built --host ::1 targets the backend's IPv6 loopback", () =>
         Effect.gen(function* () {
           const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "::1" });
+=======
+      it.effect("--built --host :: targets the IPv6 loopback a v6-only wildcard answers on", () =>
+        Effect.gen(function* () {
+          const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "::" });
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           const serve = tailscaleCalls.find((args) => args.includes("--bg"));
           assert.equal(serve?.at(-1), `http://[::1]:${env?.VIBECODINGER_PORT}`);
         }),
       );
 
-      // Node resolves localhost to ::1 first, so a 127.0.0.1 target can miss the backend.
-      it.effect("--built --host localhost keeps the backend's localhost name", () =>
+      // The server binds 127.0.0.1 for `localhost`; the name could reach another account's ::1.
+      it.effect("--built --host localhost targets the backend's numeric loopback", () =>
         Effect.gen(function* () {
           const { env, tailscaleCalls } = yield* shareSpawned({ built: true, host: "localhost" });
           const serve = tailscaleCalls.find((args) => args.includes("--bg"));
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
           assert.equal(serve?.at(-1), `http://localhost:${env?.VIBECODINGER_PORT}`);
         }),
       );
@@ -740,6 +747,11 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.notProperty(error, "args");
         assert.notInclude(error.message, "secret-token-value");
       });
+=======
+          assert.equal(serve?.at(-1), `http://127.0.0.1:${env?.T3CODE_PORT}`);
+        }),
+      );
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     });
 
     describe("t3 home precedence", () => {
@@ -791,6 +803,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           return captured?.VIBECODINGER_HOME;
         });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
       it.effect("prefers an explicit --home-dir over the worktree default", () =>
         Effect.gen(function* () {
           const path = yield* Path.Path;
@@ -818,13 +831,20 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       );
 
       it.effect("prefers the worktree .vibecodinger over an ambient VIBECODINGER_HOME", () =>
+=======
+      it.effect("prefers the worktree .t3 over an ambient T3CODE_HOME", () =>
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         Effect.gen(function* () {
           const path = yield* Path.Path;
           const root = yield* makeWorktree;
           const home = yield* spawnedHome({
             appDataHome: undefined,
             cwd: root,
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
             ambientHome: "/home/user/.vibecodinger",
+=======
+            ambientHome: path.join(root, "ambient-home"),
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           });
           assert.equal(home, path.join(path.resolve(root), ".vibecodinger"));
         }).pipe(Effect.scoped),
@@ -860,6 +880,8 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
                 Effect.provideService(HostProcess.WorkingDirectory, root),
                 Effect.provideService(HostProcess.HomeDirectory, home),
                 Effect.provideService(HostProcess.Environment, {}),
+                // Each run is its own runner process, which releases the state directory lock.
+                Effect.scoped,
               );
               return spawned.filter((args) =>
                 args.some((arg) => arg.endsWith("migrate-dev-db.ts")),
@@ -883,6 +905,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           }
         }).pipe(Effect.scoped),
       );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
       it.effect.each([
         { sourceBytes: 500 * 1024 * 1024 - 1, shouldSeed: true },
@@ -969,6 +992,8 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           assert.equal(home, path.resolve("/home/user/.vibecodinger"));
         }),
       );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     });
   });
 });

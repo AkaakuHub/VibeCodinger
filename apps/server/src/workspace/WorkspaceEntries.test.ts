@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { FileFinder } from "@ff-labs/fff-node";
 import { it, afterEach, describe, expect } from "@effect/vitest";
@@ -8,7 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
-import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
@@ -179,6 +177,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         expect(root.entries.toSorted((a, b) => a.path.localeCompare(b.path))).toEqual([
           { path: "link.txt", kind: "file" },
           { path: "linkdir", kind: "directory" },
+          { path: "outside-link", kind: "directory" },
           { path: "real.txt", kind: "file" },
           { path: "realdir", kind: "directory" },
         ]);
@@ -186,193 +185,37 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           entries: [{ path: "linkdir/nested.txt", kind: "file" }],
           truncated: false,
         });
-      }),
-    );
-
-    it.effect("hides folder links that lead back to a folder on the listed path", () =>
-      // "Expand all folders" loads every folder it expands, so a link that loops would
-      // keep nesting the same entries without end.
-      Effect.gen(function* () {
-        const platform = yield* HostProcess.Platform;
-        if (platform === "win32") return;
-        const cwd = yield* makeTempDir();
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        yield* writeTextFile(cwd, "a/file.txt");
-        yield* writeTextFile(cwd, "b/file.txt");
-        yield* fileSystem.symlink(".", path.join(cwd, "self"));
-        yield* fileSystem.symlink("..", path.join(cwd, "a/up"));
-        yield* fileSystem.symlink("../b", path.join(cwd, "a/to-b"));
-        yield* fileSystem.symlink("../a", path.join(cwd, "b/to-a"));
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const paths = (directoryPath: string) =>
-          workspaceEntries
-            .list({ cwd, directoryPath })
-            .pipe(Effect.map(({ entries }) => entries.map((entry) => entry.path).toSorted()));
-        expect(yield* paths("")).toEqual(["a", "b"]);
-        // A link into a sibling folder is fine on its own...
-        expect(yield* paths("a")).toEqual(["a/file.txt", "a/to-b"]);
-        // ...but once followed, the sibling's link back is hidden.
-        expect(yield* paths("a/to-b")).toEqual(["a/to-b/file.txt"]);
-      }),
-    );
-
-    it.effect("resolves a folder of many symlinks in bounded batches", () =>
-      Effect.gen(function* () {
-        const platform = yield* HostProcess.Platform;
-        if (platform === "win32") return;
-        const cwd = yield* makeTempDir();
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        // Shaped like a pnpm `node_modules`: one link per package into `.pnpm`.
-        const directoryPath = [...Array.from({ length: 80 }, () => "nested"), "node_modules"].join(
-          "/",
-        );
-        const packages = Array.from({ length: 200 }, (_, index) => `pkg-${index}`);
-        yield* Effect.forEach(
-          packages,
-          (name) =>
-            Effect.gen(function* () {
-              yield* writeTextFile(cwd, `${directoryPath}/.pnpm/${name}/index.js`);
-              yield* fileSystem.symlink(`.pnpm/${name}`, path.join(cwd, directoryPath, name));
-            }),
-          { concurrency: 32, discard: true },
-        );
-        const realpath = NodeFSP.realpath;
-        let inFlight = 0;
-        let maxInFlight = 0;
-        vi.spyOn(NodeFSP, "realpath").mockImplementation((async (target: string) => {
-          maxInFlight = Math.max(maxInFlight, ++inFlight);
-          try {
-            return await realpath(target);
-          } finally {
-            inFlight--;
-          }
-        }) as typeof NodeFSP.realpath);
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const { entries } = yield* workspaceEntries.list({ cwd, directoryPath });
-        expect(entries.map((entry) => entry.path).toSorted()).toEqual(
-          [
-            `${directoryPath}/.pnpm`,
-            ...packages.map((name) => `${directoryPath}/${name}`),
-          ].toSorted(),
-        );
-        expect(entries.every((entry) => entry.kind === "directory")).toBe(true);
-        expect(maxInFlight).toBeLessThanOrEqual(64);
-      }),
-    );
-
-    it.effect("labels the children of wide folders exactly as git does for each child", () =>
-      Effect.gen(function* () {
-        // Above 1,000 children, listing first asks whether the whole folder is ignored.
-        const cwd = yield* makeTempDir({ git: true });
-        const fileSystem = yield* FileSystem.FileSystem;
-        const path = yield* Path.Path;
-        const platform = yield* HostProcess.Platform;
-        yield* writeTextFile(cwd, ".gitignore", "node_modules/\ndist/\n\\[id\\]/\n*.map\n:foo/\n");
-        yield* Effect.forEach(
-          [
-            "node_modules",
-            "dist",
-            "[id]",
-            "src",
-            ...(platform !== "win32" ? [":foo"] : []),
-          ].flatMap((directory) =>
-            Array.from({ length: 1001 }, (_, index) => `${directory}/pkg-${index}.js`),
-          ),
-          (relativePath) => writeTextFile(cwd, relativePath),
-          { concurrency: 32, discard: true },
-        );
-        for (const relativePath of [
-          "dist/kept.js",
-          "dist/vendored/index.js",
-          "i/page.tsx",
-          "[id]/page.tsx",
-          "src/bundle.map",
-        ]) {
-          yield* writeTextFile(cwd, relativePath);
-        }
-        yield* git(cwd, ["add", "-f", "dist/kept.js", "dist/vendored/index.js", "i/page.tsx"]);
-        if (platform !== "win32") {
-          yield* fileSystem.symlink(path.join(cwd, "src"), path.join(cwd, "node_modules/link"));
-        }
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        for (const { directoryPath, ignored, except } of [
-          { directoryPath: "node_modules", ignored: true, except: [] },
-          { directoryPath: "dist", ignored: true, except: ["dist/kept.js", "dist/vendored"] },
-          // git reads `[id]/page.tsx` as a pathspec, which matches the tracked `i/page.tsx`.
-          { directoryPath: "[id]", ignored: true, except: ["[id]/page.tsx"] },
-          { directoryPath: "src", ignored: false, except: ["src/bundle.map"] },
-          ...(platform !== "win32"
-            ? [
-                // git refuses to classify paths beyond a symlink, so nothing there is labelled.
-                { directoryPath: "node_modules/link", ignored: false, except: [] },
-                // Git reads ./:foo literally, so :foo/ in .gitignore labels the whole folder.
-                { directoryPath: ":foo", ignored: true, except: [] },
-              ]
-            : []),
-        ]) {
-          const { entries } = yield* workspaceEntries.list({ cwd, directoryPath });
-          expect(entries.length, directoryPath).toBeGreaterThan(1000);
-          expect(
-            entries
-              .filter((entry) => (entry.ignored === true) !== ignored)
-              .map((entry) => entry.path)
-              .toSorted(),
-            directoryPath,
-          ).toEqual(except);
-        }
-      }),
-    );
-
-    it.effect("lists a host folder and its parent, each from its own root", () =>
-      Effect.gen(function* () {
-        const parent = yield* makeTempDir();
-        const path = yield* Path.Path;
-        yield* writeTextFile(parent, "linked/notes.md");
-        yield* writeTextFile(parent, "sibling/readme.md");
-        const linked = path.join(parent, "linked");
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        expect(yield* workspaceEntries.list({ cwd: linked, directoryPath: "" })).toEqual({
-          entries: [{ path: "notes.md", kind: "file" }],
+        expect(yield* workspaceEntries.list({ cwd, directoryPath: "outside-link" })).toEqual({
+          entries: [{ path: "outside-link/outside.txt", kind: "file" }],
           truncated: false,
         });
-        const up = yield* workspaceEntries.list({ cwd: parent, directoryPath: "" });
-        expect(up.entries.map((entry) => entry.path).toSorted()).toEqual(["linked", "sibling"]);
-        const escape = yield* workspaceEntries
-          .list({ cwd: linked, directoryPath: "../sibling" })
-          .pipe(Effect.flip);
-        expect(escape._tag).toBe("WorkspaceEntriesReadDirectoryError");
       }),
     );
 
-    it.effect(
-      "rejects directory traversal, git internals, and symlinks outside the workspace",
-      () =>
-        Effect.gen(function* () {
-          const cwd = yield* makeTempDir();
-          const outside = yield* makeTempDir();
-          const fileSystem = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          yield* writeTextFile(cwd, ".git/HEAD");
-          const platform = yield* HostProcess.Platform;
-          if (platform !== "win32") yield* fileSystem.symlink(outside, path.join(cwd, "external"));
-          const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-          for (const directoryPath of [
-            "../",
-            outside,
-            ".git",
-            "missing",
-            ...(platform !== "win32" ? ["external"] : []),
-          ]) {
-            const error = yield* workspaceEntries.list({ cwd, directoryPath }).pipe(Effect.flip);
-            expect(error._tag).toBe("WorkspaceEntriesReadDirectoryError");
-          }
-        }),
+    it.effect("rejects directory traversal and git internals", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTempDir();
+        const outside = yield* makeTempDir();
+        const fileSystem = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        yield* writeTextFile(cwd, ".git/HEAD");
+        yield* writeTextFile(outside, "repo/.git/HEAD");
+        const platform = yield* HostProcess.Platform;
+        if (platform !== "win32") {
+          yield* fileSystem.symlink(path.join(outside, "repo/.git"), path.join(cwd, "external"));
+        }
+        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
+        for (const directoryPath of [
+          "../",
+          outside,
+          ".git",
+          "missing",
+          ...(platform !== "win32" ? ["external"] : []),
+        ]) {
+          const error = yield* workspaceEntries.list({ cwd, directoryPath }).pipe(Effect.flip);
+          expect(error._tag).toBe("WorkspaceEntriesReadDirectoryError");
+        }
+      }),
     );
 
     it.effect("includes images and other binary files in non-git workspace indexes", () =>
@@ -431,20 +274,6 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           ],
           truncated: false,
         });
-      }),
-    );
-
-    it.effect("finds ignored files that sort past the listing limit", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTempDir({ git: true });
-        yield* writeTextFile(cwd, ".gitignore", "*.secret\n");
-        for (let index = 1; index <= 205; index += 1) {
-          yield* writeTextFile(cwd, `file-${String(index).padStart(3, "0")}.secret`, "s");
-        }
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const listed = yield* workspaceEntries.listIgnoredFiles({ cwd, query: "file-205" });
-        expect(listed.files).toContainEqual({ path: "file-205.secret", byteLength: 1 });
       }),
     );
   });
@@ -526,6 +355,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("excludes tracked paths that match ignore rules", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir({
@@ -546,6 +376,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("indexes symlinked files and directories inside the workspace", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
@@ -570,57 +402,57 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         }
       }),
     );
-    it.effect("skips symlinks that ignore rules hide or that leave the workspace", () =>
+
+    it.effect("filters symlinked files by glob and exclusion words like fff", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-symlinks-", git: true });
         const outside = yield* makeTempDir({ prefix: "vibecodinger-workspace-symlinks-outside-" });
+=======
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlink-globs-" });
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* writeTextFile(cwd, "src/index.ts", "export {};");
-        yield* writeTextFile(cwd, ".ignore", "custom-link\n");
-        yield* fileSystem.symlink("src", path.join(cwd, "custom-link"));
-        yield* fileSystem.symlink("src/index.ts", path.join(cwd, "tracked-link.ts"));
-        yield* fileSystem.symlink("src", path.join(cwd, "ignored-link"));
-        yield* fileSystem.symlink("src", path.join(cwd, "kept-link"));
-        yield* fileSystem.symlink(outside, path.join(cwd, "outside-link"));
-        yield* git(cwd, ["add", "tracked-link.ts"]);
-        yield* writeTextFile(cwd, ".gitignore", "tracked-link.ts\nignored-link\n");
-        // A submodule path makes `git check-ignore` refuse the whole batch without --no-index.
-        const submodule = path.join(cwd, "vendor/sub");
-        yield* writeTextFile(submodule, "a.ts", "export {};");
-        yield* git(submodule, ["init"]);
-        yield* git(submodule, ["add", "a.ts"]);
-        yield* git(submodule, [
-          "-c",
-          "user.name=t",
-          "-c",
-          "user.email=t@t",
-          "commit",
-          "-m",
-          "init",
+        yield* fileSystem.symlink("src/index.ts", path.join(cwd, "index-link.ts"));
+        yield* fileSystem.symlink("index.ts", path.join(cwd, "src/nested-link.ts"));
+        const longLink = `${"a".repeat(200)}.md`;
+        yield* fileSystem.symlink("src/index.ts", path.join(cwd, longLink));
+        yield* writeTextFile(cwd, "keep.txt", "");
+        const search = (query: string) =>
+          searchWorkspaceEntries({ cwd, query, limit: 100, kind: "file" }).pipe(
+            Effect.map((result) => result.entries.map((entry) => entry.path).toSorted()),
+          );
+
+        expect(yield* search("*.ts")).toEqual([
+          "index-link.ts",
+          "src/index.ts",
+          "src/nested-link.ts",
         ]);
-        yield* git(cwd, ["add", "vendor/sub"]);
-        yield* fileSystem.symlink("a.ts", path.join(submodule, "sublink.ts"));
-
-        const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
-        const searched = yield* searchWorkspaceEntries({ cwd, query: "link", limit: 100 });
-        const listed = yield* workspaceEntries.list({ cwd });
-
-        for (const entries of [searched.entries, listed.entries]) {
-          const paths = entries.map((entry) => entry.path);
-          expect(paths).toContain("kept-link");
-          expect(paths).toContain("vendor/sub/sublink.ts");
-          expect(paths).not.toContain("custom-link");
-          expect(paths).not.toContain("tracked-link.ts");
-          expect(paths).not.toContain("ignored-link");
-          expect(paths).not.toContain("outside-link");
-        }
+        expect(yield* search("**/nested-link.ts")).toEqual(["src/nested-link.ts"]);
+        expect(yield* search("*.ts !/src/")).toEqual(["index-link.ts"]);
+        expect(yield* search("*.{ts}")).toContain("index-link.ts");
+        expect(yield* search("*.ts !src/nested-link.ts")).toEqual([
+          "index-link.ts",
+          "src/index.ts",
+        ]);
+        expect(yield* search("*.ts !{i,q}{n,q}{d,q}{e,q}{x,q}{-,q}{l,q}*")).toEqual([
+          "src/index.ts",
+          "src/nested-link.ts",
+        ]);
+        expect(yield* search("!*.{ts}")).toEqual([longLink, "keep.txt"].toSorted());
+        expect(yield* search("!*.{ts,md}")).toEqual(["keep.txt"]);
+        // A backtracking regex would stall the server on this pattern against the long link.
+        expect(yield* search(`${"*a".repeat(12)}*b`)).toEqual([]);
+        expect(yield* search(`*${"{".repeat(20_000)}a${"}".repeat(20_000)}`)).toEqual([]);
       }),
     );
-    it.effect("lets the nearest .ignore rule decide a symlink, ahead of git's rules", () =>
+
+    it.effect("keeps a short bang word as text for symlinked files like fff", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-symlinks-", git: true });
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
@@ -651,16 +483,15 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-symlinks-", git: true });
+=======
+        const cwd = yield* makeTempDir({ prefix: "t3code-workspace-symlink-bang-" });
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         const fileSystem = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
         yield* writeTextFile(cwd, "src/index.ts", "export {};");
-        yield* writeTextFile(cwd, ".gitignore", "blink\n");
-        // `!link` must not re-include `blink`, and `folder-link/` does not apply to a link.
-        yield* writeTextFile(cwd, ".ignore", "!link\nfolder-link/\n");
-        yield* fileSystem.symlink("src", path.join(cwd, "blink"));
-        yield* fileSystem.symlink("src", path.join(cwd, "folder-link"));
-        yield* writeTextFile(cwd, "sub/blink", "regular");
+        yield* fileSystem.symlink("src/index.ts", path.join(cwd, "wow!!.ts"));
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
         const searched = yield* searchWorkspaceEntries({ cwd, query: "link", limit: 100 });
         const listed = yield* workspaceEntries.list({ cwd });
@@ -697,21 +528,18 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         }
 
         const exact = yield* searchWorkspaceEntries({
+=======
+        const result = yield* searchWorkspaceEntries({
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
           cwd,
-          query: "src/foo.py",
-          limit: 25,
+          query: "!!",
+          limit: 100,
           kind: "file",
         });
-        expect(exact.entries.toSorted((a, b) => (a.path < b.path ? -1 : 1))).toEqual(
-          expected.map((path) => ({ path, kind: "file" })),
-        );
-
-        const partial = yield* searchWorkspaceEntries({ cwd, query: "src/fo", limit: 25 });
-        for (const path of expected) {
-          expect(partial.entries.map((entry) => entry.path)).not.toContain(path);
-        }
+        expect(result.entries.map((entry) => entry.path)).toContain("wow!!.ts");
       }),
     );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
     it.effect("releases an index nobody searched within the idle timeout on refresh", () =>
       Effect.gen(function* () {
@@ -749,6 +577,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         expect({ rescans, destroyed }).toEqual({ rescans: 2, destroyed: 1 });
       }).pipe(Effect.provide(TestClock.layer())),
     );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   });
 
   describe("searchContents", () => {
@@ -808,6 +638,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("finds later whole-word matches in a file after rejected raw matches", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir({
@@ -932,6 +763,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("searches an invalid regex literally without matching case", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-content-invalid-regex-" });
@@ -958,6 +791,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("maps multi-byte lines to string-indexed ranges", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-content-multibyte-" });
@@ -1057,6 +891,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("serves content search once a first scan that outlasted the wait finishes", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTempDir({ prefix: "vibecodinger-workspace-content-slow-scan-" });
@@ -1145,6 +981,7 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     it.effect("marks only a missing directory as missing when browsing fails", () =>
       Effect.gen(function* () {
         const workspaceEntries = yield* WorkspaceEntries.WorkspaceEntries;
@@ -1170,6 +1007,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
       }),
     );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     it.effect("lists symlinks to directories under their link path", () =>
       Effect.gen(function* () {
         if ((yield* HostProcess.Platform) === "win32") return;

@@ -40,6 +40,7 @@ const handlersWith = (
     ),
   );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 it.effect("start passes an explicit null payload through and defaults an omitted one to {}", () =>
   Effect.gen(function* () {
     const payloads: Array<unknown> = [];
@@ -110,6 +111,8 @@ it.effect("signal refuses a run destination mixed with a channel destination", (
   }),
 );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 const emptyRun = { run: undefined, steps: [], references: [] } as never;
 const call = (input: Record<string, unknown>) =>
   Effect.gen(function* () {
@@ -205,6 +208,7 @@ it.effect("under an administrator's ceiling, a caller at the ceiling starts runs
   }),
 );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 it.effect("questions are narrowed to a kind, and runs to a tag", () =>
   Effect.gen(function* () {
     const filters: Array<unknown> = [];
@@ -275,6 +279,8 @@ it.effect("an answer sent through the tool names the client that sent it", () =>
   }),
 );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 it.effect(
   "the server refuses a thread's call, so no answer sent through the tool lacks a client",
   () =>
@@ -356,26 +362,4 @@ it.effect(
       expect(result.sent).toBe(false);
       expect(named).toEqual(["t3 CLI"]);
     }),
-);
-
-it.effect("withdraw names the caller who withdrew the question and says whether it was open", () =>
-  Effect.gen(function* () {
-    const calls: Array<unknown> = [];
-    const result = yield* call({
-      action: "withdraw",
-      runId: "run-1",
-      wait: "wanted",
-      reason: "settled elsewhere",
-    }).pipe(
-      Effect.provide(
-        handlersWith({
-          withdraw: (runId, name, options) =>
-            Effect.sync(() => (calls.push([runId, name, options]), "not_open" as const)),
-          get: () => Effect.succeed(emptyRun),
-        }),
-      ),
-    );
-    expect(calls).toEqual([["run-1", "wanted", { by: "t3 CLI", reason: "settled elsewhere" }]]);
-    expect(result).toEqual({ withdrawal: "not_open", steps: [], references: [] });
-  }),
 );

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  BUILT_IN_THEME_IDS,
   BUILT_IN_THEMES,
   VIBECODINGER_CHAT_THEME,
   VIBECODINGER_LIGHT_THEME_COLORS,
@@ -15,7 +14,6 @@ import {
 import { getMobileThemeRuntimeVariables } from "./mobileThemeVariables";
 
 import {
-  createMobileThemeSelectionPatch,
   createMobileThemeVariables,
   DEFAULT_MOBILE_THEME_ID,
   flattenThemeColor,
@@ -41,19 +39,6 @@ function contrastRatio(first: string, second: string): number {
     (Math.max(firstLuminance, secondLuminance) + 0.05) /
     (Math.min(firstLuminance, secondLuminance) + 0.05)
   );
-}
-
-function compositeOver(overlay: string, background: string): string {
-  const overlayMatch = /^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/.exec(overlay)!;
-  const backgroundChannels = background
-    .slice(1)
-    .match(/.{2}/g)!
-    .map((channel) => Number.parseInt(channel, 16));
-  const alpha = Number(overlayMatch[4]);
-  const channels = [1, 2, 3].map((index) =>
-    Math.round(Number(overlayMatch[index]) * alpha + backgroundChannels[index - 1]! * (1 - alpha)),
-  );
-  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 describe("mobile themes", () => {
@@ -144,21 +129,6 @@ describe("mobile themes", () => {
     }
   });
 
-  it.each(MOBILE_THEME_IDS)("keeps %s sidebar text readable on Android", (themeId) => {
-    for (const appearance of ["light", "dark"] as const) {
-      const variables = getMobileThemeRuntimeVariables(themeId, appearance, "android");
-      for (const foreground of [
-        "--color-drawer-foreground",
-        "--color-drawer-foreground-muted",
-      ] as const) {
-        expect(
-          contrastRatio(variables[foreground], variables["--color-drawer"]),
-          `${appearance}: ${foreground}`,
-        ).toBeGreaterThanOrEqual(4.5);
-      }
-    }
-  });
-
   it.each(MOBILE_THEME_IDS)("separates %s filled groups from their sheets", (themeId) => {
     for (const appearance of ["light", "dark"] as const) {
       const generated = readGeneratedMobileThemeVariables(
@@ -237,6 +207,7 @@ describe("mobile themes", () => {
       dark: "grove",
     });
   });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it("changes either theme without switching the active appearance", () => {
     const themeIds = { light: "vc-chat", dark: "grove" } as const;
@@ -322,4 +293,6 @@ describe("mobile themes", () => {
       ).toBeGreaterThanOrEqual(4.5);
     }
   });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

@@ -20,9 +20,7 @@ import {
 export function profileMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(
-      msg("Connection profile {connectionId} is unavailable.", { connectionId }),
-    ),
+    ...translatableDetail(msg`Connection profile ${{ connectionId }} is unavailable.`),
     hop: "device",
   });
 }
@@ -30,9 +28,7 @@ export function profileMissingError(connectionId: string): ConnectionBlockedErro
 export function credentialMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "authentication",
-    ...translatableDetail(
-      msg("Connection credential {connectionId} is unavailable.", { connectionId }),
-    ),
+    ...translatableDetail(msg`Connection credential ${{ connectionId }} is unavailable.`),
     hop: "device",
   });
 }
@@ -54,10 +50,14 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
       msg(
         "This address now runs a different VibeCodinger install ({actual}, not {expected}). Remove this connection and add it again.",
         { actual: input.actual, expected: input.expected },
       ),
+=======
+      msg`This address now runs a different T3 Code install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     ),
   });
 }
@@ -120,6 +120,10 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
       });
     case "RelayEnvironmentLinkProofInvalidError":
     case "RelayEnvironmentLinkLimitExceededError":
+    case "RelayHostRequestInvalidError":
+    case "RelayHostRequestNotFoundError":
+    case "RelayHostRequestConflictError":
+    case "RelayHostRequestRateLimitedError":
       return new ConnectionBlockedError({
         reason: "permission",
         detail,

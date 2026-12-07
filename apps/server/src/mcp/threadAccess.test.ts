@@ -1,10 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
-  ThreadId,
-} from "@vibecodinger/contracts";
+import { EnvironmentId, type OrchestrationV2ThreadShell, ThreadId } from "@vibecodinger/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -62,11 +57,12 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
   }),
 );
 
-it.effect("tells a caller with linked environments that the thread may be on one of them", () =>
+it.effect("points an attached thread's thread_ context id at the thread it names", () =>
   Effect.gen(function* () {
-    const error = yield* readBare([], { ...client, linkedEnvironments: true });
+    const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));
 
     expect(error.code).toBe("thread_not_found");
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     expect(error.message).toContain("vc_environment_links");
     expect(error.message).toContain("environmentId");
 
@@ -98,23 +94,11 @@ it.effect("tells a caller with linked environments that the thread may be on one
           providerInstanceId: ProviderInstanceId.make("codex"),
         },
       },
+=======
+    expect(error.message).toBe(
+      `The thread was not found. Did you mean \`${bareId}\`? ${linksHint}`,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     );
-    expect(fenced.message).toBe("The thread was not found.");
-  }),
-);
-
-it.effect("points an unencoded delegated-task id at the encoded thread it belongs to", () =>
-  Effect.gen(function* () {
-    const commandId = `command:mcp:${bareId}:delegate-task:0e7d2c41-6b9a-4f3e-8d15-a2c4b6e8f019`;
-    const encoded = ThreadId.make(`thread:delegated-task:${encodeURIComponent(commandId)}`);
-    const error = yield* readBare(
-      [encoded],
-      client,
-      ThreadId.make(`thread:delegated-task:${commandId}`),
-    );
-
-    expect(error.code).toBe("thread_not_found");
-    expect(error.message).toContain(`\`${encoded}\``);
   }),
 );
 

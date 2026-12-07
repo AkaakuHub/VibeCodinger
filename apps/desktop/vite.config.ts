@@ -86,6 +86,22 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
+=======
+      define: publicConfigDefine,
+      // Main only uses a small set of schemas; avoid pulling unused client/RPC re-exports at boot.
+      inputOptions: {
+        treeshake: {
+          moduleSideEffects: [
+            { test: /[\\/]packages[\\/]contracts[\\/]src[\\/][^\\/]+\.ts$/, sideEffects: false },
+            {
+              test: /[\\/]packages[\\/]client-runtime[\\/]src[\\/][^\\/]+[\\/]index\.ts$/,
+              sideEffects: false,
+            },
+          ],
+        },
+      },
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
       clean: true,

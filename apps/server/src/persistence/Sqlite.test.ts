@@ -13,7 +13,6 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as SqlError from "effect/sql/SqlError";
 import { vi } from "vite-plus/test";
 
 import * as ServerConfig from "../config.ts";
@@ -35,6 +34,7 @@ vi.mock("node:worker_threads", async (importOriginal) => {
   return { ...actual, Worker: RecordedWorker };
 });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 // Linux names an open, already-deleted file "<path> (deleted)" in /proc/self/fd.
 // SQLite names its temp files "etilqs_*" and, without TMPDIR, puts them in
 // /var/tmp while os.tmpdir() is /tmp, so match the name, not the directory.
@@ -120,6 +120,8 @@ it.effect("drops planner statistics a database already has", () => {
   );
 });
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 it.effect("upgrades an existing database on a read-write worker connection", () => {
   const tempDir = NodeFS.mkdtempSync(
     NodePath.join(NodeOS.tmpdir(), "vibecodinger-sqlite-upgrade-"),
@@ -160,6 +162,7 @@ it.effect("upgrades an existing database on a read-write worker connection", () 
   );
 });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 it.effect("names a database file that is not SQLite", () => {
   const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vibecodinger-sqlite-notadb-"));
   const dbPath = NodePath.join(tempDir, "state.sqlite");
@@ -184,6 +187,9 @@ it.effect("names a database file that is not SQLite", () => {
 });
 
 const ownAppDataHome = Effect.fn(function* () {
+=======
+const ownT3Home = Effect.fn(function* () {
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   const { serverRuntimeStatePath } = yield* ServerConfig.ServerConfig;
   // An empty home, so no boot service installed on this machine is read.
   const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();

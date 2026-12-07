@@ -16,6 +16,7 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
   tag_name: `v1.2.4-nightly.20261020.${200 - index}`,
 }));
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home", () => {
   it("installs a relative home from a directory ending in a newline", async () => {
     const temporaryRoot = await NodeFSP.realpath(
@@ -71,6 +72,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
   });
 });
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 // regression: #22490
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer channel lookup", () => {
   it.each([
@@ -143,6 +146,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
   });
 });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 // regression: #35834
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "installer archive download",
@@ -200,6 +204,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
 );
 
 /** Runs an installer for a version that is already unpacked, so only the vibecodinger command step runs. */
+=======
+/** Runs an installer for a version that is already unpacked, so only the t3 command step runs. */
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 async function installOver(input: {
   readonly script: "install.sh" | "install.ps1";
   readonly home: string;
@@ -565,6 +572,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
     },
   );
 });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
 // regression: #38234
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("concurrent installers", () => {
@@ -667,3 +675,5 @@ if (process.env.VIBECODINGER_TEST_INSTALLER === 'first') await fetch(process.env
     }
   });
 });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412

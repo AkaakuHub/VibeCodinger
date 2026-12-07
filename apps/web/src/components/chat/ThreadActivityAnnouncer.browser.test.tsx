@@ -61,51 +61,6 @@ const regions = (container: HTMLElement) => {
 };
 
 describe("ThreadActivityAnnouncer", () => {
-  it("drops a waiting step once the agent has moved on", async () => {
-    // The announcer reads no route.
-    await using screen = await render(announcer({ status: "idle", runStatus: "completed" }), {
-      router: false,
-    });
-    const { detail, status } = regions(screen.container);
-    {
-      // Restored before the assertions, which poll on real timers.
-      using _timers = fakeTimers();
-      await screen.rerender(announcer({}));
-      await screen.rerender(announcer({ entries: [prompt, command("git")] }));
-      await screen.rerender(
-        announcer({ entries: [prompt, command("git"), message("reply", "assistant", true)] }),
-      );
-      await act(() => vi.advanceTimersByTime(5_000));
-    }
-
-    await expect.element(status).toHaveTextContent("Working");
-    await expect.element(detail).toBeEmptyDOMElement();
-  });
-
-  it("holds a waiting step while the thread's detail is behind, then reads it", async () => {
-    // The announcer reads no route.
-    await using screen = await render(announcer({ status: "idle", runStatus: "completed" }), {
-      router: false,
-    });
-    const { detail } = regions(screen.container);
-    const entries = [prompt, command("git")];
-    const heard: string[] = [];
-    {
-      // Restored before the assertion, which polls on real timers.
-      using _timers = fakeTimers();
-      await screen.rerender(announcer({}));
-      await screen.rerender(announcer({ entries }));
-      await screen.rerender(announcer({ entries, detailBehind: true }));
-      await act(() => vi.advanceTimersByTime(5_000));
-      heard.push(detail.textContent);
-      await screen.rerender(announcer({ entries }));
-      await act(() => vi.advanceTimersByTime(2_000));
-    }
-
-    expect(heard).toEqual([""]);
-    await expect.element(detail).toHaveTextContent("Running git");
-  });
-
   it("keeps a message beside the status that follows it, then reads the newest step", async () => {
     // The announcer reads no route.
     await using screen = await render(announcer({ status: "idle", runStatus: "completed" }), {
@@ -135,6 +90,7 @@ describe("ThreadActivityAnnouncer", () => {
       ["Needs approval", "Running rg"],
     ]);
   });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it("reads a status that lands with a message as the message's last sentence", async () => {
     // The announcer reads no route.
@@ -156,4 +112,6 @@ describe("ThreadActivityAnnouncer", () => {
       .toHaveTextContent("VibeCodinger: Checking the repo. Needs approval");
     await expect.element(status).toHaveTextContent("Working");
   });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

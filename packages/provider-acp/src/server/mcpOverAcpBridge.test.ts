@@ -1,9 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
 
 import { makeAcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
 
@@ -24,6 +21,7 @@ describe("AcpMcpOverAcpBridge", () => {
       const bridge = yield* makeAcpMcpOverAcpBridge({
         endpoint: "http://127.0.0.1:1/mcp",
         authorization: "Bearer bridge-test",
+        toolExposure: "deferred-proxy",
         allocateConnectionId: Effect.succeed("connection-1"),
         fetchImplementation: async (_url, init) => {
           const method = init?.method ?? "GET";
@@ -99,6 +97,7 @@ describe("AcpMcpOverAcpBridge", () => {
       expect(requests[0]?.headers.get("authorization")).toBe("Bearer bridge-test");
       expect(requests[1]?.headers.get("mcp-session-id")).toBe("session-42");
       expect(requests[1]?.headers.get("mcp-protocol-version")).toBe("2025-06-18");
+      expect(requests[1]?.headers.get("t3-tool-exposure")).toBe("deferred-proxy");
       expect(requests.at(-1)?.method).toBe("DELETE");
       expect(requests.at(-1)?.headers.get("mcp-session-id")).toBe("session-42");
     }),
@@ -167,6 +166,7 @@ describe("AcpMcpOverAcpBridge", () => {
       expect(yield* Fiber.join(wait)).toEqual({ content: [] });
     }),
   );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it.effect("closes all MCP sessions within one disconnect timeout during runtime cleanup", () =>
     Effect.gen(function* () {
@@ -254,4 +254,6 @@ describe("AcpMcpOverAcpBridge", () => {
       expect(failure.message).toContain("exceeds 8 MiB");
     }),
   );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

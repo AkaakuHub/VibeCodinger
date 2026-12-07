@@ -96,12 +96,15 @@ describe("DesktopLaunchLinks", () => {
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412:apps/desktop/src/app/DesktopClerk.test.ts
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
@@ -220,8 +223,13 @@ describe("DesktopLaunchLinks", () => {
     );
   });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81:apps/desktop/src/app/DesktopLaunchLinks.test.ts
   it.effect.each(["darwin", "win32", "linux"] as const)(
     "quits a second launch before initializing the application runtime on %s",
+=======
+  it.effect.each(["darwin"] as const)(
+    "quits a second launch before initializing Clerk or the application runtime on %s",
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412:apps/desktop/src/app/DesktopClerk.test.ts
     (platform) =>
       Effect.gen(function* () {
         requestSingleInstanceLockMock.mockReturnValueOnce(false);

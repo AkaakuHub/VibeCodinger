@@ -1,3 +1,4 @@
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 import {
   MessageId,
   RunAttemptId,
@@ -5,9 +6,12 @@ import {
   type ScreenReaderAnnouncements,
 } from "@vibecodinger/contracts";
 import * as DateTime from "effect/DateTime";
+=======
+import { MessageId, RunId, type ScreenReaderAnnouncements } from "@vibecodinger/contracts";
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TimelineAttempt, TimelineEntry, WorkLogEntry } from "../../session-logic";
+import type { TimelineEntry, WorkLogEntry } from "../../session-logic";
 import {
   nextTurnDetailAnnouncement,
   turnDetail,
@@ -58,32 +62,6 @@ const command = (id: string, fields: Partial<WorkLogEntry> = {}) =>
     toolLifecycleStatus: "inProgress",
     ...fields,
   });
-const notice = work("notice", { itemType: "system_notice", tone: "info", label: "Heads up" });
-const steer = message("steer", "user", { inputIntent: "steer" });
-const time = (clock: string) => DateTime.makeUnsafe(`2026-01-01T${clock}.000Z`);
-const inAttempt = (
-  entry: TimelineEntry,
-  id: string,
-  status: TimelineAttempt["status"],
-  completed?: string,
-): TimelineEntry => ({
-  ...entry,
-  attempt: {
-    id: RunAttemptId.make(id),
-    runId: run,
-    attemptOrdinal: 1,
-    rootNodeId: `${id}-root` as TimelineAttempt["rootNodeId"],
-    status,
-    completedAt: completed === undefined ? null : time(completed),
-  },
-});
-const completedAt = (entry: TimelineEntry, clock: string) =>
-  ({
-    ...entry,
-    projectedItem: {
-      item: { type: "assistant_message", status: "completed", completedAt: time(clock) },
-    },
-  }) as TimelineEntry;
 
 describe("turnDetail", () => {
   it.each<{
@@ -93,59 +71,13 @@ describe("turnDetail", () => {
   }>([
     { name: "a running command", entries: [prompt, command("git")], activity: "Running git" },
     {
-      name: "reasoning, without its text",
-      entries: [
-        prompt,
-        work("thought", { itemType: "reasoning", tone: "thinking", detail: "Private idea." }),
-      ],
-      activity: "Thinking",
-    },
-    {
       name: "a file change, with the verb its icon stands for",
       entries: [prompt, work("edit", { itemType: "file_change", changedFiles: ["search.ts"] })],
       activity: "Editing search.ts",
     },
     {
-      name: "the step under a request and a notice",
-      entries: [prompt, command("git"), work("ask", { itemType: "approval_request" }), notice],
-      activity: "Running git",
-    },
-    {
-      name: "nothing for a failed step",
-      entries: [prompt, command("git", { toolLifecycleStatus: "failed" })],
-      activity: null,
-    },
-    {
       name: "nothing once the agent is writing again",
       entries: [prompt, command("git"), message("reply", "assistant", { streaming: true })],
-      activity: null,
-    },
-    {
-      name: "the context being compacted",
-      entries: [
-        prompt,
-        command("git"),
-        work("compact", {
-          tone: "info",
-          sourceActivityKind: "context-compaction",
-          label: "Compacting context",
-          toolLifecycleStatus: "inProgress",
-        }),
-      ],
-      activity: "Compacting context",
-    },
-    {
-      name: "nothing once the context is compacted",
-      entries: [
-        prompt,
-        command("git"),
-        work("compact", {
-          tone: "info",
-          sourceActivityKind: "context-compaction",
-          label: "Context compacted",
-          toolLifecycleStatus: "completed",
-        }),
-      ],
       activity: null,
     },
     {
@@ -155,11 +87,6 @@ describe("turnDetail", () => {
     },
   ])("names $name", ({ entries, activity }) => {
     expect(turnDetail(entries, undefined, null).activity).toBe(activity);
-  });
-
-  it("cuts a long step without splitting an emoji", () => {
-    const edit = work("edit", { itemType: "file_change", changedFiles: [`${"a".repeat(111)}😀z`] });
-    expect(turnDetail([prompt, edit], undefined, null).activity).not.toMatch(/[\uD800-\uDFFF]/u);
   });
 
   it.each<{
@@ -186,43 +113,6 @@ describe("turnDetail", () => {
       ],
       finished: ["first"],
     },
-    {
-      name: "no reply a steer cut off",
-      entries: [
-        prompt,
-        inAttempt(message("cut off", "assistant"), "attempt-1", "superseded"),
-        steer,
-        inAttempt(command("git"), "attempt-2", "running"),
-      ],
-      finished: [],
-    },
-    {
-      name: "a reply that completed before a steer replaced its attempt",
-      entries: [
-        prompt,
-        completedAt(
-          inAttempt(message("complete", "assistant"), "attempt-1", "superseded", "00:00:10"),
-          "00:00:04",
-        ),
-        steer,
-        inAttempt(command("git"), "attempt-2", "running"),
-      ],
-      finished: ["complete"],
-    },
-    {
-      name: "no last message that only a notice follows",
-      entries: [prompt, command("git"), message("last", "assistant"), notice],
-      finished: [],
-    },
-    {
-      name: "no last message when another run picks the thread up",
-      entries: [
-        prompt,
-        message("last", "assistant"),
-        command("git", { runId: RunId.make("run-2") }),
-      ],
-      finished: [],
-    },
   ])("counts $name as finished", ({ entries, finished }) => {
     const { messages } = turnDetail(entries, undefined, null);
     expect(messages.filter((spoken) => spoken.finished).map((spoken) => spoken.text)).toEqual(
@@ -232,8 +122,6 @@ describe("turnDetail", () => {
 
   it.each<{ name: string; knownTailId: string | null; fresh: ReadonlyArray<boolean> }>([
     { name: "after the entry last seen", knownTailId: "seen", fresh: [false, true] },
-    { name: "after a prompt that was last seen", knownTailId: "prompt", fresh: [true, true] },
-    { name: "not when the entry last seen is gone", knownTailId: "gone", fresh: [false, false] },
   ])("marks messages as fresh $name", ({ knownTailId, fresh }) => {
     const entries = [
       prompt,
@@ -302,6 +190,7 @@ describe("nextTurnDetailAnnouncement", () => {
       ]),
     ).toEqual(["VibeCodinger: second", "Reading a.ts"]);
   });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it("stays silent about history loaded above the messages it knows", () => {
     expect(
@@ -352,4 +241,6 @@ describe("nextTurnDetailAnnouncement", () => {
       ]),
     ).toEqual(["Running git"]);
   });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

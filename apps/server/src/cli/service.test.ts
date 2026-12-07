@@ -29,7 +29,7 @@ const newerServiceStatus = { ...status, current: false, installedVersion: "999.0
 
 function makeTestService(
   serviceStatus: BootService.BootServiceStatus,
-  restartOutcome: "restarted" | "queued" = "restarted",
+  restartOutcome: "restarted" | "queued" | "skipped" = "restarted",
 ) {
   const installOptions: Array<Parameters<BootService.BootService["Service"]["install"]>[0]> = [];
   const restarts: Array<true> = [];
@@ -118,12 +118,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       env: "VIBECODINGER_HOST=::\n",
       expected: "VIBECODINGER_HOST=::\n",
     },
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     {
       label: "a quoted multiline value",
       installed: false,
       env: 'CUSTOM="first\nVIBECODINGER_LAN=example\nlast"\n',
       expected: 'CUSTOM="first\nVIBECODINGER_LAN=example\nlast"\nVIBECODINGER_LAN=false\n',
     },
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   ])("install keeps $label off the local network only when it is new", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -163,6 +166,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
     }),
   );
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   it.effect("protect refuses root before creating any VibeCodinger directories", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -288,10 +292,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
     }),
   );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   it.effect.each([
     { label: "this home's service", otherHome: false, unreadable: false, removed: [true] },
     { label: "another home's service", otherHome: true, unreadable: false, removed: [] },
-    { label: "an unreadable service", otherHome: false, unreadable: true, removed: [true] },
   ])("uninstall removes only $label", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

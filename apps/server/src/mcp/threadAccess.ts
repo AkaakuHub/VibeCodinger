@@ -32,8 +32,10 @@ import * as McpInvocationContext from "./McpInvocationContext.ts";
 
 const delegatedTaskPrefix = "thread:delegated-task:";
 
-const suggestedThreadId = (threadId: ThreadId) => {
-  if (!threadId.startsWith(delegatedTaskPrefix)) return ThreadId.make(`mcp:${threadId}`);
+const launchHash = /^[0-9a-f]{64}$/;
+
+const encodedDelegatedTaskId = (threadId: ThreadId) => {
+  if (!threadId.startsWith(delegatedTaskPrefix)) return null;
   const rest = threadId.slice(delegatedTaskPrefix.length);
   // encodeURIComponent throws on lone surrogates, which a JSON string can carry.
   if (!rest.isWellFormed()) return null;
@@ -41,7 +43,23 @@ const suggestedThreadId = (threadId: ThreadId) => {
   return encoded === rest ? null : ThreadId.make(`${delegatedTaskPrefix}${encoded}`);
 };
 
+// Reads only: a copied id with raw colons names the stored encoded id; a partly encoded one stays ambiguous.
+export const readableDelegatedTaskId = (threadId: ThreadId) => {
+  const rest = threadId.slice(delegatedTaskPrefix.length);
+  return rest.includes(":") && !rest.includes("%") ? encodedDelegatedTaskId(threadId) : null;
+};
+
+const suggestedThreadId = (threadId: ThreadId) => {
+  if (launchHash.test(threadId)) return ThreadId.make(`mcp:launch:${threadId}`);
+  if (!threadId.startsWith(delegatedTaskPrefix)) return ThreadId.make(`mcp:${threadId}`);
+  return encodedDelegatedTaskId(threadId);
+};
+
+// Attached-thread context ids are the thread id behind a `thread_` kind prefix.
+const attachedThreadContextPrefix = "thread_";
+
 // A pasted link (bare, Markdown, or hosted) names its thread; only this environment's can be read here.
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 const candidateThreadIds = (
   threadId: ThreadId,
   environmentId: EnvironmentId,
@@ -51,6 +69,22 @@ const candidateThreadIds = (
   if (!containsThreadLink) {
     const suggested = suggestedThreadId(threadId);
     return suggested === null ? [] : [suggested];
+=======
+const candidateThreadIds = (threadId: ThreadId, environmentId: EnvironmentId) => {
+  if (!hasThreadLinks(threadId)) {
+    const ids = [threadId];
+    if (
+      threadId.startsWith(attachedThreadContextPrefix) &&
+      threadId.length > attachedThreadContextPrefix.length
+    ) {
+      ids.push(ThreadId.make(threadId.slice(attachedThreadContextPrefix.length)));
+    }
+    return ids.flatMap((id) => {
+      const suggested = suggestedThreadId(id);
+      const candidates = suggested === null ? [] : [suggested];
+      return id === threadId ? candidates : [id, ...candidates];
+    });
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   }
   const refs =
     link === null
@@ -60,7 +94,7 @@ const candidateThreadIds = (
 };
 
 /**
- * Agents paste bare uuids for `mcp:<uuid>` threads, unencoded delegated-task ids, and thread links.
+ * Agents paste bare uuids for `mcp:<uuid>` threads, bare hashes for `mcp:launch:<hash>` threads, unencoded delegated-task ids, `thread_` attached-thread context ids, and thread links.
  * The id is never rewritten, so permission checks keyed on it still hold; the miss
  * only names a live thread the caller could read by its full id. Ids from another
  * machine miss here too. The link hint is static: listing links probes peers.

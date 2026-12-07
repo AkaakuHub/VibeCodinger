@@ -312,8 +312,15 @@ const serviceRestartCommand = Command.make("restart", projectLocationFlags).pipe
             : outcome === "queued"
               ? `Queued a restart of the VibeCodinger service${onVersion}. This session runs inside the service and disconnects when it goes down.\nLogs: ${status.logPath}`
               : status.otherBaseDir !== undefined
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
                 ? `The VibeCodinger service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
                 : "VibeCodinger service is not installed.",
+=======
+                ? `The T3 Code service serves ${status.otherBaseDir}, so it was not restarted. Pass \`${BootService.formatBootServiceBaseDirOption(status.otherBaseDir)}\` to restart it.`
+                : status.installed
+                  ? `A T3 Code service definition was found, but its T3 home could not be determined, so it was not restarted. Check ${status.unitPath}.`
+                  : "T3 Code service is not installed.",
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         );
       }),
     ),

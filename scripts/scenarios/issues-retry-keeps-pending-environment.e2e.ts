@@ -114,7 +114,12 @@ test(
         };
       }, new URL(host).host);
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(host);

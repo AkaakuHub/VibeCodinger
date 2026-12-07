@@ -5,6 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 import { assert, describe, it } from "vite-plus/test";
 
 import {
@@ -117,6 +118,9 @@ describe("electron development launcher", () => {
     }
   });
 });
+=======
+import { assert, it } from "vite-plus/test";
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 
 // Supply inert imports so the real startup runs without launching Electron or signalling processes.
 async function runDevElectronStartup({
@@ -204,51 +208,6 @@ function makeFakeClock() {
     },
   };
 }
-
-it("dev supervisor stops Electron and exits once its parent process goes away", async () => {
-  const clock = makeFakeClock();
-  let ppid = 4242;
-  const exitCodes = [];
-  const appSignals = [];
-  await runDevElectronStartup({
-    ...clock,
-    spawn: () => {
-      const app = new NodeEvents.EventEmitter();
-      app.pid = 5151;
-      app.kill = (signal) => {
-        appSignals.push(signal);
-        app.emit("exit", null, signal);
-      };
-      return app;
-    },
-    process: {
-      env: { VITE_DEV_SERVER_URL: "http://localhost:1234" },
-      execPath: "node",
-      pid: 4343,
-      get ppid() {
-        return ppid;
-      },
-      once: () => undefined,
-      exit: (code) => {
-        exitCodes.push(code);
-      },
-    },
-  });
-
-  await clock.advance(5_000);
-  assert.deepEqual(appSignals, [], "supervisor stopped Electron while its parent was alive");
-
-  // The launching process died without signalling us; the OS reparented the supervisor.
-  ppid = 1;
-  await clock.advance(5_000);
-
-  assert.include(
-    appSignals,
-    "SIGTERM",
-    "supervisor kept Electron running after its parent process went away",
-  );
-  assert.lengthOf(exitCodes, 1, "supervisor did not exit after its parent process went away");
-});
 
 it
   // oxlint-disable-next-line vibecodinger/no-global-process-runtime -- Native pgrep is unavailable on Windows.

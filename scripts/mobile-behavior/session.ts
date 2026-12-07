@@ -5,16 +5,22 @@
  * on it and paired with the server. Everything stops when the caller's scope closes.
  */
 import * as NodeChildProcess from "node:child_process";
-import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import type { ThreadId } from "@vibecodinger/contracts";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
+import { ChildProcess } from "effect/process";
 
 import { APP_ID, DeviceError, makeDevice, SCHEME, type ProbeState } from "./device.ts";
-import { freePort, startEnvironment, uuid, type EnvironmentOptions } from "./environment.ts";
+import {
+  freePort,
+  spawnLogged,
+  startEnvironment,
+  uuid,
+  type EnvironmentOptions,
+} from "./environment.ts";
 import { serveReleaseBytecode } from "./release-bytecode.ts";
 
 const REPO_ROOT = NodePath.resolve(import.meta.dirname, "../..");
@@ -50,6 +56,7 @@ export const startMetro = Effect.fn("session.startMetro")(function* (input: {
   const port = yield* freePort();
   // In release mode the app opens the bytecode proxy on `port`, which fronts Metro.
   const metroPort = release ? yield* freePort() : port;
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   const log = NodeFS.openSync(NodePath.join(input.out, "metro.log"), "w");
   yield* Effect.acquireRelease(
     Effect.sync(() =>
@@ -80,11 +87,42 @@ export const startMetro = Effect.fn("session.startMetro")(function* (input: {
             REACT_NATIVE_PACKAGER_HOSTNAME: input.host,
             ...input.env,
           },
+=======
+  // Its own process group, so stopping it reaches the Expo and Metro processes under npx.
+  yield* spawnLogged(
+    ChildProcess.make(
+      "npx",
+      [
+        "expo",
+        "start",
+        "--dev-client",
+        "--scheme",
+        SCHEME,
+        "--lan",
+        "--port",
+        String(metroPort),
+        ...(release ? ["--no-dev", "--minify"] : []),
+      ],
+      {
+        cwd: NodePath.join(checkout, "apps/mobile"),
+        detached: true,
+        stdin: "ignore",
+        extendEnv: true,
+        env: {
+          APP_VARIANT: "development",
+          CI: "1",
+          // Lazily fetched chunks sometimes arrive broken on pool emulators and throw SyntaxErrors.
+          EXPO_NO_METRO_LAZY: "1",
+          EXPO_PUBLIC_T3_BEHAVIOR_PROBE: "1",
+          REACT_NATIVE_PACKAGER_HOSTNAME: input.host,
+          ...input.env,
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
         },
-      ),
+        forceKillAfter: "10 seconds",
+      },
     ),
-    (child) => Effect.sync(() => child.pid !== undefined && process.kill(-child.pid, "SIGTERM")),
-  );
+    NodePath.join(input.out, "metro.log"),
+  ).pipe(Effect.mapError((cause) => new DeviceError({ message: "Starting Metro failed.", cause })));
   const metro = `http://${input.host}:${port}`;
   for (let attempt = 0; ; attempt++) {
     const ready = yield* HttpClient.get(`http://${input.host}:${metroPort}/status`).pipe(
@@ -110,15 +148,14 @@ export interface SessionOptions {
   readonly out: string;
   readonly host: string;
   readonly agentDevice: string;
-  readonly deviceConfig: string;
-  readonly deviceSession: string;
-  /** Simulator UDID; empty for a Simlock lease, whose gateway picks it. */
-  readonly device: string;
+  readonly targetArgs: ReadonlyArray<string>;
   readonly deviceName: string;
+  readonly platform?: "ios" | "android";
   readonly fold?: "closed" | "open";
   readonly forgetOtherEnvironments: boolean;
   /** Turns in the long settled thread every run seeds. */
   readonly longTurns: number;
+  readonly homeThreads?: number;
   readonly checkout?: string;
   readonly metroEnv?: Readonly<Record<string, string>>;
   readonly build?: Build;
@@ -131,6 +168,9 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
     deviceHost: options.host,
     ...options.environment,
   });
+  for (let index = 0; index < (options.homeThreads ?? 0); index++) {
+    yield* env.createEmptyThread(`Bench inbox thread ${index + 1}`);
+  }
   const tag = (yield* uuid).slice(0, 4);
   yield* Console.error(`Seeding a ${options.longTurns}-turn thread on ${env.origin}...`);
   const longTitle = `Long settled thread ${tag}`;
@@ -145,15 +185,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
   });
   const device = makeDevice({
     agentDevice: options.agentDevice,
-    targetArgs: [
-      "--platform",
-      "ios",
-      ...(options.device ? ["--udid", options.device] : []),
-      "--config",
-      options.deviceConfig,
-      "--session",
-      options.deviceSession,
-    ],
+    targetArgs: options.targetArgs,
     metro,
     deviceName: options.deviceName,
   });
@@ -183,7 +215,9 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
       .pipe(Effect.orElseSucceed(() => ""));
     if (loaded === "object") break;
     // iOS asks before a URL opens another app; busy hosts can miss the first accept.
-    if (attempt % 5 === 0) yield* device.acceptOpenPrompt.pipe(Effect.ignore);
+    if (options.platform !== "android" && attempt % 5 === 0) {
+      yield* device.acceptOpenPrompt.pipe(Effect.ignore);
+    }
     if (attempt > 120)
       return yield* new DeviceError({
         message:
@@ -222,7 +256,7 @@ export const startSession = Effect.fn("session.start")(function* (options: Sessi
   const others = (yield* device.state).environments.filter((id) => id !== env.environmentId);
   if (others.length > 0 && !options.forgetOtherEnvironments)
     return yield* new DeviceError({
-      message: `The app has ${others.length} other saved environment(s). Use a simulator with no other connections, or pass --forget-other-environments to remove them.`,
+      message: `The app has ${others.length} other saved environment(s). Use a device with no other connections, or pass --forget-other-environments on a disposable device.`,
     });
   if (others.length > 0) yield* forget(others);
   return { env, device, metro, longThread, longTitle, seeded };

@@ -15,7 +15,6 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterEach, describe, expect } from "vite-plus/test";
-
 import { startDesktopAppControlServer } from "./DesktopAppActivation.ts";
 
 const openServers: Array<{ close: () => Promise<void> }> = [];
@@ -81,6 +80,7 @@ function exchange(address: string, payload: DesktopAppActivationRequest) {
 }
 
 describe("desktop app control server", () => {
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   it.effect("cancels a queued request when the client disconnects", () =>
     Effect.gen(function* () {
       const platform = yield* HostProcess.Platform;
@@ -121,6 +121,8 @@ describe("desktop app control server", () => {
     }),
   );
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   it.effect("keeps a newer app's socket when an older app on the same state dir quits", () =>
     Effect.gen(function* () {
       const platform = yield* HostProcess.Platform;
@@ -143,6 +145,7 @@ describe("desktop app control server", () => {
       });
     }),
   );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it.effect("binds its address again after the socket file is removed", () =>
     Effect.gen(function* () {
@@ -169,4 +172,6 @@ describe("desktop app control server", () => {
       });
     }),
   );
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

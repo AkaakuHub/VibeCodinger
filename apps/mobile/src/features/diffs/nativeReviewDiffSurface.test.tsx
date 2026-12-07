@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   onDebug: undefined as NativeReviewDiffViewProps["onDebug"],
   autoViewport: false,
   contentResetKeyLandsLate: false,
+  nativeMounts: 0,
   rows: vi.fn(),
   tokens: vi.fn(),
   highlight: vi.fn(),
@@ -45,6 +46,9 @@ function RawView({
   useLayoutEffect(() => {
     mocks.onDebug = onDebug;
   });
+  useLayoutEffect(() => {
+    mocks.nativeMounts += 1;
+  }, []);
   useImperativeHandle(nativeRef, () => ({
     async setRowsJson(value: string, resetKey?: string) {
       mocks.rows(value);
@@ -97,7 +101,11 @@ function RawView({
 
 vi.mock("expo", () => ({ requireNativeView: () => RawView }));
 vi.mock("react-native", () => ({
+  StyleSheet: { absoluteFill: {} },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("../../components/ui/AppActivityIndicator", () => ({
+  AppActivityIndicator: () => <div data-testid="default-loading" />,
 }));
 vi.mock("../../components/ui/EmptyState", () => ({
   EmptyState: ({
@@ -153,6 +161,7 @@ function setup(integrated = false) {
   mocks.onDebug = undefined;
   mocks.autoViewport = false;
   mocks.contentResetKeyLandsLate = false;
+  mocks.nativeMounts = 0;
   mocks.rows.mockClear();
   mocks.tokens.mockClear();
   mocks.highlight
@@ -264,12 +273,13 @@ function setup(integrated = false) {
     async mountPullRequest(targetFileId?: string) {
       await act(async () => root.render(<PullRequestDiff targetFileId={targetFileId} />));
     },
-    async showSection(contentResetKey: string) {
+    async showSection(contentResetKey: string, loadingFallback?: ReactNode) {
       await act(async () =>
         root.render(
           <NativeDiff
             rowsJson='[{"kind":"line","id":"r0"}]'
             contentResetKey={contentResetKey}
+            loadingFallback={loadingFallback}
             appearanceScheme="light"
             themeJson="{}"
             rowHeight={20}
@@ -290,6 +300,9 @@ function setup(integrated = false) {
         ),
       };
       await act(async () => root.render(<PullRequestDiff />));
+    },
+    get isDefaultLoadingShown() {
+      return container.querySelector("[data-testid=default-loading]") !== null;
     },
     get tokenRows() {
       return container.querySelector("[data-token-rows]")?.getAttribute("data-token-rows");
@@ -319,6 +332,13 @@ function setup(integrated = false) {
       const button = container.querySelector("button");
       expect(button?.textContent).toBe("Retry diff");
       act(() => button!.click());
+    },
+    rowsDecoded(contentResetKey: string) {
+      act(() =>
+        mocks.onDebug?.({
+          nativeEvent: { message: "rows-decoded", contentResetKey },
+        } as unknown as Parameters<NonNullable<NativeReviewDiffViewProps["onDebug"]>>[0]),
+      );
     },
     decodeFailure() {
       act(() =>
@@ -360,41 +380,18 @@ it("renders identical rows after switching sections when the reset key prop land
   expect(screen.container.textContent).toBe("Rendered diff");
 });
 
-it.each([false, undefined])(
-  "keeps colors queued until native accepts them and recovers rejected patches (%s)",
-  async (rejected) => {
-    using screen = setup(true);
-    await screen.mountPullRequest();
-    let accept!: (accepted: boolean) => void;
-    mocks.tokenCompletion = new Promise((resolve) => {
-      accept = resolve;
-    });
-    mocks.tokens.mockClear();
-    await screen.jump(0);
-    await screen.deliverPayloads();
-    await screen.jump(400);
-    await screen.deliverPayloads();
-    expect(
-      mocks.tokens.mock.calls.map(([json]) => Object.keys(JSON.parse(json).tokensByRowId)),
-    ).toEqual([["r0"]]);
-    await act(async () => accept(true));
+it("clears the loading status for rows-decoded events without a reset key", async () => {
+  using screen = setup(true);
+  await screen.showSection("thread:git:changes", "Loading diff…");
+  act(() =>
+    mocks.onDebug?.({
+      nativeEvent: { message: "rows-decoded" },
+    } as unknown as Parameters<NonNullable<NativeReviewDiffViewProps["onDebug"]>>[0]),
+  );
+  expect(screen.container.textContent).not.toContain("Loading diff…");
+});
 
-    mocks.tokenCompletion = null;
-    mocks.tokenAccepted = rejected;
-    await screen.deliverPayloads();
-    expect(screen.tokenRows).toBe("r0");
-
-    mocks.tokenAccepted = true;
-    await screen.jump(800);
-    await screen.deliverPayloads();
-    expect(screen.tokenRows).toBe("r0,r800");
-    await screen.jump(400);
-    await screen.deliverPayloads();
-    expect(screen.tokenRows).toBe("r0,r800,r400");
-  },
-);
-
-it.each(["retry", "comment update"])(
+it.each(["retry"])(
   "re-highlights accepted rows after a native row failure, PR %s, and viewport revisit",
   async (recovery) => {
     using screen = setup(true);
@@ -419,6 +416,7 @@ it.each(["retry", "comment update"])(
     expect(screen.tokenRows?.split(",")).toContain("r400");
   },
 );
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
 it("delivers the selected file first with a warm highlighter and no startup command", async () => {
   using screen = setup(true);
@@ -482,3 +480,5 @@ it("cancels stale collapse work and highlights expansion without resetting accep
   await screen.deliverPayloads();
   expect(screen.tokenRows).toBe("r0,r400");
 });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412

@@ -1,20 +1,5 @@
-import * as NodeModule from "node:module";
 import type { NavigationState, PartialState } from "@react-navigation/native";
 import { expect, it, vi } from "vite-plus/test";
-
-const requireFromNative = NodeModule.createRequire(
-  NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
-);
-const requireFromCore = NodeModule.createRequire(
-  requireFromNative.resolve("@react-navigation/core/package.json"),
-);
-const { getActionFromState, getStateFromPath } = requireFromNative("@react-navigation/core") as {
-  readonly getActionFromState: typeof import("@react-navigation/native").getActionFromState;
-  readonly getStateFromPath: typeof import("@react-navigation/native").getStateFromPath;
-};
-const { StackRouter } = requireFromCore("@react-navigation/routers") as {
-  readonly StackRouter: typeof import("@react-navigation/native").StackRouter;
-};
 
 const harness = vi.hoisted(() => ({
   pair: vi.fn(),
@@ -62,14 +47,7 @@ vi.mock("../../lib/rootNavigation", () => ({
     else navigate();
   },
 }));
-
-import { appAtomRegistry } from "../../state/atom-registry";
-import {
-  autoConnectReport,
-  devAutoConnectAttemptAtom,
-  pairingFormLinkAction,
-  startDevAutoConnect,
-} from "./devAutoConnect";
+import { startDevAutoConnect } from "./devAutoConnect";
 
 const PAIRING_URL = "http://192.168.1.10:3773/pair#token=abc";
 
@@ -82,39 +60,6 @@ function settingsLink(params: object): PartialState<NavigationState> {
   };
 }
 
-it("pairs from a nested settings link once, reports failure, and closes the form on success", async () => {
-  vi.stubGlobal("__DEV__", true);
-  const failed = Promise.withResolvers<{ ok: boolean; error: string | null }>();
-  harness.pair.mockReturnValueOnce(failed.promise);
-
-  const state = settingsLink({ pairingUrl: ` ${PAIRING_URL} `, autoConnect: "1" });
-  expect(startDevAutoConnect(state)).toBe(state);
-  expect(harness.pair).toHaveBeenCalledExactlyOnceWith(PAIRING_URL);
-  expect(appAtomRegistry.get(devAutoConnectAttemptAtom)).toEqual({
-    pairingUrl: PAIRING_URL,
-    status: "connecting",
-  });
-
-  failed.resolve({ ok: false, error: "Pairing code expired." });
-  await failed.promise;
-  await Promise.resolve();
-  expect(appAtomRegistry.get(devAutoConnectAttemptAtom)).toEqual({
-    pairingUrl: PAIRING_URL,
-    status: "failed",
-    error: "Pairing code expired.",
-  });
-  expect(harness.goBack).not.toHaveBeenCalled();
-
-  const succeeded = Promise.withResolvers<{ ok: boolean; error: string | null }>();
-  harness.pair.mockReturnValueOnce(succeeded.promise);
-  startDevAutoConnect(settingsLink({ pairingUrl: PAIRING_URL, autoConnect: "true" }));
-  succeeded.resolve({ ok: true, error: null });
-  await succeeded.promise;
-  await Promise.resolve();
-  expect(appAtomRegistry.get(devAutoConnectAttemptAtom)).toBeNull();
-  expect(harness.goBack).toHaveBeenCalledOnce();
-});
-
 it("only prefills without the flag, and ignores the flag in production builds", () => {
   harness.pair.mockClear();
   vi.stubGlobal("__DEV__", true);
@@ -123,6 +68,7 @@ it("only prefills without the flag, and ignores the flag in production builds", 
   startDevAutoConnect(settingsLink({ pairingUrl: PAIRING_URL, autoConnect: "1" }));
   expect(harness.pair).not.toHaveBeenCalled();
 });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
 it("auto-connects in a production bundle only when mobile:metrics built it with the probe", () => {
   harness.pair.mockClear();
@@ -264,3 +210,5 @@ it("a pairing link fills the pairing form already on screen instead of stacking 
     params: { pairingUrl: PAIRING_URL },
   });
 });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412

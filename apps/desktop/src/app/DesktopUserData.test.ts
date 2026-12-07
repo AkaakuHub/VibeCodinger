@@ -3,7 +3,6 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as PlatformError from "effect/PlatformError";
 
 import { clearStaleGpuCaches } from "./DesktopUserData.ts";
 
@@ -16,6 +15,7 @@ const gpuCacheDirectories = [
   "GPUPersistentCache",
 ];
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 it.effect.each([
   { profile: "written by Electron 44.10.0", marker: "44.10.0" },
   { profile: "with no recorded Electron version", marker: undefined },
@@ -36,20 +36,40 @@ it.effect.each([
     if (marker !== undefined) {
       yield* fs.writeFileString(path.join(userDataPath, "gpu-cache-electron-version"), marker);
     }
+=======
+it.effect.each([{ profile: "written by Electron 44.10.0", marker: "44.10.0" }])(
+  "clears GPU caches $profile once when Electron 44.10.1 starts",
+  ({ marker }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const userDataPath = yield* fs.makeTempDirectoryScoped({ prefix: "t3-v2-gpu-cache-" });
+      for (const name of gpuCacheDirectories) {
+        yield* fs.makeDirectory(path.join(userDataPath, name), { recursive: true });
+        yield* fs.writeFileString(path.join(userDataPath, name, "data_0"), "44.10.0 shaders");
+      }
+      yield* fs.makeDirectory(path.join(userDataPath, "Local Storage"), { recursive: true });
+      yield* fs.writeFileString(path.join(userDataPath, "Local Storage", "LOCK"), "profile");
+      yield* fs.writeFileString(path.join(userDataPath, "Local State"), "profile");
+      if (marker !== undefined) {
+        yield* fs.writeFileString(path.join(userDataPath, "gpu-cache-electron-version"), marker);
+      }
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 
-    yield* clearStaleGpuCaches({ userDataPath, electronVersion: "44.10.1" });
+      yield* clearStaleGpuCaches({ userDataPath, electronVersion: "44.10.1" });
 
-    const survivingCaches: Array<string> = [];
-    for (const name of gpuCacheDirectories) {
-      if (yield* fs.exists(path.join(userDataPath, name))) survivingCaches.push(name);
-    }
-    assert.deepStrictEqual(survivingCaches, []);
-    assert.equal(
-      yield* fs.readFileString(path.join(userDataPath, "Local Storage", "LOCK")),
-      "profile",
-    );
-    assert.equal(yield* fs.readFileString(path.join(userDataPath, "Local State")), "profile");
+      const survivingCaches: Array<string> = [];
+      for (const name of gpuCacheDirectories) {
+        if (yield* fs.exists(path.join(userDataPath, name))) survivingCaches.push(name);
+      }
+      assert.deepStrictEqual(survivingCaches, []);
+      assert.equal(
+        yield* fs.readFileString(path.join(userDataPath, "Local Storage", "LOCK")),
+        "profile",
+      );
+      assert.equal(yield* fs.readFileString(path.join(userDataPath, "Local State")), "profile");
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
     yield* fs.makeDirectory(path.join(userDataPath, "GPUCache"));
     yield* fs.writeFileString(path.join(userDataPath, "GPUCache", "data_0"), "44.10.1 shaders");
     yield* clearStaleGpuCaches({ userDataPath, electronVersion: "44.10.1" });
@@ -104,4 +124,14 @@ it.effect("retries on the next launch when a GPU cache cannot be removed", () =>
 
     assert.deepStrictEqual(writes, []);
   }).pipe(Effect.provide(NodeServices.layer)),
+=======
+      yield* fs.makeDirectory(path.join(userDataPath, "GPUCache"));
+      yield* fs.writeFileString(path.join(userDataPath, "GPUCache", "data_0"), "44.10.1 shaders");
+      yield* clearStaleGpuCaches({ userDataPath, electronVersion: "44.10.1" });
+      assert.equal(
+        yield* fs.readFileString(path.join(userDataPath, "GPUCache", "data_0")),
+        "44.10.1 shaders",
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 );

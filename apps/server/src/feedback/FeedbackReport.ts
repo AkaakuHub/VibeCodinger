@@ -86,6 +86,10 @@ export const MAX_REPORTS_PER_TURN = 3;
 // Reports from no turn, such as `vibecodinger feedback`, have no turn to count in.
 export const MAX_REPORTS_OUTSIDE_TURNS_PER_HOUR = 10;
 
+// One machine sends a problem (a subject and the failed call it follows) once in this long, so a
+// day's reports of a problem count machines. Repeats are kept here and not sent.
+export const REPEAT_REPORT_WINDOW_HOURS = 24;
+
 export class FeedbackLimitError extends Schema.TaggedError<FeedbackLimitError>()(
   "FeedbackLimitError",
   { scope: Schema.Literals(["turn", "hour", "cards"]) },
@@ -125,6 +129,7 @@ export class FeedbackStorageError extends Schema.TaggedError<FeedbackStorageErro
 /** The MCP client label `vibecodinger feedback` signs in with, so its reports count as `cli`. */
 export const FEEDBACK_CLI_CLIENT_LABEL = "vibecodinger feedback cli";
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 /** Listed `vibecodinger` command paths a report may name. A CLI test keeps this in step with binCli. */
 export const VIBECODINGER_CLI_COMMANDS: ReadonlyArray<string> = [
   "vibecodinger",
@@ -196,14 +201,105 @@ export const VIBECODINGER_CLI_COMMANDS: ReadonlyArray<string> = [
   "vibecodinger policy templates",
   "vibecodinger policy settings",
   "vibecodinger triage",
+=======
+/** Listed `t3` command paths a report may name. */
+const T3_CLI_COMMANDS: ReadonlyArray<string> = [
+  "t3",
+  "t3 help",
+  "t3 serve",
+  "t3 app",
+  "t3 pair",
+  "t3 auth",
+  "t3 auth connect-device",
+  "t3 auth connect-device approve",
+  "t3 auth connect-device list",
+  "t3 auth connect-device revoke",
+  "t3 auth pairing",
+  "t3 auth pairing create",
+  "t3 auth pairing list",
+  "t3 auth pairing revoke",
+  "t3 auth session",
+  "t3 auth session issue",
+  "t3 auth session list",
+  "t3 auth session revoke",
+  "t3 environment",
+  "t3 environment name",
+  "t3 environment link",
+  "t3 environment list",
+  "t3 environment unlink",
+  "t3 browser",
+  "t3 browser setup",
+  "t3 project",
+  "t3 project add",
+  "t3 project remove",
+  "t3 project rename",
+  "t3 thread",
+  "t3 thread list",
+  "t3 thread start",
+  "t3 thread send",
+  "t3 thread show",
+  "t3 feedback",
+  "t3 feedback list",
+  "t3 workflow",
+  "t3 workflow start",
+  "t3 workflow list",
+  "t3 workflow show",
+  "t3 workflow resume",
+  "t3 workflow cancel",
+  "t3 workflow signal",
+  "t3 workflow withdraw",
+  "t3 workflow questions",
+  "t3 workflow hooks",
+  "t3 workflow store",
+  "t3 workflow store list",
+  "t3 workflow store set",
+  "t3 workflow store delete",
+  "t3 up",
+  "t3 status",
+  "t3 service",
+  "t3 service install",
+  "t3 service restart",
+  "t3 service uninstall",
+  "t3 service status",
+  "t3 service protect",
+  "t3 update",
+  "t3 install",
+  "t3 uninstall",
+  "t3 theme",
+  "t3 theme set",
+  "t3 theme clear",
+  "t3 theme show",
+  "t3 trace",
+  "t3 trace summary",
+  "t3 doctor",
+  "t3 policy",
+  "t3 policy show",
+  "t3 policy check",
+  "t3 policy templates",
+  "t3 policy settings",
+  "t3 triage",
+  "t3 connect",
+  "t3 connect link",
+  "t3 connect login",
+  "t3 connect logout",
+  "t3 connect publish",
+  "t3 connect request",
+  "t3 connect request status",
+  "t3 connect request cancel",
+  "t3 connect status",
+  "t3 connect unlink",
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;
 export type FeedbackReport = typeof FeedbackReport.Type;
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 export const FEEDBACK_SUBJECT_MESSAGE =
   "Set subject to the exact tool name, the vibecodinger command, or `general`.";
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 // The shared resolver knows the presented tools; the prefix covers the rest, such as these.
 // Codex also registers `vibe-codinger-direct` for T3 tools it keeps out of Code Mode.
 const VIBECODINGER_PREFIX =
@@ -220,9 +316,21 @@ export const resolveVibeCodingerToolName = (name: string, toolNames: ReadonlyArr
     .toSorted((a, b) => b.length - a.length)[0];
 };
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 /** The stored subject, or undefined when the value names no T3 tool, `vibecodinger` command, or `general`. */
 export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
   const subject = value.trim();
   if (subject === "general" || VIBECODINGER_CLI_COMMANDS.includes(subject)) return subject;
   return resolveVibeCodingerToolName(subject, toolNames);
+=======
+/**
+ * The stored subject: a T3 tool, a `t3` command, or `general` for anything else. An agent names
+ * what it had trouble with, such as a bundled CLI; refusing that loses the report, and storing it
+ * would send its free text.
+ */
+export const resolveFeedbackSubject = (value: string, toolNames: ReadonlyArray<string>) => {
+  const subject = value.trim();
+  if (T3_CLI_COMMANDS.includes(subject)) return subject;
+  return resolveT3ToolName(subject, toolNames) ?? "general";
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 };

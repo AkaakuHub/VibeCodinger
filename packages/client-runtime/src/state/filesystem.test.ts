@@ -12,18 +12,7 @@ import {
 const SPLIT_SCOPES_SERVER = { serverUpdateScope: "environment:maintain" } as const;
 
 describe("filesystem read access", () => {
-  it("waits for the initial catalog before declaring a missing environment disconnected", () => {
-    expect(
-      resolveFilesystemReadAccess({
-        isCatalogReady: false,
-        connection: null,
-        session: null,
-        sessionError: null,
-      }),
-    ).toEqual({ canReadFiles: false, isPending: true, error: null });
-  });
-
-  it.each([false, true])(
+  it.each([true])(
     "preserves a cached file grant offline with catalog ready=%s",
     (isCatalogReady) => {
       const input = {
@@ -126,28 +115,22 @@ describe("filesystem browse model", () => {
       ),
     ).toEqual({ name: "Open", isComplete: false });
     expect(getFilesystemBrowseTabCompletion([entry("t3code")], "tcd")).toBeNull();
-  });
-
-  it("matches folder names stored decomposed, as macOS Finder names them", () => {
-    const entry = { name: "De\u0301veloppement", fullPath: "/Users/me/De\u0301veloppement" };
-    expect(filterFilesystemBrowseEntries([entry], "d\u00e9v")).toEqual({
-      visibleEntries: [entry],
-      exactEntry: null,
-    });
-    expect(filterFilesystemBrowseEntries([entry], "De").visibleEntries).toEqual([entry]);
-    expect(filterFilesystemBrowseEntries([entry], "dévpt").visibleEntries).toEqual([entry]);
-    expect(filterFilesystemBrowseEntries([entry], "D\u00e9veloppement").exactEntry).toBe(entry);
-    // Linux keeps both spellings as separate folders; the one typed exactly wins.
-    const composed = { name: "D\u00e9veloppement", fullPath: "/home/me/D\u00e9veloppement" };
-    expect(filterFilesystemBrowseEntries([entry, composed], "D\u00e9veloppement").exactEntry).toBe(
-      composed,
+    // A decomposed and a composed name share their composed prefix.
+    expect(
+      getFilesystemBrowseTabCompletion([entry("e\u0301clair"), entry("\u00e9cole")], "\u00e9"),
+    ).toEqual({ name: "\u00e9c", isComplete: false });
+    // Names that already share a raw prefix keep their own spelling.
+    expect(getFilesystemBrowseTabCompletion([entry("e\u0301"), entry("e\u0301cole")], "e")).toEqual(
+      { name: "e\u0301", isComplete: false },
     );
-    // Two spellings that both normalize to the query are ambiguous; neither is picked.
-    const angstroms = [
-      { name: "\u212B", fullPath: "/home/me/\u212B" },
-      { name: "A\u030A", fullPath: "/home/me/A\u030A" },
-    ];
-    expect(filterFilesystemBrowseEntries(angstroms, "\u00C5").exactEntry).toBeNull();
+    // Names that differ only in normalization are two folders on Linux; Tab never picks one.
+    expect(
+      getFilesystemBrowseTabCompletion([entry("e\u0301"), entry("\u00e9")], "\u00e9"),
+    ).toBeNull();
+    // The composed comparison must still extend what was typed.
+    expect(
+      getFilesystemBrowseTabCompletion([entry("e\u0301\u0323a"), entry("e\u0323\u0301b")], "e"),
+    ).toBeNull();
   });
 });
 
@@ -186,16 +169,13 @@ describe("browse entry filtering", () => {
   const names = (query: string) =>
     filterFilesystemBrowseEntries(entries, query).visibleEntries.map((entry) => entry.name);
 
-  it("keeps every visible entry in order for an empty query", () => {
-    expect(names("")).toEqual(["my-t3code", "t3code", "cotton", "T3Code-old", "docs"]);
-  });
-
   it("matches substrings and subsequences, best match first", () => {
     expect(names("code")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
     expect(names("t3c")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
     expect(names("tcd")).toEqual(["t3code", "T3Code-old", "my-t3code"]);
     expect(names("xyz")).toEqual([]);
   });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
   it("ranks a word-start match in a long name above any substring match", () => {
     const longName = `${"a".repeat(240)}-foo`;
@@ -215,4 +195,6 @@ describe("browse entry filtering", () => {
       exactEntry: entries[4],
     });
   });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 });

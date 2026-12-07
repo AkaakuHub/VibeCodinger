@@ -11,15 +11,14 @@ import {
 import { threadContextRecord } from "@vibecodinger/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
-import { importPastedComposerText } from "./composerInlineTokenPaste";
+import { importPastedComposerText, readPastedComposerClipboard } from "./composerInlineTokenPaste";
 
 const thread = {
   environmentId: EnvironmentId.make("env-1"),
   threadId: ThreadId.make("thread-1"),
 };
-const clipboard = (data: Record<string, string>) => ({
-  getData: (type: string) => data[type] ?? "",
-});
+const clipboard = (data: Record<string, string>) =>
+  readPastedComposerClipboard({ getData: (type) => data[type] ?? "" });
 const chip = (title: string) =>
   `[${title}](vc-context://v1/thread/${threadContextRecord(thread, title).contextId})`;
 
@@ -52,6 +51,7 @@ describe("importPastedComposerText", () => {
       importAll([]),
     );
     expect(text).toBe(chip("Login"));
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   });
 
   it("keeps the link when the composer cannot take the thread", () => {
@@ -59,6 +59,12 @@ describe("importPastedComposerText", () => {
     expect(importPastedComposerText(clipboard({ "text/plain": pasted }), () => new Map())).toBe(
       pasted,
     );
+=======
+    const withBrackets = clipboard({
+      "text/plain": String.raw`[Fix \[login\]](https://app.t3.codes/threads/env-1/thread-1)`,
+    });
+    expect(importPastedComposerText(withBrackets, importAll([]))).toBe(chip("Fix login"));
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   });
 
   it("imports CRLF and CR clipboard text with LF line breaks", () => {

@@ -1,29 +1,18 @@
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
-  CheckpointRef,
   CheckpointScopeId,
-  ProjectId,
   RunId,
   ThreadId,
   type OrchestrationV2ThreadShell,
-  type Project,
-  type RepositoryIdentity,
 } from "@vibecodinger/contracts";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as PubSub from "effect/PubSub";
 import * as TestClock from "effect/testing/TestClock";
-
-import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichment from "../project/ProjectEnrichmentService.ts";
-import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
 import * as ProjectService from "../project/ProjectService.ts";
-import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
 import * as WorkspaceEntries from "../workspace/WorkspaceEntries.ts";
@@ -39,12 +28,13 @@ const layerNoProject = Layer.mergeAll(
 
 const finalizationLayer = (
   scopeId: CheckpointScopeId,
-  runId: RunId,
+  _runId: RunId,
   steps: string[],
   refresh: (typeof RunFinalization.RunFinalizationObserver)["Service"]["refresh"],
 ) => {
   const usedRepositoryScopeId = CheckpointScopeId.make(`${scopeId}_api`);
   const idleRepositoryScopeId = CheckpointScopeId.make(`${scopeId}_docs`);
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
   const repositoryCheckpoint = (repositoryScopeId: CheckpointScopeId, checkpointRunId: RunId) => ({
     scopeId: repositoryScopeId,
     runId: checkpointRunId,
@@ -53,6 +43,8 @@ const finalizationLayer = (
     status: "ready" as const,
     ref: CheckpointRef.make(`refs/vibecodinger/test/${repositoryScopeId}`),
   });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
   return RunFinalization.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
@@ -63,29 +55,12 @@ const finalizationLayer = (
             }),
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
-          getCheckpointContext: () =>
+          getCheckpointRefresh: () =>
             Effect.succeed({
-              runs: [],
-              checkpointScopes: [
-                { id: scopeId, runId, kind: "root_run" as const, cwd: "/repo" },
-                {
-                  id: usedRepositoryScopeId,
-                  runId,
-                  kind: "manual" as const,
-                  cwd: "/api",
-                  repositoryPath: "/api",
-                },
-                {
-                  id: idleRepositoryScopeId,
-                  runId,
-                  kind: "manual" as const,
-                  cwd: "/docs",
-                  repositoryPath: "/docs",
-                },
-              ],
-              checkpoints: [
-                repositoryCheckpoint(usedRepositoryScopeId, runId),
-                repositoryCheckpoint(idleRepositoryScopeId, RunId.make("run_before")),
+              scopes: [
+                { id: scopeId, cwd: "/repo", hasCheckpointForRun: false },
+                { id: usedRepositoryScopeId, cwd: "/api", hasCheckpointForRun: true },
+                { id: idleRepositoryScopeId, cwd: "/docs", hasCheckpointForRun: false },
               ],
             }),
         }),
@@ -101,28 +76,6 @@ const finalizationLayer = (
     ),
   );
 };
-
-it.effect("completes finalization when the post-checkpoint workspace refresh fails", () => {
-  const threadId = ThreadId.make("thread_refresh_failure");
-  const runId = RunId.make("run_refresh_failure");
-  const scopeId = CheckpointScopeId.make("scope_refresh_failure");
-  const captured: string[] = [];
-  const layer = finalizationLayer(scopeId, runId, captured, () =>
-    Effect.gen(function* () {
-      captured.push("refresh");
-      return yield* new RunFinalization.RunFinalizationRefreshError({
-        cwd: "/repo",
-        cause: new Error("Git command timed out"),
-      });
-    }),
-  );
-  return Effect.gen(function* () {
-    const service = yield* RunFinalization.RunFinalizationService;
-    yield* service.finalize({ threadId, runId, scopeId });
-    // Only the tracked repository this run checkpointed is refreshed.
-    assert.deepEqual(captured, ["checkpoint", "refresh", "repositories:/api"]);
-  }).pipe(Effect.provide(layer));
-});
 
 it.effect("completes finalization without waiting for the display refresh", () => {
   const threadId = ThreadId.make("thread_slow_refresh");
@@ -231,6 +184,7 @@ it.effect.each(
     assert.deepEqual(refreshed, [...scenario.expected]);
   }).pipe(Effect.provide(layer));
 });
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 
 it.effect("returns from the post-turn refresh without waiting for the PR lookup", () => {
   const threadId = ThreadId.make("thread-slow-forge");
@@ -466,3 +420,5 @@ it.effect("returns from the post-turn refresh while the identity resolver is sti
     assert.strictEqual(change.enrichment.repositoryIdentity?.canonicalKey, identity.canonicalKey);
   }).pipe(Effect.scoped, Effect.provide(layerIdentityRefresh(workspaceRoot, resolver)));
 });
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412

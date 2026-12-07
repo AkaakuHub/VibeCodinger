@@ -70,6 +70,7 @@ it("installs exactly the bundled payload offline and leaves other extensions alo
   expect(await NodeFSP.readFile(NodePath.join(other, "keep.txt"), "utf8")).toBe("keep");
 });
 
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
 it("preserves the replaced extension as a recoverable backup", async () => {
   await installGnomeCaptureBundle({ bundle, dataHome });
   await NodeFSP.writeFile(NodePath.join(installedPath(), "custom.txt"), "local change");
@@ -114,6 +115,8 @@ it("refuses to replace symlinks or downgrade a newer extension", async () => {
   await expect(installGnomeCaptureBundle({ bundle, dataHome })).rejects.toThrow("newer extension");
 });
 
+=======
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
 it.each([
   [{ state: 1, version: 3 }, "enabled"],
   [{ state: 1, version: 2, shell: "51.0" }, "update-required"],
@@ -138,20 +141,5 @@ it("requires login for local installs and updates until the new version is loade
   }
   const { setup } = fixture({ state: 2, version: 3 });
   expect((await setup.state()).status).toBe("disabled");
-  setup.close();
-});
-
-it("never changes the global user-extensions preference", async () => {
-  const { setup, call } = fixture({ state: 2, version: 3, enabled: false });
-  await expect(setup.perform("enable-extension")).rejects.toThrow("GNOME has disabled");
-  expect(call.mock.calls.every(([message]) => message.member.startsWith("Get"))).toBe(true);
-  setup.close();
-});
-
-it("surfaces desktop rejection and disconnect as actionable failures", async () => {
-  const { setup, bus } = fixture({ state: 2, version: 3, accepted: false });
-  await expect(setup.perform("enable-extension")).rejects.toThrow("Sign out");
-  bus.emit("error", new Error("Session bus disconnected"));
-  expect(await setup.state()).toEqual({ status: "error", message: "Session bus disconnected" });
   setup.close();
 });

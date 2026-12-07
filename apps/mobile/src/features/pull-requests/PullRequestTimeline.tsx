@@ -112,22 +112,37 @@ function TimelineComment({
           <Text className="text-sm">
             {approved ? (
               <T>
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
                 </Text>
                 <Text className="text-foreground-muted"> approved</Text>
               </T>
             ) : changes ? (
               <T>
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
                 </Text>
                 <Text className="text-foreground-muted"> requested changes</Text>
               </T>
             ) : (
               <T>
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
                 </Text>
                 <Text className="text-foreground-muted"> commented</Text>
               </T>
@@ -218,8 +233,13 @@ function TimelineComment({
               }
               className="flex-row items-center justify-center gap-1 py-2 active:opacity-70"
             >
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
               <Text className="text-xs font-vc-medium text-foreground">
                 {expanded ? gt("Show less") : gt("Show more")}
+=======
+              <Text className="text-xs font-t3-medium text-foreground">
+                {expanded ? gt`Show less` : gt`Show more`}
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
               </Text>
               <SymbolView
                 name={expanded ? "chevron.up" : "chevron.down"}
@@ -302,8 +322,8 @@ export function pullRequestTimelineRows(
                   ? resolve(msg("Open resolved discussion in the overview"))
                   : resolve(msg("Open unresolved discussion in the overview"))
                 : thread.isResolved
-                  ? resolve(msg("Open resolved discussion in {path}", { path: thread.path }))
-                  : resolve(msg("Open unresolved discussion in {path}", { path: thread.path }))
+                  ? resolve(msg`Open resolved discussion in ${{ path: thread.path }}`)
+                  : resolve(msg`Open unresolved discussion in ${{ path: thread.path }}`)
             }
             onPress={() =>
               navigation.navigate("PullRequestDiscussion", { ...params, discussionId: thread.id })
@@ -328,10 +348,10 @@ export function pullRequestTimelineRows(
             </View>
             <Text className="text-xs text-foreground-muted">
               {thread.isResolved
-                ? resolve(msg("Resolved", { $context: "review thread state" }))
-                : resolve(msg("Unresolved", { $context: "review thread state" }))}
+                ? resolve(msg({ context: "review thread state" })`Resolved`)
+                : resolve(msg({ context: "review thread state" })`Unresolved`)}
               {thread.isOutdated
-                ? ` · ${resolve(msg("Outdated", { $context: "review thread state" }))}`
+                ? ` · ${resolve(msg({ context: "review thread state" })`Outdated`)}`
                 : ""}{" "}
               ·{" "}
               {discussionCommentCountLabel(thread.commentCount ?? thread.comments.length, resolve)}
@@ -348,10 +368,7 @@ export function pullRequestTimelineRows(
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={resolve(
-              msg("View commit {sha}, {headline}", {
-                sha: commit.oid.slice(0, 7),
-                headline: commit.messageHeadline,
-              }),
+              msg`View commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline: commit.messageHeadline }}`,
             )}
             onPress={() =>
               navigation.dispatch(

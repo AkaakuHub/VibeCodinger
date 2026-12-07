@@ -2,51 +2,65 @@ import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@vibecodinger
 import { resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingInheritanceLayers } from "./SettingInheritance";
+import { isEnvironmentSettingCustomized, settingInheritanceLayers } from "./SettingInheritance";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
 
-describe("worktree cleanup inheritance", () => {
-  it("distinguishes project and environment worktree cleanup policies", () => {
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      worktreeCleanup: {
-        mode: "custom" as const,
-        rules: DEFAULT_SERVER_SETTINGS.storageCleanup,
-      },
-      projectSettingsOverrides: {
-        [projectId]: { worktreeCleanup: { mode: "off" as const } },
-      },
-    };
-    const layers = settingInheritanceLayers(
-      {
-        environmentId,
-        label: "Laptop",
-        projectId,
-        ...resolveProjectSettings(settings, projectId),
-      },
-      settings,
-      "worktreeCleanup",
-    );
-    expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
-      ["project", "Off", true],
-      ["environment", "Custom", false],
-      ["built-in", "Not set", false],
-    ]);
+describe("settingInheritanceLayers", () => {
+  it("labels idle compaction modes and resolves the default layer", () => {
+    const cases = [
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "onReturn" as const },
+        [
+          ["environment", "Inherits", false],
+          ["built-in", "When you return", true],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "beforeCacheExpires" as const },
+        [
+          ["environment", "Before the cache expires (beta)", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "off" as const },
+        [
+          ["environment", "Never", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, compactIdleThreads: true },
+        [
+          ["environment", "Before the cache expires (beta)", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+    ] as const;
+
+    for (const [settings, expected] of cases) {
+      const layers = settingInheritanceLayers(
+        {
+          environmentId,
+          label: "Laptop",
+          projectId: null,
+          ...resolveProjectSettings(settings, projectId),
+        },
+        settings,
+        "idleCompaction",
+      );
+      expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual(expected);
+      expect(isEnvironmentSettingCustomized(settings, "idleCompaction")).toBe(expected[0][2]);
+      expect(isEnvironmentSettingCustomized(settings, "compactIdleThreads")).toBe(expected[0][2]);
+    }
   });
 });
 
-describe("settingInheritanceLayers", () => {
-  it("identifies the background activity profile supplied by each layer", () => {
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      backgroundActivity: {
-        schemaVersion: 1 as const,
-        profile: "performance" as const,
-        overrides: {},
-      },
-    };
+describe("settingInheritanceLayers agent feedback", () => {
+  it("labels agent feedback modes as the Labs picker does", () => {
+    const settings = { ...DEFAULT_SERVER_SETTINGS, agentFeedback: { mode: "on-request" as const } };
     const layers = settingInheritanceLayers(
       {
         environmentId,
@@ -55,9 +69,10 @@ describe("settingInheritanceLayers", () => {
         ...resolveProjectSettings(settings, projectId),
       },
       settings,
-      "backgroundActivity",
+      "agentFeedback",
     );
     expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+<<<<<<< b5d04bcff6d3b31aa36998a8958684de465f5e81
       ["environment", "Performance", true],
       ["built-in", "Balanced", false],
     ]);
@@ -97,6 +112,10 @@ describe("settingInheritanceLayers", () => {
       ["Current checkout", true],
       ["Inherits", false],
       ["Current checkout", false],
+=======
+      ["environment", "When I ask", true],
+      ["built-in", "Off", false],
+>>>>>>> 1650d32f03ac6130eab9c3ec5ef2b2736e7cf412
     ]);
   });
 });
