@@ -23,18 +23,19 @@ export function orchestrationProtocolCompatibilityError(
     ? new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg(
-            "This client is not supported by this server. Update your app or use a compatible release to connect to {host}.",
-            { host: descriptor.label },
-          ),
+          msg`This client is not supported by this server. Update your app or use a compatible release to connect to ${{ host: descriptor.label }}.`,
         ),
       })
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
           msg("This client requires a newer server. Update VibeCodinger on {host} to connect.", {
             host: descriptor.label,
           }),
+=======
+          msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
         ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });

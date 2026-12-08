@@ -37,6 +37,19 @@ export function firstManagedDenial(
   return undefined;
 }
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
+=======
+/** What usage-data notices say when the policy turns product analytics off. */
+export function managedTelemetryOffMessage(
+  policy: ManagedPolicySummary | undefined,
+  resolve: MessageResolver = m,
+): string | undefined {
+  return policy?.limits?.telemetry === false
+    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
+    : undefined;
+}
+
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 export interface ManagedInstanceLocks {
   /** Keys inside the instance's `config` users cannot change. */
   readonly configKeys: ReadonlySet<string>;
@@ -61,6 +74,6 @@ export function managedInstanceLocks(
     configKeys: fieldsUnder("config."),
     environmentNames: fieldsUnder("environment."),
     wholeEnvironment: paths.includes("environment"),
-    reason: resolve(msg("Managed by {organization}.", { organization: policy.organization })),
+    reason: resolve(msg`Managed by ${{ organization: policy.organization }}.`),
   };
 }

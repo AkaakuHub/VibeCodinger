@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -10,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import { ThreadId } from "@vibecodinger/contracts";
 import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -50,9 +50,10 @@ it.effect(
       const layerDatabase = SqlitePersistence.layerConfig.pipe(
         Layer.provide(ServerConfig.layer({ ...config, dbPath: destinationPath })),
       );
-      const layerStores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-        Layer.provideMerge(layerDatabase),
-      );
+      const layerStores = Layer.mergeAll(
+        EventStore.layer,
+        ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+      ).pipe(Layer.provideMerge(layerDatabase));
       const layerSink = EventSink.layer.pipe(Layer.provide(layerStores));
       const layerImporter = LegacyV1ThreadImporter.layer.pipe(
         Layer.provideMerge(Layer.mergeAll(layerStores, layerSink)),
@@ -187,6 +188,7 @@ it.effect("starts fresh without V1 and never imports over existing V2 state", ()
     Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
   );
 });
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
 it.effect("removes copies left by a killed start, but not one that is still running", () => {
   const directory = NodeFS.mkdtempSync(
@@ -214,3 +216,5 @@ it.effect("removes copies left by a killed start, but not one that is still runn
     Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
   );
 });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2

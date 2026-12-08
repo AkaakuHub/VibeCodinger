@@ -7,10 +7,14 @@ import {
   type ThreadId,
   WS_METHODS,
 } from "@vibecodinger/contracts";
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 import {
   normalizeProjectPathForComparison,
   resolveWorkspaceFilePath,
 } from "@vibecodinger/shared/path";
+=======
+import { normalizeFileMetadataPath, resolveWorkspaceFilePath } from "@vibecodinger/shared/path";
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -84,9 +88,9 @@ export function createFileMetadataAtoms<R, E>(
     Atom.make(0).pipe(Atom.withLabel(`file-metadata-revision:${key}`)),
   );
   const revision = (environmentId: EnvironmentId, path: string) =>
-    revisions(JSON.stringify([environmentId, normalizeProjectPathForComparison(path)]));
+    revisions(JSON.stringify([environmentId, normalizeFileMetadataPath(path)]));
   const knownEntry = (session: RpcSession, path: string, now: number) => {
-    const key = normalizeProjectPathForComparison(path);
+    const key = normalizeFileMetadataPath(path);
     const cached = cache.get(session)?.get(key);
     return cached && cached.expires > now ? cached : undefined;
   };
@@ -102,7 +106,7 @@ export function createFileMetadataAtoms<R, E>(
       entries = new Map();
       cache.set(session, entries);
     }
-    const key = normalizeProjectPathForComparison(path);
+    const key = normalizeFileMetadataPath(path);
     entries.delete(key);
     const entry = { value, expires: now + METADATA_STALE_TIME_MS };
     entries.set(key, entry);
@@ -251,7 +255,7 @@ export function createFileMetadataAtoms<R, E>(
     refreshMissing(
       metadataFamily({
         ...target,
-        input: { ...target.input, path: normalizeProjectPathForComparison(target.input.path) },
+        input: { ...target.input, path: normalizeFileMetadataPath(target.input.path) },
       }),
     );
 
@@ -274,7 +278,7 @@ export function createFileMetadataAtoms<R, E>(
       }
 
       // A file listing can invalidate the cached kind but only a stat supplies full metadata.
-      const key = normalizeProjectPathForComparison(path);
+      const key = normalizeFileMetadataPath(path);
       const cached = cache.get(session.value);
       if (cached?.get(key)?.value?.kind === "file") continue;
       cached?.delete(key);
@@ -291,11 +295,11 @@ export function createFileMetadataAtoms<R, E>(
     const session = yield* SubscriptionRef.get(supervisor.session);
     if (session._tag === "Some") {
       invalidationVersions.set(session.value, (invalidationVersions.get(session.value) ?? 0) + 1);
-      const key = normalizeProjectPathForComparison(path);
+      const key = normalizeFileMetadataPath(path);
       for (const token of inFlight.get(session.value)?.get(key) ?? []) token.valid = false;
       cache.get(session.value)?.delete(key);
       for (const thread of retainedThreads.values())
-        thread.sessions.get(session.value)?.delete(normalizeProjectPathForComparison(path));
+        thread.sessions.get(session.value)?.delete(normalizeFileMetadataPath(path));
     }
   });
 

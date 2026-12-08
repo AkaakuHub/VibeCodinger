@@ -307,6 +307,7 @@ describe("ReviewService", () => {
       }
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it.effect("allows a thread's worktree linked from a managed folder to a checkout elsewhere", () =>
     Effect.gen(function* () {
@@ -339,4 +340,6 @@ describe("ReviewService", () => {
       assert.strictEqual(result.cwd, checkout);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });

@@ -32,6 +32,7 @@ const layerEnvironmentAuthPolicy = (overrides?: Partial<ServerConfig.ServerConfi
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
   "EnvironmentAuthPolicy.layer",
   (it) => {
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
     it.effect("keeps desktop cookies port-scoped on the port a second instance lands on", () =>
       Effect.gen(function* () {
         const policy = yield* EnvironmentAuthPolicy.EnvironmentAuthPolicy;
@@ -48,6 +49,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
       ),
     );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
     it.effect("uses remote-reachable policy for desktop mode when bound beyond loopback", () =>
       Effect.gen(function* () {
         const policy = yield* EnvironmentAuthPolicy.EnvironmentAuthPolicy;

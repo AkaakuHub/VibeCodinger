@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { readPrimaryEnvironmentTarget, resolvePrimaryEnvironmentHttpUrl } from ".";
+import { resolvePrimaryEnvironmentHttpUrl } from ".";
 
 function installTestBrowser(url: string) {
   vi.stubGlobal("window", {
@@ -33,6 +33,7 @@ describe("environmentBootstrap", () => {
       "https://remote.example.com/.well-known/vibecodinger/environment",
     );
   });
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it("keeps an uppercase wss scheme secure when deriving the http url", () => {
     vi.stubEnv("VITE_WS_URL", "WSS://remote.example.com");
@@ -77,4 +78,6 @@ describe("environmentBootstrap", () => {
       "http://127.0.0.1:5733/.well-known/vibecodinger/environment",
     );
   });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });

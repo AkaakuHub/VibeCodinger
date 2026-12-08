@@ -564,8 +564,12 @@ export const parseResolvedPath = (stdout: string): string | null => {
 };
 
 // Relative values are ignored: the runtime scripts and the server would resolve them from different cwds.
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 export const parseAppDataHome = (stdout: string): string | null =>
   parseAbsolutePathField(stdout, "appDataHome");
+=======
+const parseT3Home = (stdout: string): string | null => parseAbsolutePathField(stdout, "t3Home");
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 
 const formatMissingToolsReason = (
   report: ToolchainReport,

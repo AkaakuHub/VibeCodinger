@@ -196,6 +196,7 @@ describe("DesktopObservability", () => {
     ),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("keeps buffering output after a non-terminal failure snapshot", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -236,6 +237,8 @@ describe("DesktopObservability", () => {
     ),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("retains only the last mebibyte of backend child output", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -252,27 +255,50 @@ describe("DesktopObservability", () => {
       const output = new Uint8Array(maxBufferedBytes + discardedPrefixBytes);
       output.fill("x".charCodeAt(0));
       output.fill("y".charCodeAt(0), 0, discardedPrefixBytes);
+      output.set(new TextEncoder().encode("échec\n"), discardedPrefixBytes - 1);
 
       yield* Effect.scoped(
         Effect.gen(function* () {
           const factory = yield* DesktopObservability.DesktopBackendOutputLogFactory;
           const outputLog = yield* factory.forInstance("primary");
           yield* outputLog.beginSession({ details: "pid=123" });
+          const pipeReadBytes = 64 * 1024;
+          for (let offset = 0; offset < output.length; offset += pipeReadBytes) {
+            yield* outputLog.writeOutputChunk(
+              "stderr",
+              output.subarray(offset, offset + pipeReadBytes),
+            );
+          }
+          yield* outputLog.persistFailure({ details: "code=1" });
+          yield* outputLog.beginSession({ details: "pid=456" });
           yield* outputLog.writeOutputChunk("stderr", output);
+          yield* outputLog.persistFailure({ details: "code=1" });
+          const err = (...bytes: Array<number>) =>
+            outputLog.writeOutputChunk("stderr", Uint8Array.of(...bytes));
+          const out = (reads: number) =>
+            outputLog
+              .writeOutputChunk("stdout", Uint8Array.of(0x7a))
+              .pipe(Effect.repeat({ times: reads - 1 }));
+          yield* outputLog.beginSession({ details: "pid=789" });
+          yield* Effect.all([err(0xf0), err(0x9f), out(254), err(0x98, 0x80, 0x6f, 0x6b)]);
+          yield* outputLog.persistFailureSnapshot({ details: "evicted lead byte" });
+          yield* Effect.all([err(0xc3), out(256), err(0xa9, 0x6f, 0x6b)]);
           yield* outputLog.persistFailure({ details: "code=1" });
         }).pipe(
           Effect.provide(DesktopObservability.layer.pipe(Layer.provideMerge(layerEnvironment))),
         ),
       );
 
-      const lines = (yield* fileSystem.readFileString(logPath)).trimEnd().split("\n");
-      const record = yield* decodeDesktopBackendChildLogRecord(lines[1] ?? "");
-      const text = record.annotations.text;
-      assert.equal(typeof text, "string");
-      if (typeof text !== "string") {
-        return;
-      }
-      assert.equal(new TextEncoder().encode(text).byteLength, maxBufferedBytes);
+      const records = yield* Effect.forEach(
+        (yield* fileSystem.readFileString(logPath)).trimEnd().split("\n"),
+        (line) => decodeDesktopBackendChildLogRecord(line),
+      );
+      const text = records
+        .filter((record) => record.annotations.stream === "stderr")
+        .map((record) => String(record.annotations.text))
+        .join("");
+      assert.equal(text.split("\n", 1)[0], "chec");
+      assert.equal(new TextEncoder().encode(text).byteLength, 2 * (maxBufferedBytes - 1) + 4);
       assert.isFalse(text.includes("y"));
     }).pipe(
       Effect.scoped,
@@ -280,6 +306,7 @@ describe("DesktopObservability", () => {
     ),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("startup prunes only canonical rotation suffixes", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -302,6 +329,9 @@ describe("DesktopObservability", () => {
   );
 
   it.effect("ignores configured external OpenTelemetry endpoints", () => {
+=======
+  it.effect("stops every export when the OpenTelemetry SDK is disabled", () => {
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
     const requests: Array<ExportedRequest> = [];
     return Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -324,7 +354,17 @@ describe("DesktopObservability", () => {
       assert.lengthOf(requests, 0);
     }).pipe(
       Effect.scoped,
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
       Effect.provide(Layer.mergeAll(NodeServices.layer, layerCollector(requests), layerEmptyEnv)),
+=======
+      Effect.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          layerCollector(requests),
+          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { OTEL_SDK_DISABLED: "true" } })),
+        ),
+      ),
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
     );
   });
 });

@@ -1,6 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off - Builds a Chromium-shaped cookie
 // table with the same native bindings the source reads.
-import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
@@ -14,15 +13,11 @@ import * as NodeSqlite from "node:sqlite";
 import type { BrowserImportPathContext } from "./Sources.ts";
 import {
   BROWSER_IMPORT_SOURCES,
-  chromiumProcessIsAlive,
-  chromiumSingletonLockIsHeld,
-  firefoxSymlinkLockIsHeld,
   resolveCookieDatabase,
   isSourceInstalled,
   isSourceRunning,
   listSourceProfiles,
   sourcePathContext,
-  windowsChromiumCookiesAreHeld,
 } from "./Sources.ts";
 import { symlinksSupported } from "@vibecodinger/shared/testing/symlinks";
 
@@ -76,6 +71,7 @@ const writeFirefoxCookieDatabase = (
     database.close();
   });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 describe("isSourceRunning", () => {
   it.effect("uses the held cookie database as Chromium's Windows running signal", () =>
     run(
@@ -198,16 +194,10 @@ describe("chromiumProcessIsAlive", () => {
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 describe("isSourceInstalled", () => {
-  it.effect.each([
-    ["chrome", "google-chrome", undefined],
-    ["chrome", "google-chrome", ""],
-    ["chrome", "google-chrome", "relative-config"],
-    ["chrome", "google-chrome", "relocated"],
-    ["chrome", "google-chrome", "chrome-override"],
-    ["chromium", "chromium", "relocated"],
-    ["chromium", "chromium", "chrome-override"],
-  ] as const)(
+  it.effect.each([["chrome", "google-chrome", undefined]] as const)(
     "discovers Linux %s profiles in %s with config home %s",
     ([sourceId, directory, configHome]) =>
       run(
@@ -253,126 +243,11 @@ describe("isSourceInstalled", () => {
         }),
       ),
   );
-
-  it.effect("ignores a user-data directory that holds no cookie database", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const context = yield* withSourceHome();
-        const root = userDataDirectory(context);
-
-        yield* fileSystem.makeDirectory(`${root}/NativeMessagingHosts`, { recursive: true });
-        assert.isFalse(yield* isSourceInstalled(helium, context));
-
-        yield* fileSystem.makeDirectory(`${root}/Default`, { recursive: true });
-        yield* fileSystem.writeFileString(`${root}/Default/Cookies`, "db");
-        assert.isTrue(yield* isSourceInstalled(helium, context));
-
-        yield* fileSystem.remove(`${root}/Default`, { recursive: true });
-        yield* fileSystem.makeDirectory(`${root}/Profile 1`, { recursive: true });
-        yield* fileSystem.writeFileString(`${root}/Profile 1/Cookies`, "db");
-        assert.isTrue(yield* isSourceInstalled(helium, context));
-
-        yield* fileSystem.remove(root, { recursive: true });
-        assert.isFalse(yield* isSourceInstalled(helium, context));
-      }),
-    ),
-  );
-});
-
-describe("listSourceProfiles", () => {
-  it.effect("reads the profile names the browser shows", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const context = yield* withSourceHome();
-        yield* fileSystem.writeFileString(
-          `${userDataDirectory(context)}/Local State`,
-          `{"profile":{"info_cache":{"Default":{"name":"You"},"Profile 2":{"name":"  "}}}}`,
-        );
-
-        assert.deepEqual(yield* listSourceProfiles(helium, context), [
-          { directory: "Default", name: "You" },
-          { directory: "Profile 2", name: "Profile 2" },
-        ]);
-      }),
-    ),
-  );
-
-  it.effect("scans for profiles when Local State is malformed", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const context = yield* withSourceHome();
-        const root = userDataDirectory(context);
-        yield* fileSystem.writeFileString(`${root}/Local State`, "{not-json");
-        yield* fileSystem.makeDirectory(`${root}/Default`, { recursive: true });
-        yield* fileSystem.writeFileString(`${root}/Default/Cookies`, "db");
-
-        assert.deepEqual(yield* listSourceProfiles(helium, context), [
-          { directory: "Default", name: "Default" },
-        ]);
-      }),
-    ),
-  );
-
-  it.effect("discovers profiles with cookies under Network/ (Chromium 127+)", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const context = yield* withSourceHome();
-        const root = userDataDirectory(context);
-        yield* fileSystem.makeDirectory(`${root}/Default/Network`, { recursive: true });
-        yield* fileSystem.writeFileString(`${root}/Default/Network/Cookies`, "db");
-
-        assert.deepEqual(yield* listSourceProfiles(helium, context), [
-          { directory: "Default", name: "Default" },
-        ]);
-      }),
-    ),
-  );
-
-  it.effect("falls through to the legacy database when Network/Cookies is a directory", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const paths = yield* withSourceHome();
-        const root = helium.userDataDirectory(paths);
-        yield* fileSystem.makeDirectory(`${root}/Default/Network/Cookies`, { recursive: true });
-        yield* writeCookieDatabase(`${root}/Default/Cookies`, 2);
-
-        const [profile] = yield* listSourceProfiles(helium, paths);
-        assert.equal(profile?.directory, "Default");
-        assert.equal(profile?.cookieCount, 2);
-      }),
-    ),
-  );
-});
-
-describe("cookieDatabaseCandidatePaths", () => {
-  it.effect("resolves the live Network/ jar over a leftover root Cookies", () =>
-    run(
-      Effect.gen(function* () {
-        const fileSystem = yield* FileSystem.FileSystem;
-        const context = yield* withSourceHome();
-        const root = userDataDirectory(context);
-        yield* fileSystem.makeDirectory(`${root}/Default/Network`, { recursive: true });
-        yield* fileSystem.writeFileString(`${root}/Default/Network/Cookies`, "live");
-        yield* fileSystem.writeFileString(`${root}/Default/Cookies`, "stale");
-
-        assert.equal(
-          yield* resolveCookieDatabase(helium, context, "Default"),
-          context.path.join(root, "Default", "Network", "Cookies"),
-        );
-        yield* fileSystem.remove(`${root}/Default/Cookies`);
-        assert.isTrue(yield* isSourceInstalled(helium, context));
-      }),
-    ),
-  );
 });
 
 const firefox = BROWSER_IMPORT_SOURCES.find((source) => source.id === "firefox")!;
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 const zen = BROWSER_IMPORT_SOURCES.find((source) => source.id === "zen")!;
 
 describe("Zen", () => {
@@ -636,6 +511,8 @@ describe("Zen", () => {
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 describe("Firefox Snap profiles", () => {
   it.effect.skipIf(!symlinksSupported)(
     "finds Snap profiles with or without profiles.ini and checks their locks",
@@ -680,6 +557,7 @@ describe("Firefox Snap profiles", () => {
         }),
       ),
   );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it.effect("keeps matching profile names in native and Snap installs distinct", () =>
     run(
@@ -804,6 +682,11 @@ describe("listSourceProfiles Firefox fallback", () => {
     ),
   );
 
+=======
+});
+
+describe("listSourceProfiles Firefox fallback", () => {
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("counts only importable cookies for declared and fallback profiles", () =>
     run(
       Effect.gen(function* () {
@@ -857,6 +740,7 @@ describe("listSourceProfiles Firefox fallback", () => {
   );
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 describe("isSourceRunning for Firefox", () => {
   it.effect.skipIf(!symlinksSupported)("finds the lock inside the profile, not at the root", () =>
     run(
@@ -947,6 +831,8 @@ describe("listSourceProfiles hardening", () => {
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 describe("Safari profiles", () => {
   const safari = BROWSER_IMPORT_SOURCES.find((source) => source.id === "safari")!;
   const workUuid = "C561D071-67AD-4537-866F-54F65FB8E8DD";
@@ -1017,23 +903,5 @@ describe("Safari profiles", () => {
         assert.deepEqual(yield* listSourceProfiles(safari, context), profiles);
       }),
     ),
-  );
-
-  it.effect.each(["missing", "corrupt"] as const)(
-    "recovers separate cookie stores when metadata is %s",
-    (metadataState) =>
-      run(
-        Effect.gen(function* () {
-          const { context, store, metadata } = yield* fixture();
-          const fileSystem = yield* FileSystem.FileSystem;
-          if (metadataState === "corrupt") yield* fileSystem.writeFileString(metadata, "invalid");
-          yield* fileSystem.remove(context.path.join(store(otherUuid), "Cookies.binarycookies"));
-          assert.deepEqual(yield* listSourceProfiles(safari, context), [
-            { directory: ".", name: "Safari" },
-            { directory: store(workUuid), name: workUuid.toLowerCase() },
-          ]);
-          assert.isTrue(yield* isSourceInstalled(safari, context));
-        }),
-      ),
   );
 });

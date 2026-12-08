@@ -9,8 +9,6 @@ import {
   chatAttachmentStableKey,
   createAttachmentId,
   createDeterministicAttachmentId,
-  createPendingAttachmentId,
-  parseAttachmentUuid,
   planAttachmentClaim,
   parseThreadSegmentFromAttachmentId,
   sweepStalePendingAttachments,
@@ -48,6 +46,7 @@ describe("attachmentStore", () => {
     expect(edited).not.toBe(sent);
   });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it("keeps deterministic ids distinct when sanitized thread segments collide", () => {
     const dotted = createDeterministicAttachmentId("thread.a", "message-1:0");
     const dashed = createDeterministicAttachmentId("thread-a", "message-1:0");
@@ -106,6 +105,8 @@ describe("attachmentStore", () => {
     }
   });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it("rejects thread-owned attachments even when thread segments collide", () => {
     const attachmentsDir = NodeFS.mkdtempSync(
       NodePath.join(NodeOS.tmpdir(), "vibecodinger-attachment-ownership-"),
@@ -175,6 +176,7 @@ describe("threadHtmlRenderAttachmentIds", () => {
       ]),
     ).toEqual([own]);
   });
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it("includes pages an OpenCode Code Mode execute script returned", () => {
     const own = createAttachmentId("thread-a", "html")!;
@@ -210,4 +212,6 @@ describe("threadHtmlRenderAttachmentIds", () => {
       ]),
     ).toEqual([app]);
   });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });

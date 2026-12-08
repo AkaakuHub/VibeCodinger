@@ -127,6 +127,7 @@ describe("ElectronProtocol", () => {
       assert.deepEqual(unhandleMock.mock.calls, [["vibecodinger-dev"]]);
     }).pipe(Effect.provide(layerProtocol)),
   );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it.effect("keeps proxied paths on the configured server", () =>
     Effect.gen(function* () {
@@ -184,4 +185,6 @@ describe("ElectronProtocol", () => {
       assert.equal(netFetchMock.mock.calls.length, 0);
     }).pipe(Effect.provide(layerProtocol)),
   );
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });

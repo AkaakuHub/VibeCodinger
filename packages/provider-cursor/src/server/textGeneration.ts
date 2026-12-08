@@ -42,7 +42,7 @@ function cursorSdkResultDetail(result: RunResult): string {
       return "Cursor SDK request was cancelled.";
     case "error":
       return CursorAgentSdk.isCursorUsageLimitError(result.error)
-        ? "Cursor usage limit reached. Try again later or choose another text-generation provider."
+        ? "Grok Build usage limit reached. Try again later or choose another text-generation provider."
         : "Cursor SDK request finished with an error.";
     case "finished":
       return "Cursor SDK returned empty output.";
@@ -75,7 +75,8 @@ const runCursorTextGenerationWithStore = <E>(input: {
 }): Effect.Effect<RunResult, E> => {
   const agentOptions = {
     apiKey: input.apiKey,
-    mode: "plan",
+    mode: "agent",
+    tools: [],
     model: input.model,
     local: {
       cwd: input.cwd,
@@ -209,7 +210,11 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!cursorSettings.enabled) {
       return yield* new TextGenerationError({
         operation,
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
         detail: "Cursor is disabled in VibeCodinger settings.",
+=======
+        detail: "Grok Build is disabled in T3 Code settings.",
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
       });
     }
 
@@ -219,7 +224,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
     if (!apiKey) {
       return yield* new TextGenerationError({
         operation,
-        detail: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        detail: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       });
     }
 
@@ -240,7 +245,7 @@ export const makeCursorTextGeneration = Effect.fn("makeCursorTextGeneration")(fu
         return yield* new TextGenerationError({
           operation,
           detail:
-            "Cursor text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
+            "Grok Build text generation cannot enforce workspace isolation with a custom ~/.cursor/sandbox.json. Use another text-generation provider.",
         });
       }
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-cursor-text-" });

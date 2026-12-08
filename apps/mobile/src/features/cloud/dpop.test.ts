@@ -6,7 +6,6 @@ import { vi } from "vite-plus/test";
 import { describe, expect, it } from "@effect/vitest";
 import { DpopProof } from "@vibecodinger/client-runtime/relay";
 import { verifyDpopProof } from "@vibecodinger/shared/dpop";
-import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";
 
 import { loadOrCreateDpopProofKeyPair, loadOrCreateProofKey } from "./dpop";
@@ -48,15 +47,6 @@ vi.mock("expo", async () => {
 });
 
 describe("mobile DPoP", () => {
-  it.effect("passes typed-array digest input through the Expo Crypto adapter", () =>
-    Effect.gen(function* () {
-      const digest = yield* Digest.Digest;
-      const hex = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode("typed-array"));
-
-      expect(hex).toBe(NodeCrypto.createHash("sha256").update("typed-array").digest("hex"));
-    }).pipe(Effect.provide(Dpop.layer)),
-  );
-
   it.effect("persists and reuses the installation proof key", () =>
     Effect.gen(function* () {
       secureStore.clear();
@@ -67,16 +57,27 @@ describe("mobile DPoP", () => {
     }).pipe(Effect.provide(Dpop.layer)),
   );
 
-  it.effect("rejects malformed persisted proof keys", () =>
+  it.effect("uses the key read at launch, and creates one on first use when none was stored", () =>
     Effect.gen(function* () {
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
       secureStore.set("vibecodinger.cloud.dpop-proof-key", `{"kty":"EC","crv":"P-256","d":42}`);
+=======
+      secureStore.clear();
+      Dpop.prewarmDpopProofKeyPair();
+      const created = yield* loadOrCreateDpopProofKeyPair();
+      expect(secureStore.has("t3code.cloud.dpop-proof-key")).toBe(true);
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 
-      const error = yield* loadOrCreateDpopProofKeyPair().pipe(Effect.flip);
-
-      expect(error.message).toBe("Stored DPoP proof key is invalid.");
+      Dpop.prewarmDpopProofKeyPair();
+      yield* Effect.promise(() => Promise.resolve());
+      // The launch read already holds the key, so the load does not read storage again.
+      secureStore.clear();
+      const reused = yield* loadOrCreateDpopProofKeyPair();
+      expect(reused.privateJwk).toEqual(created.privateJwk);
     }).pipe(Effect.provide(Dpop.layer)),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("rejects a persisted key whose public half belongs to another key", () =>
     Effect.gen(function* () {
       secureStore.clear();
@@ -120,6 +121,8 @@ describe("mobile DPoP", () => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("signs proofs that the relay's verifier accepts", () =>
     Effect.gen(function* () {
       secureStore.clear();

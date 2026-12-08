@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS,
   VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   VIBECODINGER_ORCHESTRATION_INSTRUCTIONS,
@@ -39,6 +40,16 @@ describe("T3 device instructions", () => {
     );
   });
 
+=======
+  T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  t3AcpPromptWithInstructions,
+  t3OrchestrationPrompt,
+  t3OrchestrationSystemPrompt,
+} from "./orchestrationInstructions.ts";
+
+describe("T3 device instructions", () => {
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it("reach OpenCode and Cursor only when the session holds device access", () => {
     assert.include(vcOrchestrationSystemPrompt(true, true), VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS);
     assert.notInclude(vcOrchestrationSystemPrompt(true, false), "## VibeCodinger devices");
@@ -99,9 +110,20 @@ describe("T3 device instructions", () => {
       vcAcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
     assert.notInclude(
       vcAcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## VibeCodinger devices",
     );
+=======
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   });
 });

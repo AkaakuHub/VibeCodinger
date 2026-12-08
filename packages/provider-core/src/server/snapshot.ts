@@ -13,6 +13,8 @@ export type ProviderUsageLimitsReport = ProviderUsageLimitsUpdate & {
   readonly authLabel?: string;
   /** A full reading replaces sparse windows and clears a previous probe failure. */
   readonly complete?: boolean;
+  /** The user withdrew usage access: drop every window and ask for access again. */
+  readonly needsUsageAccess?: true;
 };
 
 export interface ManagedServerProvider {
@@ -24,9 +26,19 @@ export interface ManagedServerProvider {
   /** True while getSnapshot still returns the placeholder from before the first completed check. */
   readonly isAwaitingFirstCheck?: Effect.Effect<boolean>;
   readonly refresh: Effect.Effect<ServerProvider>;
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   readonly refreshUsage?: Effect.Effect<void, ServerSettingsError>;
   readonly refreshUsageOnDemand?: Effect.Effect<void>;
+=======
+  /** `fresh` marks a user's refresh, which skips a provider's own limit on how often it reads. */
+  readonly refreshUsage?: (options?: {
+    readonly fresh?: boolean;
+  }) => Effect.Effect<void, ServerSettingsError>;
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   readonly streamChanges: Stream.Stream<ServerProvider>;
-  /** Merge windows by ID and set any authLabel; an update with no window leaves the snapshot untouched. */
+  /**
+   * Merge windows by ID and set any authLabel; an update with no window leaves the snapshot
+   * untouched unless it sets `needsUsageAccess`.
+   */
   readonly applyUsageLimits: (update: ProviderUsageLimitsReport) => Effect.Effect<void>;
 }

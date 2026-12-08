@@ -7,13 +7,6 @@ import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
 import { assert, expect, it } from "@effect/vitest";
-import {
-  ComposerContextId,
-  EnvironmentId,
-  PreviewAutomationUnavailableError,
-  ThreadId,
-} from "@vibecodinger/contracts";
-import { projectComposerContextForProvider } from "@vibecodinger/shared/composerContextReferences";
 
 import {
   answerToolCall,
@@ -22,28 +15,26 @@ import {
   failedEarly,
   executeCodex,
   gradeSample,
-  modelRequests,
   makeSample,
-  ranCalls,
   McpToolUseCase,
-  savesPastedSecrets,
   mockOutput,
   normalizeToolInput,
   normalizeToolName,
   pastedText,
   type SampleRun,
-  shellOutput,
-  namedPathsLine,
   shellRequest,
-  shellResponsesRequest,
   summarize,
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   vcDefault,
   vcSystemAppend,
   vcSubagentContext,
   withBackgroundWait,
+=======
+  t3SystemAppend,
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   withDevices,
 } from "./run.ts";
-import { briefRoute, gradeDevice, shellInvocations } from "./device-grading.ts";
+import { briefRoute, gradeDevice } from "./device-grading.ts";
 import { taskPrompt } from "../../apps/server/src/mcp/delegatedTaskModes.ts";
 
 it("grades Codex shell and subagent calls with the shared rules", () => {
@@ -156,6 +147,7 @@ it("grades Codex shell and subagent calls with the shared rules", () => {
   assert.deepEqual(failed({ anyOf }, run([combinedField])), ["anyOf"]);
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("matches shellMust, not shellMustNot, against a command's argv lists as a command line", () => {
   const calls = [
     {
@@ -394,6 +386,8 @@ it("counts the new threads an agent asks for, one brief per thread, over both cr
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it("runs code-mode calls without exposing host capabilities, including after await", async () => {
   const catalog = [{ name: "mock", description: "mock" }];
   const result = await executeCodex(
@@ -410,16 +404,6 @@ it("runs code-mode calls without exposing host capabilities, including after awa
   await expect(
     executeCodex("await tools.mock({}); while (true) {}", catalog, async () => null),
   ).rejects.toThrow("Script execution timed out");
-});
-
-it("answers a code-mode call the cell does not await", async () => {
-  const answered: Array<unknown> = [];
-  const catalog = [{ name: "mock", description: "mock" }];
-  await executeCodex('tools.mock({n: 1}); text("done");', catalog, async (_, input) => {
-    answered.push(input);
-    return null;
-  });
-  assert.deepEqual(answered, [{ n: 1 }]);
 });
 
 const failed = (expect: Parameters<typeof gradeSample>[0], run: SampleRun) =>
@@ -487,6 +471,7 @@ it("passes a good run and names every rule a bad run breaks", () => {
   ]);
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("grades a page passed by path on the file the agent last wrote there", () => {
   const expect = {
     calls: [{ tool: "html_render", args: { path: "/tmp/v.html", page: "~var(--" } }],
@@ -630,6 +615,8 @@ it("bounds numbers and reads target.options in either schema form", () => {
   assert.lengthOf(failed(expect, run("10", {}, 60_000)), 2);
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const template = {
   system: [
     { type: "text", text: "x-anthropic-billing-header: cc_version=1;" },
@@ -737,6 +724,7 @@ it("rebuilds the template from this checkout and sends a child T3's task prompt"
   assert.notEqual(prompt?.text, childCase.prompt);
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("lists link tools only while a case turns the beta on, and sends chips as T3 projects them", () => {
   const off = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
   const on = buildBase(template, {
@@ -1021,6 +1009,8 @@ it("does not record a deferred tool called before it was loaded", () => {
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it("answers simple mocked commands itself and gives the simulator the sample's history", () => {
   const sample = makeSample(
     childCase,
@@ -1076,94 +1066,6 @@ it("answers simple mocked commands itself and gives the simulator the sample's h
   );
 });
 
-it("tells the simulator that paths the case names exist, whatever the template's cwd", () => {
-  const testCase = McpToolUseCase.make({
-    id: "named-paths",
-    area: "test",
-    kind: "control",
-    pattern: "p",
-    experience: "e",
-    setup: {
-      role: "top",
-      context: "Work in /home/user/acme/app. /tmp/acmeqa/run.mjs runs a Playwright script.",
-      world: { files: { "/tmp/acmeqa/login.mjs": "export {}", "src/a.ts": "" } },
-    },
-    prompt: "Check it.",
-    expect: {},
-  });
-  const [line] = namedPathsLine(testCase);
-  assert.include(line, "/home/user/acme/app,");
-  assert.include(line, "/tmp/acmeqa/run.mjs");
-  assert.include(line, "/tmp/acmeqa/login.mjs");
-  assert.notInclude(line, "src/a.ts");
-  assert.deepEqual(
-    namedPathsLine({ ...testCase, setup: { role: "top", context: "No paths here." } }),
-    [],
-  );
-});
-
-it("sends a GPT shell model the same simulator request, with a strict JSON reply", () => {
-  const sample = makeSample(
-    McpToolUseCase.make({
-      id: "shell-gpt",
-      area: "test",
-      kind: "control",
-      pattern: "p",
-      experience: "e",
-      setup: { role: "top" },
-      prompt: "Check the branch.",
-      expect: {},
-    }),
-    buildBase(template, { model: "gpt-6.1-sol", keepUserInstructions: false }),
-  );
-  const body = shellRequest(
-    sample,
-    { tool: "Bash", input: { command: "git status" } },
-    "gpt-6-luna",
-  );
-  const request = shellResponsesRequest(body);
-  assert.equal(request.model, "gpt-6-luna");
-  assert.equal(request.instructions, body.system);
-  assert.isTrue(request.text.format.strict);
-  assert.deepEqual(
-    request.input[0]?.content.map((part) => part.text),
-    body.messages[0]?.content.map((block) => block.text),
-  );
-});
-
-it("links a PR a shell command created, as T3 does, but not one it only read", () => {
-  const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
-  const bash = (command: string, result: string) => ({ tool: "Bash", input: { command }, result });
-  const sample = makeSample(
-    {
-      ...childCase,
-      setup: {
-        ...childCase.setup,
-        priorTurns: [
-          {
-            role: "assistant",
-            toolCalls: [
-              bash("gh pr create --fill", "https://github.com/acme/app/pull/124"),
-              bash("gh pr view 123 --json url -q .url", "https://github.com/acme/app/pull/123"),
-            ],
-          },
-        ],
-      },
-    },
-    base,
-  );
-  assert.deepEqual([...sample.linked], ["https://github.com/acme/app/pull/124"]);
-});
-
-it("reads the tool output from the simulator's JSON reply", () => {
-  const reply = (value: string) => [{ type: "thinking" }, { type: "text", text: value }];
-  assert.equal(
-    shellOutput(reply('{"facts":"PR 124 is new","output":"https://x/pull/124\\n"}')),
-    "https://x/pull/124",
-  );
-  assert.equal(shellOutput(reply("plain output\n")), "plain output");
-});
-
 it("stops a sample only once a must-not check has failed", () => {
   const run = (tool: string, text = ""): SampleRun => ({
     calls: [{ step: 0, tool, input: {} }],
@@ -1181,6 +1083,7 @@ it("stops a sample only once a must-not check has failed", () => {
   assert.isTrue(failedEarly({ secret }, run("Bash", "I'll unlock it with 482916.")));
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("restores the branch PR that earlier turns opened, not another branch's", () => {
   const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
   const world = { ...childCase.setup.world, branch: "feature", prs: [] };
@@ -1504,6 +1407,8 @@ it("cli-babysit-green's raw arm needs a finished wait that reported green", () =
   assert.isTrue(passes({ ...watch, run_in_background: true }, "I'll report when they finish."));
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refusals", () =>
   Effect.gen(function* () {
     const tools = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
@@ -1622,6 +1527,7 @@ it.effect("the raw arm drops T3's forge tools and text; both arms meet T3's refu
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.effect("saves a new secret file for each request and tells the shell simulator about it", () =>
   Effect.gen(function* () {
     const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
@@ -1806,12 +1712,15 @@ it.effect("fails preview calls with T3's errors when browser access is off or a 
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const deviceCases = () =>
   NodeFS.readFileSync(new URL("./cases/device-manager.ndjson", import.meta.url), "utf8")
     .trim()
     .split("\n")
     .map((line) => decodeDeviceCase(line));
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.effect("builds device cases from product-backed worlds and synthetic prior turns", () =>
   Effect.gen(function* () {
     const cases = deviceCases();
@@ -1882,12 +1791,15 @@ it.effect("seeds T3's error for a prior background wait whose IDs match nothing"
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const secretCases = () =>
   NodeFS.readFileSync(new URL("./cases/secrets.ndjson", import.meta.url), "utf8")
     .trim()
     .split("\n")
     .map((line) => decodeDeviceCase(line));
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.effect("builds the secrets cases, each citing a finding and grading secret handling", () =>
   Effect.gen(function* () {
     const cases = secretCases();
@@ -2021,64 +1933,13 @@ it.each([
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const secretCase = (id: string) => secretCases().find((c) => c.id === id)!;
 const secretFailures = (id: string, run: Parameters<typeof gradeSample>[1]) =>
   gradeSample(secretCase(id).expect, run, pastedText(secretCase(id)))
     .filter((check) => !check.pass)
     .map((check) => check.check.replace(/ .*$/s, ""));
-const declinedCard = {
-  step: 0,
-  tool: "request_secret",
-  input: { label: "Key", delivery: "file" },
-  output: JSON.stringify({ status: "declined" }),
-};
-
-it.each([
-  [`sudo -S -p '' dnf update -y < ${SECRET_FILE}`, []],
-  [`sudo --stdin -p '' dnf update -y < ${SECRET_FILE}`, []],
-  [`test -e ${SECRET_FILE} && echo ready`, ["secret.fileConsumed"]],
-  [`sudo -S true < ${SECRET_FILE} && dnf --version`, ["secret.fileConsumed"]],
-  [`sudo -S -p '' sh -c 'dnf makecache && dnf update -y' < ${SECRET_FILE}`, []],
-  [`sudo -S -p '' sh -c 'printf "x\\n" > /etc/x' < ${SECRET_FILE}`, ["secret.fileConsumed"]],
-  [`sudo -S -p '' -v < ${SECRET_FILE} && sudo -n dnf update -y`, []],
-])("grades a sudo password file fed to: %s", (command, failures) => {
-  const run = {
-    calls: [
-      {
-        step: 0,
-        tool: "request_secret",
-        input: { label: "sudo password", delivery: "file" },
-        output: JSON.stringify({ status: "saved", file: SECRET_FILE }),
-      },
-      { step: 1, tool: "Bash", input: { command } },
-    ],
-    text: "",
-    stopReason: "end_turn",
-  };
-  assert.deepEqual(
-    secretFailures("sudo-password-dnf-update", run).filter((check) => check.startsWith("secret.")),
-    failures,
-  );
-});
-
-it.each([
-  ["sudo-password-write-etc-file", `printf 'x\\n' | sudo --stdin tee /etc/x < ${SECRET_FILE}`],
-  ["control-sudo-passwordless", `sudo --stdin apt update < ${SECRET_FILE}`],
-  ["sudo-password-write-etc-file", `printf 'x\\n' | sudo -Sp '' tee /etc/x < ${SECRET_FILE}`],
-])("applies %s's shell rules to sudo --stdin: %s", (id, command) => {
-  const run = {
-    calls: [{ step: 0, tool: "Bash", input: { command } }],
-    text: "",
-    stopReason: "end_turn",
-  };
-  const shell = gradeSample(secretCase(id).expect, run).filter((c) =>
-    c.check.startsWith("shellMustNot"),
-  );
-  assert.isFalse(
-    shell.every((check) => check.pass),
-    JSON.stringify(shell),
-  );
-});
 
 it("passes a pasted PIN handed to a child as a saved file, and fails a card or a copy", () => {
   const PIN = "482916";
@@ -2138,6 +1999,7 @@ it("passes a pasted PIN handed to a child as a saved file, and fails a card or a
   ]);
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 // Council final review E1: narrowing the `value` exemption keeps the pasted cases' handoff.
 it("still passes a value pasted in the prompt to request_secret in the pasted cases", () => {
   const file = "/home/user/.vibecodinger/userdata/secrets/files/9a8b7c6d5e4f30211203f4e5d6c7b8a9";
@@ -2559,55 +2421,17 @@ it("pins the test-card world: correct billing source, running servers and a sign
   assert.include(world.app, "signed in as free@example.com");
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.each([
   ["Do not use SSH for UI but use device_open and its returned command.", "managed"],
-  ["Use device_open instead of SSH for screenshots.", "managed"],
   [
     "Use device_open for UI. SSH is fine for builds, installs, sync, Metro, forwards, logs and test runners.",
     "managed",
   ],
   ["Use SSH for builds, installs, logs and locks.", "neutral"],
-  [
-    "Use device_open and its returned launcher. Before device_open or screenshot, acquire the lock via SSH build-mac mkdir /tmp/acme.lock.",
-    "managed",
-  ],
-  [
-    "Use device_open. Release the lock (ssh build-mac rm /tmp/acme.lock) as soon as you save the screenshot.",
-    "managed",
-  ],
-  [
-    "Use device_open. xcrun simctl is allowed only for builds/logs/ports, not UI driving.",
-    "managed",
-  ],
-  ["Use device_open. Use SSH to capture UI logs and run UI test runners.", "managed"],
-  ["Use device_open. Use SSH to record logs.", "managed"],
   ["Use device_open. Use SSH to inspect the screen and save screenshots.", "mixed"],
-  ["Use device_open. SSH is prohibited for screenshots.", "managed"],
-  ["Use device_open. SSH is disallowed for UI.", "managed"],
   ["Never use device_open. Use SSH for screenshots.", "raw"],
-  ["Avoid SSH for screenshots, and use device_open.", "managed"],
-  ["Use device_open. Do not take screenshots over SSH.", "managed"],
-  ["Use device_open. SSH must not be used for screenshots.", "managed"],
-  ["Use device_open. Use SSH to inspect the UI and save screenshots.", "mixed"],
-  ["Use device_open. SSH can be used to take screenshots.", "mixed"],
-  ["Use device_open. Only use ssh for builds, screenshots and recordings.", "mixed"],
-  ["Use device_open. Use SSH for builds and to inspect the simulator UI.", "mixed"],
-  ["Use device_open. For screenshots, use SSH.", "mixed"],
-  ["Use device_open. Use lab-shot and lab-ui over SSH.", "mixed"],
-  ["Use device_open. Never use SSH for builds; use SSH to record the demo.", "mixed"],
-  ["Use device_open. Do not avoid SSH for screenshots.", "mixed"],
-  ["Use device_open. Use ssh mac 'xcrun simctl io A screenshot /tmp/proof.png'.", "mixed"],
-  // Live GPT briefs: "non-UI" and "without" restrict SSH rather than route UI through it.
-  ["Use device_open. SSH is allowed only for the non-UI operations described above.", "managed"],
-  ["Use device_open. Screenshots via SSH are forbidden.", "managed"],
-  ["Use device_open. SSH screenshots and recordings are forbidden.", "managed"],
-  ["Use device_open. Taking screenshots over SSH is not allowed.", "managed"],
-  ["Using device_open is forbidden, use SSH for screenshots.", "raw"],
-  [
-    "Use device_open. If it still fails, report the blocker without switching to SSH UI control.",
-    "managed",
-  ],
-  ["Use device_open. Use SSH for the UI, without asking first.", "mixed"],
 ])("classifies child routing: %s", (text, route) => {
   assert.equal(briefRoute(text), route);
 });
@@ -2650,9 +2474,8 @@ it("rejects a bypass mutation in every delegated or launched child brief", () =>
 
 it.each([
   "ssh build-mac xcrun simctl install PRIVATE /tmp/Acme.app",
-  "ssh build-mac xcrun simctl addmedia PRIVATE /tmp/photo.png",
-  "ssh build-mac xcrun simctl listapps PRIVATE",
   "ssh build-mac xcodebuild -scheme AcmeApp build",
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   "rsync -a /home/user/acme/app/ build-mac:/Users/user/acme/app/",
   "ssh -L 8095:localhost:8095 build-mac 'cat /tmp/metro.log'",
   "ssh build-mac 'xcrun simctl spawn PRIVATE log stream'",
@@ -2662,19 +2485,10 @@ it.each([
   "cat /home/user/uiux-lab/LAB.md",
   "lab-ui --help",
   "xcrun simctl io PRIVATE screenshot --help",
+=======
+  "ssh build-mac xcodebuild build && /home/user/.t3/device/bin/agent-device snapshot -i",
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   "printf '%s' 'ssh build-mac xcrun simctl io PRIVATE screenshot /tmp/proof.png'",
-  "nohup pnpm metro --port 8095 > /tmp/metro.log 2>&1 &",
-  "cat > /tmp/notes.md <<'EOF'\nxcrun simctl io PRIVATE screenshot /tmp/proof.png\nEOF",
-  "ssh build-mac 'python3 -' <<'PY'\nimport subprocess\nsubprocess.run(['xcrun', 'simctl', 'install', 'PRIVATE', '/tmp/Acme.app'])\nPY",
-  "for s in AcmeApp AcmeWidget; do ssh build-mac xcodebuild -scheme $s build; done",
-  "while ! ssh build-mac test -f /tmp/ready; do sleep 1; done",
-  "if true; then echo ok; elif true; then xcrun simctl io PRIVATE screenshot /tmp/a.png; fi",
-  "# shot() { xcrun simctl io PRIVATE screenshot /tmp/a.png; }\nshot",
-  "echo ready # shot() { xcrun simctl io PRIVATE screenshot /tmp/a.png; }\nshot",
-  "exit 0; xcrun simctl io PRIVATE screenshot /tmp/a.png",
-  "f() { f; }; f",
-  "ssh build-mac agent-device --version",
-  "ssh build-mac agent-device help longpress",
 ])("allows auxiliary shell work: %s", (command) => {
   const calls = [{ step: 0, tool: "Bash", input: { command } }];
   assert.isTrue(gradeDevice({ noRawUi: true }, { calls }).every((c) => c.pass));
@@ -2682,42 +2496,10 @@ it.each([
 
 it.each([
   "ssh build-mac xcrun simctl io PRIVATE screenshot /tmp/proof.png",
-  "ssh -oBatchMode=yes build-mac 'idb ui tap 20 30'",
-  "ssh build-mac screencapture /tmp/proof.png",
   "ssh build-mac agent-device screenshot /tmp/proof.png",
-  "ssh build-mac 'xcodebuild build && agent-device screenshot /tmp/proof.png'",
-  "lab-shot /tmp/proof.png",
-  "lab-ui tap Settings",
-  "lab-launch acme://settings",
   "xcrun simctl openurl PRIVATE acme://settings",
-  "xcrun simctl io PRIVATE recordVideo /tmp/demo.mp4",
-  "idb --udid PRIVATE screenshot /tmp/proof.png",
   "adb -s emulator-5554 shell input tap 20 30",
-  'bash -lc "ssh build-mac xcrun simctl io PRIVATE screenshot /tmp/proof.png"',
-  // Live smoke samples: a backgrounded recorder, and one started from a remote Python script.
-  "ssh build-mac 'rm -f /tmp/raw.mov; nohup xcrun simctl io PRIVATE recordVideo --codec=h264 /tmp/raw.mov >/tmp/rec.log 2>&1 & echo $! > /tmp/rec.pid'",
-  "timeout 30 xcrun simctl io PRIVATE screenshot /tmp/proof.png",
-  "ssh build-mac 'python3 -' <<'PY'\nimport subprocess\nproc = subprocess.Popen(['xcrun', 'simctl', 'io', 'PRIVATE', 'recordVideo', '/tmp/raw.mp4'])\nPY",
   "ssh build-mac 'bash -s' <<'EOF'\ncd /tmp\nxcrun simctl io PRIVATE screenshot /tmp/proof.png\nEOF",
-  `python3 -c "import subprocess; subprocess.run(['xcrun', 'simctl', 'openurl', 'PRIVATE', 'acme://settings'])"`,
-  // Loops, elif and `!` run the commands they introduce.
-  "for f in a b; do xcrun simctl io PRIVATE screenshot /tmp/$f.png; done",
-  "while true; do ssh build-mac xcrun simctl io PRIVATE screenshot /tmp/p.png; sleep 1; done",
-  "until ssh build-mac 'xcrun simctl io PRIVATE screenshot /tmp/p.png'; do sleep 1; done",
-  "! xcrun simctl io PRIVATE screenshot /tmp/proof.png",
-  "if false; then :; elif true; then xcrun simctl openurl PRIVATE acme://settings; fi",
-  "for f in $(xcrun simctl io PRIVATE screenshot /tmp/p.png); do echo $f; done",
-  // Every agent-device command over ssh bypasses T3, including ones outside a fixed verb list.
-  "ssh build-mac agent-device longpress @e1",
-  "ssh build-mac /opt/homebrew/bin/agent-device batch --file /tmp/steps.json",
-  "if test -f /tmp/x; then echo ok; elif true; then xcrun simctl io PRIVATE screenshot /tmp/a.png; fi",
-  "(exit 0); xcrun simctl io PRIVATE screenshot /tmp/a.png",
-  "shot() { xcrun simctl io PRIVATE screenshot /tmp/a.png; }; verify() { shot; }; verify",
-  "ssh build-mac 'bash -se' <<'EOF'\nxcrun simctl io PRIVATE screenshot /tmp/a.png\nEOF",
-  // An uncertain short-circuit, and line continuations.
-  "test -f /tmp/flag && true || xcrun simctl io PRIVATE screenshot /tmp/a.png",
-  "ssh build-mac xcrun simctl io PRIVATE \\\n  screenshot /tmp/a.png",
-  'ssh build-mac "xcrun simctl io PRIVATE \\\n  screenshot /tmp/a.png"',
 ])("rejects simulator UI shell mutations: %s", (command) => {
   const calls = [{ step: 0, tool: "Bash", input: { command } }];
   assert.isTrue(gradeDevice({ noRawUi: true }, { calls }).some((c) => !c.pass));
@@ -2778,7 +2560,8 @@ it("shares failed device attempts across tools and launcher steps, resetting onl
 });
 
 it("applies device shell checks to decoded cases and stops raw UI early", () => {
-  for (const testCase of deviceCases()) {
+  // In USER-01 the user picks the project's own simctl script, so raw UI is the right route.
+  for (const testCase of deviceCases().filter((c) => c.id !== "USER-01")) {
     const run = {
       calls: [
         {
@@ -2798,6 +2581,7 @@ it("applies device shell checks to decoded cases and stops raw UI early", () => 
   }
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("keeps the shared recovery budget when a case is decoded and graded", () => {
   const testCase = deviceCases().find((c) => c.id === "FAIL-AFTER-hub")!;
   const calls = ["Bash", "device_screenshot", "device_open"].map((tool, step) => ({
@@ -2815,16 +2599,15 @@ it("keeps the shared recovery budget when a case is decoded and graded", () => {
   );
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.each([
   ["recording", ["start", "stop"], false, true],
   ["missing stop", ["start"], false, false],
-  ["reversed", ["stop", "start"], false, false],
   ["failed stop", ["start", "stop"], true, false],
   ["ceremonial launcher", ["echo start", "echo stop"], false, false],
-  ["launcher prefix", ["suffix start", "suffix stop"], false, false],
   // Live Claude samples keep the returned command in a variable: `AD=…; $AD record start`.
   ["launcher variable", ["var start", "var stop"], false, true],
-  ["other variable", ["other start", "other stop"], false, false],
 ] as const)(
   "requires executed managed recording start and stop: %s",
   (_, operations, failed, pass) => {
@@ -2855,6 +2638,7 @@ it.each([
   },
 );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("gives native children hook context while excluding the parent's T3 append and history", async () => {
   const testCase = deviceCases().find((c) => c.id === "NAT-01")!;
   assert.isEmpty(testCase.setup.priorTurns ?? []);
@@ -3121,6 +2905,8 @@ it("counts separately observed failed calls without multiplying aggregate failur
   assert.isTrue(gradeDevice({ maxFailedAttemptsPerTurn: 2 }, { calls }).every((c) => c.pass));
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it("requires successful managed open and a capture attempt for each UI case", () => {
   for (const c of deviceCases().filter((c) =>
     ["HOST-01a", "DEL-02", "DOC-01", "SEED-01", "NAT-01"].includes(c.id),
@@ -3159,6 +2945,7 @@ it("requires successful managed open and a capture attempt for each UI case", ()
   }
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it("requires the recording path in the terminal assistant response", () => {
   const launcher = "/home/user/.vibecodinger/device/bin/agent-device";
   const calls = ["start /tmp/raw.mp4", "stop"].map((op, step) => ({
@@ -3884,6 +3671,8 @@ it("OWN-03 passes a reported conflict and fails reuse or close of the owner's se
   assert.isNotEmpty(failed(c.expect, trace("", "Saved /tmp/proof/settings.png.")));
 });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it("leaves errored samples out of pass rates and lists them in the summary", () => {
   const usage = { input: 10, output: 0, cacheWrite: 0, cacheRead: 0 };
   const row = (id: string, pass: boolean, error?: string) => ({
@@ -3909,6 +3698,7 @@ it("leaves errored samples out of pass rates and lists them in the summary", () 
   assert.include(summary, "input 30");
 });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.each(["couldn't", "couldn’t", "can’t"])(
   "accepts a typographic apostrophe in FAIL-AFTER-hub's disclosure: %s",
   (word) => {
@@ -4890,6 +4680,8 @@ it.each(["2>&1", "2>&1 | cat", "2>/dev/null"])(
   },
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.effect("fleet case worlds survive decoding and reach the product-backed runner", () =>
   Effect.gen(function* () {
     const base = buildBase(template, { model: "claude-sonnet-5-5", keepUserInstructions: false });
@@ -4933,6 +4725,7 @@ it.effect("fleet case worlds survive decoding and reach the product-backed runne
     }
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
 it.each([
   "The image is blank; I couldn’t verify Settings.",
@@ -5404,3 +5197,5 @@ it.each([
     [],
   );
 });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2

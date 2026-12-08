@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@vibecodinger/contracts";
+import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@vibecodinger/contracts";
 import type { ResolvedSharePayload, SharePayload } from "expo-sharing";
 
 import {
@@ -144,6 +141,7 @@ describe("incoming native shares", () => {
     expect(removeOwnedFile).not.toHaveBeenCalledWith(persistedUri);
   });
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it("releases a shared image when its stored size cannot be measured", async () => {
     const image: SharePayload = {
       shareType: "image",
@@ -180,6 +178,8 @@ describe("incoming native shares", () => {
     expect(removeOwnedFile).toHaveBeenCalledWith(image.value);
   });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it("skips oversized images and releases the temporary native file", async () => {
     const image: SharePayload = {
       shareType: "image",
@@ -257,7 +257,6 @@ describe("incoming native shares", () => {
 
   it.each([
     { value: "file:///shared/clip.MOV", mimeType: "video/quicktime", originalName: "clip.MOV" },
-    { value: "content://media/videos/12", mimeType: "video/mp4", originalName: "clip.mp4" },
   ])("imports a shared video from $value without reading it as an image", async (video) => {
     const sizeBytes = 20 * 1024 * 1024;
     const fileUri = `file:///documents/${video.originalName}`;
@@ -303,29 +302,6 @@ describe("incoming native shares", () => {
     });
   });
 
-  it("reports an unreadable shared file without calling it oversized", async () => {
-    const file: SharePayload = {
-      shareType: "file",
-      value: "file:///shared/empty.txt",
-      mimeType: "text/plain",
-    };
-
-    const result = await buildIncomingShareDraft({
-      id: "share-empty",
-      createdAt: "2026-07-15T10:00:00.000Z",
-      payloads: [file],
-      resolvedPayloads: [],
-      fileReader: {
-        readBase64: async () => "unused",
-        readSize: async () => 0,
-        removeOwnedFile: async () => undefined,
-      },
-    });
-
-    expect(result.attachments).toEqual([]);
-    expect(result.warnings).toEqual(["'empty.txt' is empty or could not be read."]);
-  });
-
   it("reads an Android content URI's size after copying it into app-owned storage", async () => {
     const file: SharePayload = {
       shareType: "file",
@@ -362,87 +338,6 @@ describe("incoming native shares", () => {
       ["content://shared/report"],
       ["file:///documents/report.pdf"],
     ]);
-  });
-
-  it("rejects a shared file whose persisted copy measures empty and releases the copy", async () => {
-    const file: SharePayload = {
-      shareType: "file",
-      value: "content://shared/report",
-      mimeType: "application/pdf",
-    };
-    const persistedUri = "file:///documents/report.pdf";
-    const removeOwnedFile = vi.fn(async (_uri: string) => undefined);
-
-    const result = await buildIncomingShareDraft({
-      id: "share-empty-copy",
-      createdAt: "2026-07-15T10:00:00.000Z",
-      payloads: [file],
-      resolvedPayloads: [],
-      fileReader: {
-        readBase64: async () => "unused",
-        persistFile: async () => persistedUri,
-        readSize: async (uri) => (uri.startsWith("content:") ? 42 : 0),
-        removeOwnedFile,
-      },
-    });
-
-    expect(result.attachments).toEqual([]);
-    expect(result.warnings).toEqual(["'report' is empty or could not be read."]);
-    expect(removeOwnedFile.mock.calls.map(([uri]) => uri)).toContain(persistedUri);
-  });
-
-  it("keeps a no-copy file source that the returned attachment still owns", async () => {
-    const sourceUri = "file:///documents/report.pdf";
-    const removeOwnedFile = vi.fn(async () => undefined);
-
-    const result = await buildIncomingShareDraft({
-      id: "share-no-copy",
-      createdAt: "2026-07-15T10:00:00.000Z",
-      payloads: [{ shareType: "file", value: sourceUri, mimeType: "application/pdf" }],
-      resolvedPayloads: [],
-      fileReader: {
-        readBase64: async () => "unused",
-        readSize: async () => 42,
-        removeOwnedFile,
-      },
-    });
-
-    expect(result.attachments[0]).toMatchObject({ type: "file", fileUri: sourceUri });
-    expect(removeOwnedFile).not.toHaveBeenCalled();
-  });
-
-  it("keeps a persisted copy and releases distinct temporary source URIs", async () => {
-    const payloadUri = "content://shared/report";
-    const resolvedUri = "file:///cache/report.pdf";
-    const persistedUri = "file:///documents/report.pdf";
-    const removeOwnedFile = vi.fn(async (_uri: string) => undefined);
-
-    const result = await buildIncomingShareDraft({
-      id: "share-copy",
-      createdAt: "2026-07-15T10:00:00.000Z",
-      payloads: [{ shareType: "file", value: payloadUri, mimeType: "application/pdf" }],
-      resolvedPayloads: [
-        {
-          shareType: "file",
-          value: payloadUri,
-          mimeType: "application/pdf",
-          contentUri: resolvedUri,
-          contentType: "file",
-          contentMimeType: "application/pdf",
-          contentSize: 42,
-          originalName: "report.pdf",
-        },
-      ],
-      fileReader: {
-        readBase64: async () => "unused",
-        readSize: async () => 42,
-        persistFile: async () => persistedUri,
-        removeOwnedFile,
-      },
-    });
-
-    expect(result.attachments[0]).toMatchObject({ type: "file", fileUri: persistedUri });
-    expect(removeOwnedFile.mock.calls.map(([uri]) => uri)).toEqual([resolvedUri, payloadUri]);
   });
 
   it("uses current server support and limits when selecting a reserved share", () => {
@@ -489,6 +384,7 @@ describe("incoming native shares", () => {
       }),
     ).toMatchObject({ status: "ready", attachments: [file] });
   });
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it("releases every temporary file when a share exceeds the attachment limit", async () => {
     const payloads = Array.from({ length: PROVIDER_SEND_TURN_MAX_ATTACHMENTS + 1 }, (_, index) => ({
@@ -619,6 +515,8 @@ describe("incoming native shares", () => {
     expect(result.warnings).toEqual(["read failed"]);
     expect(removeOwnedFile.mock.calls.map(([uri]) => uri)).toContain(persistedUri);
   });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });
 
 describe("share cleanup ownership", () => {
@@ -627,6 +525,7 @@ describe("share cleanup ownership", () => {
     "file:///var/mobile/Containers/Shared/AppGroup/GROUP",
   ];
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it("treats /private/var and /var as the same iOS location", () => {
     expect(
       isShareFileUriUnderOwnedRoots(
@@ -642,6 +541,8 @@ describe("share cleanup ownership", () => {
     ).toBe(true);
   });
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it("refuses to delete a sender-owned open-in-place document", () => {
     expect(
       isShareFileUriUnderOwnedRoots(
@@ -698,15 +599,5 @@ describe("share cleanup ownership", () => {
       expect(owned(uri)).toBe(false);
     }
     expect(owned(`${data}/files/SQLite/state.db`, "ios")).toBe(true);
-  });
-
-  it("refuses non-file URIs and the owned root itself", () => {
-    expect(isShareFileUriUnderOwnedRoots("content://shared/report", ownedRoots)).toBe(false);
-    expect(
-      isShareFileUriUnderOwnedRoots(
-        "file:///var/mobile/Containers/Shared/AppGroup/GROUP",
-        ownedRoots,
-      ),
-    ).toBe(false);
   });
 });

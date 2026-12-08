@@ -8,10 +8,8 @@ import {
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import {
   providerAuth,
@@ -22,7 +20,6 @@ import {
   fakeDiscovery,
   fakeSourceControlProvider,
 } from "@vibecodinger/source-control-testing/fakeSourceControlDriver";
-import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { SpawnExecutableResolution } from "@vibecodinger/shared/shell";
 import * as TestSourceControlHost from "@vibecodinger/source-control-testing/TestSourceControlHost";
 
@@ -179,6 +176,7 @@ it.effect("reports every hosting integration in registry order with its sign-in"
     Effect.provideService(SpawnExecutableResolution, onPath),
   ),
 );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
 it.effect("explains a CLI whose version probe failed instead of advising an install", () =>
   Effect.gen(function* () {
@@ -324,3 +322,5 @@ it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
       ),
     ),
 );
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2

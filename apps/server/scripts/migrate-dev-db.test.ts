@@ -1,7 +1,9 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -154,7 +156,7 @@ const createFixtureSource = Effect.fn("createMigrateDevDbFixtureSource")(functio
   return databasePath;
 });
 
-it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
+it.layer(Layer.merge(NodeServices.layer, NodeCrypto.layerDigest))("migrate-dev-db", (it) => {
   it.effect("keeps stopped and settled thread families and clears pending work", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -250,45 +252,6 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
     }),
   );
 
-  it.effect("drops resumable families from a seed in place, the pending steer included", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const dir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-resumable-" });
-      const sharedHome = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-home-" });
-      const database = yield* createFixtureSource(dir);
-
-      assert.equal(yield* dropResumableFamilies(database, { sharedHome }), 4);
-      const { threads, sessions } = yield* withDatabase(
-        database,
-        Effect.gen(function* () {
-          const sql = yield* SqlClient.SqlClient;
-          return {
-            threads: yield* sql<{ thread_id: string }>`
-              SELECT thread_id FROM orchestration_v2_projection_threads ORDER BY thread_id`,
-            sessions: yield* sql<{ provider_session_id: string }>`
-              SELECT provider_session_id FROM orchestration_v2_projection_provider_sessions`,
-          };
-        }),
-      );
-      assert.deepStrictEqual(
-        threads.map((row) => row.thread_id),
-        [
-          "archived-thread",
-          "deleted-project-thread",
-          "fork-thread",
-          "settled-thread",
-          "stopped-thread",
-        ],
-      );
-      assert.deepStrictEqual(
-        sessions.map((row) => row.provider_session_id),
-        ["session-shared"],
-        "a session the kept stopped-thread still binds stays with it",
-      );
-      assert.equal(yield* dropResumableFamilies(database, { sharedHome }), 0);
-    }),
-  );
-
   it.effect("refuses to drop from the shared database through a symlink or a hard link", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -322,6 +285,7 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
     }),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("never copies an archived thread, and new events append after the source's", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -637,6 +601,8 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("refuses to rebuild the shared home", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

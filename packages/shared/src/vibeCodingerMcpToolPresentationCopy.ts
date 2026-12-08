@@ -1,5 +1,5 @@
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import {
   resolveVibeCodingerMcpToolDefinition,
@@ -19,6 +19,7 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Read a review guide", msg("Read a review guide")],
   ["Read a pull request", msg("Read a pull request")],
   ["List pull requests", msg("List pull requests")],
+  ["Search pull requests", msg("Search pull requests")],
   ["Open a pull request", msg("Open a pull request")],
   ["Update a pull request", msg("Update a pull request")],
   ["Respond on a pull request", msg("Respond on a pull request")],
@@ -109,6 +110,9 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
   ["Update environment preferences", msg("Update environment preferences")],
   ["Read themes", msg("Read themes")],
   ["Set the theme", msg("Set the theme")],
+  ["List MCP servers", msg("List MCP servers")],
+  ["Set up an MCP server", msg("Set up an MCP server")],
+  ["Remove an MCP server", msg("Remove an MCP server")],
   ["Launch a project thread", msg("Launch a project thread")],
   ["List projects", msg("List projects")],
   ["Read a project", msg("Read a project")],
@@ -128,9 +132,15 @@ const DISPLAY_NAMES: ReadonlyMap<string, string> = new Map([
 export function resolveVibeCodingerMcpToolPresentation(
   toolName: string | null | undefined,
   input?: unknown,
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913:packages/shared/src/vibeCodingerMcpToolPresentationCopy.ts
   resolve: MFunctionType = mFallback,
 ): VibeCodingerMcpToolPresentation | null {
   const definition = resolveVibeCodingerMcpToolDefinition(toolName, input);
+=======
+  resolve: M = mFallback,
+): T3McpToolPresentation | null {
+  const definition = resolveT3McpToolDefinition(toolName, input);
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2:packages/shared/src/t3McpToolPresentationCopy.ts
   if (definition === null) return null;
   const displayName = DISPLAY_NAMES.get(definition.displayName);
   return {

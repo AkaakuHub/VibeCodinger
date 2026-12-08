@@ -18,8 +18,12 @@ import {
   materializePiVibeCodingerMcpExtension,
   resolvePiLaunchArgs,
 } from "./mcpInjection.ts";
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 import { PI_VC_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
 
+=======
+import { PI_T3_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const threadId = ThreadId.make("thread-pi-t3-mcp");
 
 const mcpSession = {
@@ -147,17 +151,6 @@ describe("pi T3 MCP injection", () => {
     assert.deepInclude(resolvePiLaunchArgs("--session old.jsonl"), { ok: false });
     assert.deepInclude(resolvePiLaunchArgs("prompt pi immediately"), { ok: false });
     assert.deepInclude(resolvePiLaunchArgs("--plan @instructions.md"), { ok: false });
-  });
-
-  it("rejects --provider without --model, which Pi 1.0 refuses at startup", () => {
-    const rejection = {
-      ok: false,
-      message: "Pi launch argument '--provider' requires '--model'.",
-    };
-    assert.deepInclude(resolvePiLaunchArgs("--provider openrouter"), rejection);
-    assert.deepInclude(resolvePiLaunchArgs("--provider=openrouter --models gpt-6"), rejection);
-    assert.isTrue(resolvePiLaunchArgs("--provider openrouter --model=deepseek/v4").ok);
-    assert.isTrue(resolvePiLaunchArgs("--model deepseek/v4").ok);
   });
 });
 

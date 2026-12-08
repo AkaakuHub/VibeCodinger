@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off - The test observes a real cleanup-shell spawn failure.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -11,7 +10,7 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NetService from "@vibecodinger/shared/Net";
-import { afterEach, expect, vi } from "vite-plus/test";
+import { afterEach, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
@@ -27,6 +26,7 @@ vi.mock("node:child_process", { spy: true });
 
 afterEach(() => vi.restoreAllMocks());
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.live(
   "runs the Windows cleanup from System32 and reports failure when its shell cannot start",
   () =>
@@ -38,10 +38,28 @@ it.live(
       });
       const runtimeDir = path.join(baseDir, "runtime");
       yield* fs.makeDirectory(runtimeDir);
+=======
+it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("t3 uninstall command", (it) => {
+  it.effect.each([
+    {
+      label: "names another home's service it leaves installed",
+      installedBaseDir: "/home/me/.t3",
+      otherFromRead: 1,
+      removed: [],
+      output: "--base-dir '/home/me/.t3'",
+    },
+  ])("$label", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
+      const uninstalls: Array<true> = [];
+      let reads = 0;
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
       vi.spyOn(BootService, "layer").mockReturnValue(
         Layer.succeed(
           BootService.BootService,
           BootService.BootService.of({
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
             status: Effect.succeed({
               supported: false,
               installed: false,
@@ -151,6 +169,25 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
                 uninstalls.push(true);
                 return true;
               }),
+=======
+            status: Effect.sync(() => ({
+              supported: true,
+              installed: true,
+              current: true,
+              ...(input.installedBaseDir === undefined
+                ? {}
+                : { installedBaseDir: input.installedBaseDir }),
+              ...(++reads >= input.otherFromRead ? { otherBaseDir: "/home/me/.t3" } : {}),
+              unitPath: "/home/me/.config/systemd/user/t3code.service",
+              logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+            })),
+            withStopped: (operation) => operation,
+            restart: Effect.die("unexpected restart"),
+            install: () => Effect.die("unexpected install"),
+            uninstall: Effect.sync(() => {
+              uninstalls.push(true);
+              return true;
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
             }),
           ),
         );

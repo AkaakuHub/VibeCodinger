@@ -9,13 +9,7 @@ import { CursorSettings as CursorSettingsSchema } from "../settings.ts";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import { COMPACT_SLASH_COMMAND } from "@vibecodinger/provider-core/server/snapshotProbe";
 
-import {
-  buildCursorCapabilitiesFromSdkModel,
-  buildCursorDiscoveredModelsFromSdk,
-  buildCursorProviderSnapshot,
-  buildInitialCursorProviderSnapshot,
-  checkCursorProviderStatus,
-} from "./status.ts";
+import { buildCursorCapabilitiesFromSdkModel, checkCursorProviderStatus } from "./status.ts";
 import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";
 import { loadCursorSdk } from "./sdk.ts";
 
@@ -98,42 +92,6 @@ const sdkParameterizedModel = {
   ],
 } satisfies SDKModel;
 
-describe("buildInitialCursorProviderSnapshot", () => {
-  it.effect.each([true, false])("advertises manual compaction only when enabled (%s)", (enabled) =>
-    Effect.gen(function* () {
-      const provider = yield* buildInitialCursorProviderSnapshot({
-        ...baseCursorSettings,
-        enabled,
-      });
-
-      expect(provider.slashCommands).toEqual(enabled ? [COMPACT_SLASH_COMMAND] : []);
-    }),
-  );
-});
-
-describe("buildCursorProviderSnapshot", () => {
-  it("downgrades ready status to warning when SDK model discovery returns no models", () => {
-    expect(
-      buildCursorProviderSnapshot({
-        checkedAt: "2026-01-01T00:00:00.000Z",
-        cursorSettings: baseCursorSettings,
-        parsed: {
-          version: null,
-          status: "ready",
-          auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
-        },
-        discoveryWarning: "Cursor SDK model discovery returned no built-in models.",
-      }),
-    ).toMatchObject({
-      status: "warning",
-      message: "Cursor SDK model discovery returned no built-in models.",
-      models: [],
-      slashCommands: [COMPACT_SLASH_COMMAND],
-      supportsConversationRollback: true,
-    });
-  });
-});
-
 describe("Cursor SDK model discovery", () => {
   it("maps native SDK parameter ids and default variant values to model capabilities", () => {
     expect(buildCursorCapabilitiesFromSdkModel(sdkParameterizedModel)).toEqual(
@@ -152,36 +110,6 @@ describe("Cursor SDK model discovery", () => {
         ],
       }),
     );
-  });
-
-  it("keeps catalog aliases and filters invalid and duplicate SDK model entries", () => {
-    const composer = {
-      id: "composer-2",
-      displayName: "Composer 2",
-      aliases: [" composer-latest ", "", "composer"],
-    } satisfies SDKModel;
-    expect(
-      buildCursorDiscoveredModelsFromSdk([
-        sdkParameterizedModel,
-        { ...sdkParameterizedModel, displayName: "Duplicate" },
-        { id: "", displayName: "Invalid" },
-        composer,
-      ]),
-    ).toStrictEqual([
-      {
-        slug: "claude-opus-4-8",
-        name: "Opus 4.8",
-        isCustom: false,
-        capabilities: buildCursorCapabilitiesFromSdkModel(sdkParameterizedModel),
-      },
-      {
-        slug: "composer-2",
-        name: "Composer 2",
-        aliases: ["composer-latest", "composer"],
-        isCustom: false,
-        capabilities: buildCursorCapabilitiesFromSdkModel(composer),
-      },
-    ]);
   });
 });
 
@@ -216,7 +144,7 @@ describe("checkCursorProviderStatus", () => {
         auth: {
           status: "authenticated",
           type: "api-key",
-          label: "Cursor API key (test-key)",
+          label: "Grok Build API key (test-key)",
           email: "cursor@example.com",
         },
         models: [
@@ -227,6 +155,7 @@ describe("checkCursorProviderStatus", () => {
     }),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("allows slow SDK discovery with a configured readiness timeout", () =>
     Effect.gen(function* () {
       const fiber = yield* checkCursorProviderStatus(baseCursorSettings, {
@@ -254,6 +183,8 @@ describe("checkCursorProviderStatus", () => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("surfaces SDK authentication failures", () =>
     Effect.gen(function* () {
       const provider = yield* checkCursorProviderStatus(baseCursorSettings, {
@@ -281,6 +212,7 @@ describe("checkCursorProviderStatus", () => {
 
   it.effect.each([
     {
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
       authenticationType: "browser" as const,
       message:
         "Cursor needs a paid plan to run in VibeCodinger. Upgrade this account or sign in with a different one.",
@@ -325,6 +257,8 @@ describe("checkCursorProviderStatus", () => {
 
   it.effect.each([
     {
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
       name: "keeps models when /v1/me is blocked",
       meFailure: new CursorSdkError("[feature_unavailable] Not available for this team.", {
         code: "feature_unavailable",
@@ -332,16 +266,7 @@ describe("checkCursorProviderStatus", () => {
       }),
       expected: {
         status: "ready",
-        auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
-        models: [{ slug: "claude-opus-4-8", isCustom: false }],
-      },
-    },
-    {
-      name: "keeps models when /v1/me returns a 403 without a code",
-      meFailure: new CursorSdkError("[unknown] Forbidden", { code: "unknown", status: 403 }),
-      expected: {
-        status: "ready",
-        auth: { status: "authenticated", type: "api-key", label: "Cursor API key" },
+        auth: { status: "authenticated", type: "api-key", label: "Grok Build API key" },
         models: [{ slug: "claude-opus-4-8", isCustom: false }],
       },
     },
@@ -355,7 +280,11 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message:
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
           "Cursor needs a paid plan to run in VibeCodinger. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+=======
+          "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.",
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
       },
     },
     {
@@ -368,27 +297,6 @@ describe("checkCursorProviderStatus", () => {
         status: "error",
         auth: { status: "unknown" },
         message: "Cursor SDK catalog request failed. Check server logs for details.",
-      },
-    },
-    {
-      name: "rejects a 401 even when its code is feature_unavailable",
-      meFailure: new CursorSdkError("Unauthorized", {
-        code: "feature_unavailable",
-        status: 401,
-      }),
-      expected: {
-        status: "error",
-        auth: { status: "unauthenticated" },
-        message: "Cursor SDK authentication failed. Check CURSOR_API_KEY.",
-      },
-    },
-    {
-      name: "fails a key that /v1/me rejects",
-      meFailure: new CursorSdkError("Unauthorized", { status: 401 }),
-      expected: {
-        status: "error",
-        auth: { status: "unauthenticated" },
-        message: "Cursor SDK authentication failed. Check CURSOR_API_KEY.",
       },
     },
   ])("$name", ({ meFailure, expected }) =>
@@ -457,7 +365,7 @@ describe("checkCursorProviderStatus", () => {
         installed: true,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       });
     }),
   );

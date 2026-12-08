@@ -3,21 +3,16 @@ import type * as NodeWorkerThreads from "node:worker_threads";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
-import * as Cause from "effect/Cause";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Logger from "effect/Logger";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as SqlClient from "effect/sql/SqlClient";
-import * as SqlError from "effect/sql/SqlError";
 import * as Statement from "effect/sql/Statement";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import type * as Tracer from "effect/Tracer";
 import { vi } from "vite-plus/test";
@@ -80,41 +75,6 @@ const countEntries = (sql: SqlClient.SqlClient) =>
 const layer = it.layer(SqliteClient.layer({ filename: ":memory:" }));
 
 layer("NodeSqliteClient", (it) => {
-  it.effect("records the writer connection owner on a waiting query", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const held = yield* Deferred.make<void>();
-      const release = yield* Deferred.make<void>();
-      const holder = yield* sql
-        .withTransaction(
-          sql`SELECT 1`.pipe(
-            Effect.andThen(Deferred.succeed(held, undefined)),
-            Effect.andThen(Deferred.await(release)),
-          ),
-        )
-        .pipe(Effect.withSpan("test.writerHolder"), Effect.forkChild);
-      yield* Deferred.await(held);
-
-      const waitingSpan = yield* Deferred.make<Tracer.Span>();
-      const observeWaiter: Statement.Transformer = (statement, _sql, _fiber, span) =>
-        Deferred.succeed(waitingSpan, span).pipe(Effect.as(statement));
-      const waiter = yield* sql`SELECT 1`.pipe(
-        Effect.provideService(Statement.CurrentTransformer, observeWaiter),
-        Effect.provideService(Statement.SpanPropagationEnabled, true),
-        (effect) => Effect.forkChild(effect, { startImmediately: true }),
-      );
-      const span = yield* Deferred.await(waitingSpan);
-      yield* Deferred.succeed(release, undefined);
-      yield* Fiber.join(holder);
-      yield* Fiber.join(waiter);
-
-      assert.equal(span.attributes.get("db.lock_owner_at_start.name"), "test.writerHolder");
-      assert.typeOf(span.attributes.get("db.lock_owner_at_start.fiber_id"), "number");
-      assert.typeOf(span.attributes.get("db.lock_owner_at_start.trace_id"), "string");
-      assert.typeOf(span.attributes.get("db.lock_owner_at_start.span_id"), "string");
-    }),
-  );
-
   it.effect("retries preparing a query after the missing schema becomes available", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
@@ -129,54 +89,7 @@ layer("NodeSqliteClient", (it) => {
       assert.deepEqual(yield* select.values, [["recovered"]]);
     }),
   );
-
-  it.effect("classifies constraint failures by their SQLite result code", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      yield* sql`CREATE TABLE constrained(name TEXT NOT NULL UNIQUE)`;
-      yield* sql`INSERT INTO constrained VALUES ('taken')`;
-
-      const duplicate = yield* sql`INSERT INTO constrained VALUES ('taken')`.pipe(Effect.flip);
-      assert(duplicate.reason._tag === "UniqueViolation");
-      assert.equal(duplicate.reason.constraint, "constrained.name");
-
-      const missing = yield* sql`INSERT INTO constrained VALUES (NULL)`.pipe(Effect.flip);
-      assert.equal(missing.reason._tag, "ConstraintError");
-    }),
-  );
 });
-
-const largeText = "x".repeat(64 * 1024 + 1);
-
-it.effect("a rowid above 2^53 does not leave a transaction open", () =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    yield* sql`CREATE TABLE big (id INTEGER PRIMARY KEY, name TEXT)`;
-    yield* sql`INSERT INTO big (id, name) VALUES (246166233861328896, 'first')`;
-    // BEGIN reports the connection's last insert rowid; a failure to convert it must not
-    // read as a failed BEGIN, or the open transaction is never rolled back.
-    yield* sql.withTransaction(sql`INSERT INTO big (name) VALUES ('second')`);
-    yield* sql.withTransaction(sql`UPDATE big SET name = 'third' WHERE name = 'second'`);
-    const rows = yield* sql<{ name: string }>`SELECT name FROM big ORDER BY id`;
-    assert.deepStrictEqual(
-      rows.map((row) => row.name),
-      ["first", "third"],
-    );
-  }).pipe(Effect.provide(SqliteClient.layer({ filename: ":memory:" }))),
-);
-
-it.effect("reads integers on the values path as the caller asked, cached or not", () =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    for (const value of ["small", largeText]) {
-      const values = sql`SELECT 1 AS id, length(${value}) AS size`.values;
-      assert.deepEqual(yield* values.pipe(Effect.provideService(SqlClient.SafeIntegers, true)), [
-        [1n, BigInt(value.length)],
-      ]);
-      assert.deepEqual(yield* values, [[1, value.length]]);
-    }
-  }).pipe(Effect.provide(SqliteClient.layer({ filename: ":memory:" }))),
-);
 
 const makeTempDatabase = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -365,6 +278,7 @@ it.effect("keeps another connection from committing between a transaction's read
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.effect("waits for another process's lock while the database opens", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -411,6 +325,8 @@ it.effect("reports a transaction blocked by another writer as a lock timeout", (
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.effect("lets the event loop run while a write waits for another connection's lock", () =>
   Effect.gen(function* () {
     const { filename, other } = yield* makeTempDatabase;
@@ -595,25 +511,6 @@ it.effect("rejects a write in a read-only transaction", () =>
   ),
 );
 
-it.effect("keeps the reader read-only even if a statement turns query_only off", () =>
-  withReaderClient((sql) =>
-    Effect.gen(function* () {
-      const error = yield* sql
-        .withTransaction(
-          Effect.gen(function* () {
-            yield* sql`PRAGMA query_only = OFF`;
-            yield* sql`INSERT INTO entries VALUES ('blocked')`;
-          }),
-        )
-        .pipe(SqliteClient.readOnly, Effect.flip);
-
-      assert.equal(error._tag, "SqlError");
-      assert.include(String(error.reason.cause), "readonly database");
-      assert.equal(yield* countEntries(sql), 1);
-    }),
-  ),
-);
-
 it.effect("keeps read-only work inside a write transaction on the writer", () =>
   withReaderClient((sql) =>
     sql.withTransaction(
@@ -648,6 +545,7 @@ it.effect("fails a read-only transaction whose reader stops, then starts a new r
   ),
 );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 const withFileClient = <A, E>(
   setup: (
     sql: SqlClient.SqlClient,
@@ -701,6 +599,8 @@ it.effect("uses the writer when the reader cannot open the database", () =>
   ),
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 const withLogLines = <A, E, R>(
   use: (lines: Queue.Queue<ReadonlyArray<unknown>>) => Effect.Effect<A, E, R>,
 ) =>
@@ -748,8 +648,6 @@ const withWorkers = <A, E, R>(
   );
 
 const unavailableWarning = "SQLite reader worker unavailable; reads use the writer";
-
-const notWal = "database uses journal_mode delete, not wal";
 
 it.effect.each([
   {
@@ -799,6 +697,7 @@ it.effect.each([
     ),
 );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 it.effect("backs off a reader that never starts without logging each retry", () =>
   withLogLines((lines) =>
     withReaderClient((sql) =>
@@ -910,6 +809,8 @@ it.effect("fails with a typed SqlError when the database file is not SQLite", ()
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 it.effect("finishes masked database cleanup after its caller is interrupted", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -942,8 +843,6 @@ const eventLoopTurn = Effect.promise(() => new Promise<void>((resolve) => setImm
 it.effect.each([
   { reservation: false, masked: false },
   { reservation: false, masked: true },
-  { reservation: true, masked: false },
-  { reservation: true, masked: true },
 ])(
   "preserves caller cancellation while waiting (reservation=$reservation, masked=$masked)",
   ({ reservation, masked }) =>

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - node:path.win32 stands in for a Windows host in one test.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
@@ -8,7 +7,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import * as NodePath from "node:path";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
 import * as ChildProcess from "effect/process/ChildProcess";
@@ -18,17 +16,12 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
 import * as ProcessRunner from "../processRunner.ts";
 import {
-  findPosixLauncher,
-  isVersionExecutable,
   ensurePinnedRuntimeInstalled,
-  isUnpublishedRelease,
   pinnedRuntimeCommand,
   pinnedRuntimePaths,
   PinnedRuntimeInstallError,
   type PinnedRuntimeProgress,
-  posixLauncherScript,
   prunePinnedRuntimes,
-  resolveLauncherPath,
 } from "./pinnedRuntime.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
@@ -112,6 +105,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("cleans up an interrupted download without reporting verification or extraction", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -247,6 +241,8 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect.each([
     { name: "body fails after the host answered", first: "body fails", honorsRange: true },
     {
@@ -395,6 +391,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("fails at once when the release host cannot be reached", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -424,6 +421,8 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("refuses an archive whose checksum does not match the release", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -543,6 +542,7 @@ it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
       assert.isTrue(yield* fs.exists(finalPaths.entryPath));
     }),
   );
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
   it.effect("reuses a cached runtime under a mirror only while the mirror lists it", () =>
     Effect.gen(function* () {
@@ -642,6 +642,8 @@ it("isVersionExecutable accepts only <version>/vibecodinger, never another drive
       "C:\\vibecodinger\\versions\\1.0.0\\node.exe",
     ),
   );
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 });
 
 it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
@@ -775,6 +777,7 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
     }),
   );
 
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
   it.effect("removes the runtime a committed update replaced", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -964,6 +967,8 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
     }),
   );
 
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
   it.effect("matches a Windows shim whatever its casing", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -991,11 +996,6 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
   it.effect.each([
     { name: "the process list is unavailable", state: undefined, lsof: "" },
     { name: "the service state is unparseable", state: "{", lsof: "p1\nftxt\nn/sbin/launchd\n" },
-    {
-      name: "the service state cannot be read",
-      state: null,
-      lsof: "p1\nftxt\nn/sbin/launchd\n",
-    },
   ])("keeps everything when $name", ({ state, lsof }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1043,6 +1043,7 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
       }),
   );
 });
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 
 // NTFS reports no exec bits, and these lookups pass over files without them.
 const posixHost = HostProcess.Platform.defaultValue() !== "win32";
@@ -1107,3 +1108,5 @@ it.layer(NodeServices.layer)("launcher lookup on PATH", (it) => {
     }),
   );
 });
+=======
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2

@@ -16,12 +16,18 @@ import {
   CircleCheckIcon,
   CircleIcon,
 } from "lucide-react";
+<<<<<<< f330fe47de6363f9185ad3d005013a9f1b7f2913
 import { T, useGT } from "gt-react";
 import { type ReactNode, useRef, useState } from "react";
 import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
+=======
+import { T, useGT, plural, part } from "gt-react";
+import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { settlePromise, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+>>>>>>> be117e332d8c6c6d4091f896099211c333879ed2
 
 import { RelativeTime } from "~/components/RelativeTime";
 import { cn } from "~/lib/utils";
@@ -45,6 +51,29 @@ import {
   type PullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+interface UnsentReply {
+  readonly text: string;
+  readonly open: boolean;
+  readonly edit?: { readonly id: string; readonly text: string } | null;
+}
+const NO_REPLY: UnsentReply = { text: "", open: false };
+// The diff viewer remounts a file's conversations when a push re-keys it, so drafts live outside.
+// A send that finishes after such a remount clears the reply the new card shows.
+const unsentReplies = new Map<string, UnsentReply>();
+const unsentReplyListeners = new Set<() => void>();
+const subscribeUnsentReplies = (listener: () => void) => {
+  unsentReplyListeners.add(listener);
+  return () => {
+    unsentReplyListeners.delete(listener);
+  };
+};
+const keepUnsentReply = (key: string, change: Partial<UnsentReply>) => {
+  const next = { ...(unsentReplies.get(key) ?? NO_REPLY), ...change };
+  if (next.text === "" && !next.open && !next.edit) unsentReplies.delete(key);
+  else unsentReplies.set(key, next);
+  for (const listener of unsentReplyListeners) listener();
+};
 
 const CARD_CLASS =
   "mx-3 my-2 rounded-xl border border-border/70 bg-background p-3 text-sm shadow-sm";
@@ -118,7 +147,7 @@ export function PendingReviewCommentCard({
           size="icon-xs"
           variant="ghost"
           className="ml-auto"
-          aria-label={gt("Discard this comment")}
+          aria-label={gt`Discard this comment`}
           onClick={onRemove}
         >
           <Trash2Icon className="size-3.5" />
@@ -151,10 +180,13 @@ export function InlineReviewThreads({
     authors.set(comment.author?.login ?? "ghost", comment.author);
   }
   if (authors.size === 0) authors.set("ghost", null);
-  const label = gt(
-    "{count, plural, =1 {Resolved conversation} other {{count} resolved conversations}}",
+  const label = gt`${plural(
     { count: resolved.length },
-  );
+    {
+      "=1": "Resolved conversation",
+      other: part`${{ count: resolved.length }} resolved conversations`,
+    },
+  )}`;
   return (
     <>
       {resolved.length > 0 ? (
@@ -237,9 +269,24 @@ export function ReviewThreadCard({
 }) {
   const gt = useGT();
   const [expanded, setExpanded] = useState(hidden !== undefined || !thread.isResolved);
-  const [replying, setReplying] = useState(false);
-  const [reply, setReply] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const replyKey = JSON.stringify([
+    environmentId,
+    reference.projectId,
+    reference.host ?? null,
+    reference.repository,
+    reference.number,
+    thread.id,
+  ]);
+  const {
+    text: reply,
+    open: replying,
+    edit,
+  } = useSyncExternalStore(subscribeUnsentReplies, () => unsentReplies.get(replyKey) ?? NO_REPLY);
+  const setReply = (text: string) => keepUnsentReply(replyKey, { text });
+  const setReplying = (open: boolean) => keepUnsentReply(replyKey, { open });
+  const editingId = edit?.id ?? null;
+  const setEdit = (next: { id: string; text: string } | null) =>
+    keepUnsentReply(replyKey, { edit: next });
   const [savingEdit, setSavingEdit] = useState(false);
   const sendingRef = useRef(false);
   const replyRef = useRef<HTMLTextAreaElement>(null);
@@ -267,7 +314,9 @@ export function ReviewThreadCard({
             }
           : previous,
       );
-      setEditingId(null);
+      // A remounted card may hold a newer draft than the one this save sent.
+      const current = unsentReplies.get(replyKey)?.edit;
+      if (current?.id === commentId && current.text === body) setEdit(null);
     }
   };
 
@@ -330,14 +379,22 @@ export function ReviewThreadCard({
           onClick={() => setExpanded((current) => !current)}
         >
           {thread.isResolved
-            ? gt("Resolved", { $context: "review thread state" })
-            : gt("Open", { $context: "review thread state" })}{" "}
+            ? gt({ context: "review thread state" })`Resolved`
+            : gt({ context: "review thread state" })`Open`}{" "}
           ·{" "}
-          {gt("{count, plural, one {{count} comment} other {{count} comments}}", {
-            count: commentCount,
-          })}
+          {gt`${plural(
+            { count: commentCount },
+            {
+              one: part`${{ count: commentCount }} comment`,
+              other: part`${{ count: commentCount }} comments`,
+            },
+          )}`}
         </button>
-        {thread.isOutdated ? <span>outdated</span> : null}
+        {thread.isOutdated ? (
+          <span>
+            <T context="review thread state">Outdated</T>
+          </span>
+        ) : null}
         {onFix ? (
           <Button
             size="compact"
@@ -347,7 +404,7 @@ export function ReviewThreadCard({
             onClick={onFix}
           >
             <HammerIcon className="size-3" />
-            {fixPending ? gt("Preparing...") : (fixLabel ?? gt("Fix in a thread"))}
+            {fixPending ? gt`Preparing...` : (fixLabel ?? gt`Fix in a thread`)}
           </Button>
         ) : null}
         {onAddToChat && comments.some((comment) => visibleBody(comment.body) !== null) ? (
@@ -369,7 +426,7 @@ export function ReviewThreadCard({
             disabled={pending}
             onClick={onToggleResolved}
           >
-            {thread.isResolved ? gt("Unresolve") : gt("Resolve")}
+            {thread.isResolved ? gt`Unresolve` : gt`Resolve`}
           </Button>
         ) : null}
       </div>
@@ -397,14 +454,15 @@ export function ReviewThreadCard({
                 {editingId === comment.id ? (
                   <PullRequestMarkdownEditor
                     className="mt-1"
-                    value={comment.body}
+                    value={edit?.text ?? comment.body}
+                    onDraftChange={(text) => setEdit({ id: comment.id, text })}
                     cwd={workspaceRoot}
                     environmentId={environmentId}
                     completionScope={completionScope}
-                    label={gt("Edit comment")}
+                    label={gt`Edit comment`}
                     saving={savingEdit}
                     onSave={(body) => void saveEdit(comment.id, body)}
-                    onCancel={() => setEditingId(null)}
+                    onCancel={() => setEdit(null)}
                   />
                 ) : (
                   <div className="mt-1 flex items-start gap-1">
@@ -416,8 +474,8 @@ export function ReviewThreadCard({
                     />
                     {canEditComment(comment) ? (
                       <PullRequestEditButton
-                        aria-label={gt("Edit comment")}
-                        onClick={() => setEditingId(comment.id)}
+                        aria-label={gt`Edit comment`}
+                        onClick={() => setEdit({ id: comment.id, text: comment.body })}
                       />
                     ) : null}
                   </div>
@@ -433,7 +491,7 @@ export function ReviewThreadCard({
                 disabled={loadingMore}
                 onClick={() => void loadMore()}
               >
-                {loadingMore ? gt("Loading...") : gt("Load more comments")}
+                {loadingMore ? gt`Loading...` : gt`Load more comments`}
               </Button>
             </div>
           ) : null}
@@ -458,8 +516,8 @@ export function ReviewThreadCard({
                       size="sm"
                       completionScope={completionScope}
                       value={reply}
-                      placeholder={gt("Reply", { $context: "noun, placeholder" })}
-                      aria-label={gt("Reply to this conversation")}
+                      placeholder={gt({ context: "noun, placeholder" })`Reply`}
+                      aria-label={gt`Reply to this conversation`}
                       onValueChange={setReply}
                       onKeyDown={submitKeys({
                         value: reply,
