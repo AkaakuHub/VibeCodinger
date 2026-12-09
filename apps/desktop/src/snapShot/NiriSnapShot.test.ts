@@ -13,7 +13,7 @@ vi.mock("electron", () => ({
     }),
   },
 }));
-import { captureNiriWindow, checkNiriCaptureSupport, niriSocketPath } from "./NiriSnapShot.ts";
+import { captureNiriWindow } from "./NiriSnapShot.ts";
 import { captureLinuxWindow, getLinuxCaptureSupport } from "./LinuxSnapShot.ts";
 
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
@@ -138,6 +138,7 @@ it("does not activate T3 until requested, then matches PID and title", async () 
   await snapshot.feedback!.activate("VibeCodinger");
   expect(calls).toContainEqual({ Action: { FocusWindow: { id: 3 } } });
 });
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
 it("waits for the restored VibeCodinger window to map instead of polling", async () => {
   const snapshot = await captureNiriWindow(socketPath);
@@ -238,3 +239,5 @@ it("does not use stale, relative, or sandboxed Niri sockets", () => {
     niriSocketPath({ XDG_CURRENT_DESKTOP: "niri", NIRI_SOCKET: socketPath, FLATPAK_ID: "app" }),
   ).toBeUndefined();
 });
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740

@@ -301,6 +301,7 @@ it.live(
     ),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it.live(
   "vc_worktree_handoff from a Full access thread above the administrator's limit leaves the setup script unrun",
   () =>
@@ -319,6 +320,9 @@ it.live(
 );
 
 it.live("vc_worktree_handoff neither runs nor approves a layout command nobody approved", () =>
+=======
+it.live("t3_worktree_handoff neither runs nor approves a layout command nobody approved", () =>
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   handoffFrom(
     { runtimeMode: "full-access", interactionMode: "default" },
     ({ handoff, writeLayout, layoutRan }) =>

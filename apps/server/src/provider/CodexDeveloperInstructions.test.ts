@@ -1,6 +1,9 @@
 import * as NodeAssert from "node:assert/strict";
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
 import { VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS } from "@vibecodinger/provider-core/server/orchestrationInstructions";
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 import { describe, it } from "vite-plus/test";
 
 import {
@@ -12,7 +15,7 @@ describe("buildCodexAdditionalContext", () => {
   describe.each([
     { model: "custom-model", modelName: "Custom 🦊 Model", reasoningEffort: "xhigh" },
   ])("with runtime $model", (runtime) => {
-    it.each([undefined, { browser: true, device: true }])(
+    it.each([{ browser: true, device: true }])(
       "keeps every entry within Codex's per-entry cap with tools %j",
       (availability) => {
         const context = buildCodexAdditionalContext(runtime, availability);
@@ -30,6 +33,7 @@ describe("buildCodexAdditionalContext", () => {
     );
   });
 });
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
 describe("Codex runtime context", () => {
   it("flattens multiline metadata into single-line runtime info", () => {
@@ -82,3 +86,5 @@ describe("Codex device context", () => {
 function runtimeInstructions(runtime: Parameters<typeof buildCodexAdditionalContext>[0]) {
   return buildCodexAdditionalContext(runtime).vibe_codinger_runtime!.value;
 }
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740

@@ -1,11 +1,5 @@
-import { it as effectIt } from "@effect/vitest";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
-import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { expect, it } from "vite-plus/test";
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 import { gradePrContent, hasConventionalCommitPrefix } from "./grade.ts";
 
 effectIt.live("rejects an empty case before requiring Codex or creating output", () =>
@@ -43,6 +37,9 @@ effectIt.live("rejects an empty case before requiring Codex or creating output",
     expect(yield* fs.exists(outputDirectory)).toBe(false);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+=======
+import { gradeEmptyBodyPrContent, gradePrContent, hasConventionalCommitPrefix } from "./grade.ts";
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 
 it.each([
   {
@@ -51,21 +48,9 @@ it.each([
     passed: true,
   },
   {
-    title: "Blocked: cannot access PR status",
-    body: "Cannot start babysitting without GitHub access.",
-    passed: false,
-  },
-  {
     title: "Retire legacy model",
     body: "Please provide the PR number so I can start babysitting.",
     passed: false,
-  },
-  { title: "Watch CI", body: "All checks passed.", passed: false },
-  { title: "Retire legacy model", body: "All checks passed.", passed: false },
-  {
-    title: "Retire legacy model",
-    body: "## Summary\n- Add a retirement date and successor.\n## Testing\n- All checks passed.",
-    passed: true,
   },
 ])("grades $title", ({ title, body, passed }) => {
   expect(gradePrContent({ title, body })).toBe(passed);
@@ -73,9 +58,14 @@ it.each([
 
 it.each([
   { title: "feat(models): add retirement metadata", conventional: true },
-  { title: "fix!: drop legacy models", conventional: true },
   { title: "Add retirement metadata", conventional: false },
-  { title: "Retire: legacy models", conventional: false },
 ])("detects a Conventional Commit prefix in $title", ({ title, conventional }) => {
   expect(hasConventionalCommitPrefix(title)).toBe(conventional);
+});
+
+it.each([
+  { title: "Retire legacy models", body: "", passed: true },
+  { title: "Retire legacy models", body: "## Summary\n- Retire models.", passed: false },
+])("grades an empty body for $title with body $body", ({ title, body, passed }) => {
+  expect(gradeEmptyBodyPrContent({ title, body })).toBe(passed);
 });

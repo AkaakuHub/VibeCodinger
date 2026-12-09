@@ -12,7 +12,6 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import * as Redacted from "effect/Redacted";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -33,26 +32,11 @@ import {
 import { deriveServerPaths } from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { acquireServerOwnership } from "../serverOwnership.ts";
+import { resolveLocalOrigin } from "../startupAccess.ts";
 import { resolveServerConfig } from "./config.ts";
 
 const deriveExplicitServerPaths = (baseDir: string, devUrl: URL | undefined) =>
   deriveServerPaths(baseDir, devUrl, { baseDirIsExplicit: true });
-
-const minimalDesktopFlags = (baseDir: string) => ({
-  mode: Option.some("desktop" as const),
-  port: Option.some(4888),
-  host: Option.none<string>(),
-  baseDir: Option.some(baseDir),
-  cwd: Option.none<string>(),
-  devUrl: Option.none<URL>(),
-  noBrowser: Option.none<boolean>(),
-  bootstrapFd: Option.none<number>(),
-  autoBootstrapProjectFromCwd: Option.none<boolean>(),
-  logWebSocketEvents: Option.none<boolean>(),
-  tailscaleServeEnabled: Option.none<boolean>(),
-  tailscaleServePort: Option.none<number>(),
-  lan: Option.none<boolean>(),
-});
 
 const encodeDesktopBootstrap = Schema.encodeEffect(Schema.fromJsonString(DesktopBackendBootstrap));
 const encodeUnknownJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -217,6 +201,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("refuses a manual web launch when a pre-lock record belongs to a live process", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -246,6 +231,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect(
     "allows a manual web launch when a lock-aware record's PID was reused by an unrelated process",
     () =>
@@ -276,6 +263,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("names the pair command for the refused server's home", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -377,6 +365,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("does not expose an invalid reusable auth token", () =>
     Effect.gen(function* () {
       const secret = "short-secret";
@@ -424,6 +414,7 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("preserves explicit false CLI boolean flags over env and bootstrap values", () =>
     Effect.gen(function* () {
       const { join } = yield* Path.Path;
@@ -497,6 +488,8 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("applies flag then env precedence over bootstrap envelope values", () =>
     Effect.gen(function* () {
       const { join } = yield* Path.Path;
@@ -656,6 +649,34 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     lan: Option.none<boolean>(),
   });
 
+  it.effect("binds, selects a port for and announces 127.0.0.1 when the host is localhost", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix: "t3-cli-localhost-host-" })),
+      );
+      const selected: Array<string | undefined> = [];
+      const config = yield* resolveServerConfig(
+        { ...minimalWebFlags(baseDir), port: Option.none(), host: Option.some("localhost") },
+        Option.none(),
+        {
+          selectAutomaticPort: (_preferred, host) =>
+            Effect.sync(() => {
+              selected.push(host);
+              return 50_123;
+            }),
+        },
+      ).pipe(
+        Effect.provide(
+          Layer.merge(NetService.layer, ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        ),
+      );
+
+      expect(config.host).toBe("127.0.0.1");
+      expect(selected).toEqual(["127.0.0.1"]);
+      expect(resolveLocalOrigin(config.host, config.port)).toBe("http://127.0.0.1:50123");
+    }),
+  );
+
   it.effect("uses the automatic port selector only when no port is configured", () =>
     Effect.gen(function* () {
       const baseDir = yield* FileSystem.FileSystem.pipe(
@@ -702,7 +723,79 @@ it.layer(NodeServices.layer)("cli config resolution", (it) => {
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("starts with local diagnostics when old export settings are present", () =>
+=======
+  it.effect(
+    "resolves each signal's endpoint through T3CODE_OTLP_*_URL, an OTEL endpoint, the bootstrap envelope, and persisted Settings, in that order",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const baseDir = yield* fs.makeTempDirectoryScoped({
+          prefix: "t3-cli-config-otel-precedence-",
+        });
+        const derivedPaths = yield* deriveExplicitServerPaths(baseDir, undefined);
+        yield* fs.makeDirectory(path.dirname(derivedPaths.settingsPath), { recursive: true });
+        yield* fs.writeFileString(
+          derivedPaths.settingsPath,
+          `${JSON.stringify({ observability: { otlpLogsUrl: "http://settings:4318/v1/logs" } })}\n`,
+        );
+
+        const fd = yield* openBootstrapFd(
+          makeDesktopBootstrap({
+            otlpMetricsUrl: "http://bootstrap:4318/v1/metrics",
+            otlpLogsUrl: "",
+          }),
+        );
+
+        const resolved = yield* resolveServerConfig(
+          {
+            ...minimalWebFlags(baseDir),
+            mode: Option.some("desktop"),
+            port: Option.some(4888),
+            bootstrapFd: Option.some(fd),
+          },
+          Option.none(),
+        ).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              ConfigProvider.layer(
+                ConfigProvider.fromEnv({
+                  env: {
+                    T3CODE_OTLP_TRACES_URL: "http://t3:4318/v1/traces",
+                    T3CODE_OTLP_HEADERS: "x-key=secret",
+                    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "http://otel-traces:4318/custom",
+                    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: "http://otel-metrics:4318/custom",
+                    OTEL_EXPORTER_OTLP_HEADERS: "x-key=otel",
+                  },
+                }),
+              ),
+              NetService.layer,
+            ),
+          ),
+        );
+
+        expect(resolved.otlpTracesUrl).toBe("http://t3:4318/v1/traces");
+        expect(resolved.otlpTracesExport.headers).toEqual({ "x-key": "secret" });
+        expect(resolved.otlpMetricsUrl).toBe("http://otel-metrics:4318/custom");
+        expect(resolved.otlpMetricsExport).toEqual({
+          ...DEFAULT_SIGNAL_EXPORT,
+          protocol: "http/protobuf",
+          headers: { "x-key": "otel" },
+        });
+        expect(resolved.otlpLogsUrl).toBe("http://settings:4318/v1/logs");
+        expect(resolved.otlpLogsExport.headers).toBeUndefined();
+        expect(resolved).toMatchObject({
+          otlpTracesVariable: "T3CODE_OTLP_TRACES_URL",
+          otlpMetricsVariable: "OTEL_EXPORTER_OTLP_METRICS_ENDPOINT",
+        });
+        expect(resolved.otlpLogsVariable).toBeUndefined();
+      }),
+  );
+
+  it.effect("listens on private networks per T3CODE_LAN, else under the service launcher", () =>
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;

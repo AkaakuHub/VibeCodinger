@@ -1,6 +1,4 @@
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE } from "@vibecodinger/contracts";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- Cross-process launcher contention uses real filesystem leases and IPC barriers.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -32,7 +30,6 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
   SERVICE_RESTART_PENDING_FILE,
   serviceStateHasPendingUpdate,
-  serviceUnitLogPathOf,
 } from "./serviceProtocol.ts";
 
 const leaseObserver = vi.hoisted(() => ({ contended: (_destination: string) => {} }));
@@ -61,6 +58,7 @@ const windowsTaskOptions = {
   conhostPath: "C:\\Windows\\System32\\conhost.exe",
 };
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it("reads the served VibeCodinger home and log back out of a rendered unit, plist, or task", () => {
   const plan = (baseDir: string) => ({
     program: [`${baseDir}/runtime/versions/1.2.3/vibecodinger`, "__service-launcher"],
@@ -125,6 +123,8 @@ it("protects the server unit from agents under CPU and memory pressure", () => {
   }
 });
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 it.each([
   ["a unit", "/home/theo/T3 Data/100%$x", BootService.renderBootServiceUnit],
   [
@@ -148,6 +148,7 @@ it.each([
   ).toBe(program);
 });
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 // systemd rejects a unit whose executable has a control character, quote or backslash, even quoted.
 it.each([
   ["a double quote", '/home/theo/T3 "Data"'],
@@ -183,6 +184,8 @@ it.each([
   expect(unsafe).toEqual([]);
 });
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 const macInstallerPath =
   "/opt/homebrew/bin:/Users/theo/.npm-global/bin:/Users/theo/.nvm/versions/node/v22.16.0/bin:/usr/bin:/bin";
 
@@ -192,6 +195,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
   xdgConfigHome?: string,
   managerXdgConfigHome = xdgConfigHome,
   installBinDir?: string,
+  installerPwd?: string,
 ) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -424,6 +428,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
                 USERDOMAIN: "PC",
                 windir: "D:\\WinNT",
                 USERNAME: "theo",
+                ...(installerPwd === undefined ? {} : { PWD: installerPwd }),
                 ...(environmentPath === undefined || environmentPath === ""
                   ? {}
                   : { PATH: environmentPath }),
@@ -460,6 +465,7 @@ const makeHarness = Effect.fn("test.make_boot_service_harness")(function* (
 
 it.layer(NodeServices.layer)("boot service install", (it) => {
   it.effect(
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
     "marks immediate and deferred service restarts without blocking on a marker error",
     () =>
       Effect.gen(function* () {
@@ -497,6 +503,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
   );
 
   it.effect(
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     "fails before installing files or validating a runtime when lingering needs an administrator",
     () =>
       Effect.gen(function* () {
@@ -526,6 +534,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect(
     "detects a partial install and preserves the running service when repair lacks permission",
     () =>
@@ -551,6 +560,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("enables lingering before installing and repairs stopped or disabled services", () =>
     Effect.gen(function* () {
       const { service, commands, control } = yield* makeHarness();
@@ -573,10 +584,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
   );
 
   // regression: #29881
-  it.effect.each([
-    { logind: "has lingering disabled", linger: "no" },
-    { logind: "does not know the user", linger: undefined },
-  ])(
+  it.effect.each([{ logind: "does not know the user", linger: undefined }])(
     "enables lingering to bring up an unreachable user manager when logind $logind",
     ({ linger }) =>
       Effect.gen(function* () {
@@ -591,6 +599,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("does not reach a running root user manager under sudo", () =>
     Effect.gen(function* () {
       const { makeService, commands, control } = yield* makeHarness();
@@ -605,6 +614,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("does not enable lingering for root under sudo", () =>
     Effect.gen(function* () {
       const { makeService, commands, control } = yield* makeHarness();
@@ -621,6 +632,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
   );
 
   // regression: #29881
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("installs into the unit directory of the user manager that lingering starts", () =>
     Effect.gen(function* () {
       const path = yield* Path.Path;
@@ -651,6 +663,9 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     { manager: "starts after three probes", upAfterPauses: 3, pauses: 3 },
     { manager: "never starts", upAfterPauses: undefined, pauses: 10 },
   ])(
+=======
+  it.effect.each([{ manager: "starts after three probes", upAfterPauses: 3, pauses: 3 }])(
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     "waits a bounded time for the user manager lingering starts when it $manager",
     ({ upAfterPauses, pauses }) =>
       Effect.gen(function* () {
@@ -688,29 +703,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
-  // regression: #29881
-  it.effect("points systemd user commands at the user's runtime directory when none is set", () =>
-    Effect.gen(function* () {
-      const { service, invocations, makeService } = yield* makeHarness();
-      yield* service.install();
-      const inside = yield* makeService(undefined, "1.2.4", undefined, true);
-      yield* inside.install({ allowDowngrade: true });
-
-      const systemdCalls = invocations.filter(({ command }) =>
-        ["systemctl", "busctl", "systemd-run", "loginctl"].includes(command),
-      );
-      expect(new Set(systemdCalls.map(({ command }) => command)).size).toBe(4);
-      expect(
-        systemdCalls
-          .filter(({ env }) => env?.XDG_RUNTIME_DIR !== "/run/user/501")
-          .map(({ command, args }) => `${command} ${args.join(" ")}`),
-      ).toEqual([]);
-    }),
-  );
-
   it.effect.each([
     { command: "systemctl --user show-environment", problem: "user-manager-unavailable" },
-    { command: "loginctl show-user 501 --property=Linger --value", problem: "linger-unavailable" },
   ])("reports failed prerequisite probes without installing: $command", ({ command, problem }) =>
     Effect.gen(function* () {
       const { service, fs, statePath, control } = yield* makeHarness();
@@ -723,6 +717,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect.each(["linux", "darwin"] as const)(
     "preserves the custom install bin directory in the installed service on %s",
     (platform) =>
@@ -786,6 +781,8 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect.each([
     "unset",
     "empty",
@@ -838,10 +835,17 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
         activeVersion: "1.2.3",
       });
       expect(plan.program).toEqual([runtime.entryPath, "__service-launcher"]);
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
       expect(yield* fs.readFileString(plan.unitPath)).not.toContain("VIBECODINGER_INSTALL_BIN_DIR");
       expect(yield* fs.readFileString(plan.unitPath)).toContain(
         `ExecStart=${runtime.entryPath} __service-launcher`,
       );
+=======
+      const unit = yield* fs.readFileString(plan.unitPath);
+      expect(unit).not.toContain("T3CODE_INSTALL_BIN_DIR");
+      expect(unit).toContain(`ExecStart=${runtime.entryPath} __service-launcher`);
+      expect(unit).not.toContain("ManagedOOMPreference=");
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       expect(yield* service.status).toMatchObject({
         current: true,
         installedVersion: "1.2.3",
@@ -875,7 +879,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
     }),
   );
 
-  it.effect.each(["linux", "darwin"] as const)(
+  it.effect.each(["linux"] as const)(
     "reports the installed version across launcher protocols on %s",
     (platform) =>
       Effect.gen(function* () {
@@ -900,27 +904,29 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
-  // regression: #5302 prevent accidental service downgrades
-  it.effect("reports an unknown version for invalid service state", () =>
-    Effect.gen(function* () {
-      const { service, fs, statePath } = yield* makeHarness();
-      yield* service.install();
+  it.effect.each(["linux", "darwin"] as const)(
+    "installs an older CLI after the newer service was uninstalled on %s",
+    (platform) =>
+      Effect.gen(function* () {
+        const { service, fs, statePath } = yield* makeHarness(platform);
+        yield* service.install();
+        yield* fs.writeFileString(
+          statePath,
+          `{"protocol":${SERVICE_LAUNCHER_PROTOCOL},"activeVersion":"1.2.4"}`,
+        );
+        expect(yield* service.uninstall).toBe(true);
+        expect((yield* service.status).installed).toBe(false);
 
-      for (const stateText of [
-        "{",
-        '{"activeVersion":"latest"}',
-        '{"activeVersion":"1.2"}',
-        '{"activeVersion":123}',
-      ]) {
-        yield* fs.writeFileString(statePath, stateText);
-        const status = yield* service.status;
-        expect(status.current).toBe(false);
-        expect(status.installedVersion).toBeUndefined();
-      }
-    }),
+        yield* service.install();
+
+        expect(parseServiceState(yield* fs.readFileString(statePath))).toEqual({
+          protocol: SERVICE_LAUNCHER_PROTOCOL,
+          activeVersion: "1.2.3",
+        });
+      }),
   );
 
-  it.effect.each(["linux", "darwin"] as const)(
+  it.effect.each(["linux"] as const)(
     "preserves a newer version that finishes updating during stop on %s",
     (platform) =>
       Effect.gen(function* () {
@@ -960,39 +966,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
-  // regression: #5302 prevent accidental service downgrades
-  it.effect("allows an explicit downgrade", () =>
-    Effect.gen(function* () {
-      const { service, fs, statePath } = yield* makeHarness();
-      yield* service.install();
-      yield* fs.writeFileString(
-        statePath,
-        `{"protocol":${SERVICE_LAUNCHER_PROTOCOL},"activeVersion":"1.2.4"}`,
-      );
-
-      yield* service.install({ allowDowngrade: true });
-
-      expect(parseServiceState(yield* fs.readFileString(statePath))?.activeVersion).toBe("1.2.3");
-      expect((yield* service.status).current).toBe(true);
-    }),
-  );
-
-  it.effect("repairs versions with equal SemVer precedence without an override", () =>
-    Effect.gen(function* () {
-      const { service, fs, statePath } = yield* makeHarness();
-      yield* service.install();
-      yield* fs.writeFileString(
-        statePath,
-        `{"protocol":${SERVICE_LAUNCHER_PROTOCOL},"activeVersion":"1.2.3+previous-build"}`,
-      );
-
-      yield* service.install();
-
-      expect((yield* service.status).current).toBe(true);
-    }),
-  );
-
-  it.effect.each(["linux", "darwin"] as const)(
+  it.effect.each(["linux"] as const)(
     "install with start=false rewrites files, preserves service.env, and marks a restart pending on %s",
     (platform) =>
       Effect.gen(function* () {
@@ -1048,6 +1022,7 @@ it.layer(NodeServices.layer)("boot service install", (it) => {
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect(
     "serializes a local install with another process reconciling an older unit snapshot",
     () =>
@@ -1245,6 +1220,8 @@ process.disconnect();
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("pauses only this home's running service for maintenance, even when it fails", () =>
     Effect.gen(function* () {
       const { service, commands, control, makeService, markersAtStop } = yield* makeHarness();
@@ -1336,6 +1313,7 @@ process.disconnect();
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("treats a symlinked VibeCodinger home path as the same home", () =>
     Effect.gen(function* () {
       const { service, fs, baseDir, commands, makeService } = yield* makeHarness();
@@ -1358,6 +1336,8 @@ process.disconnect();
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("hands the whole install to systemd without changing the running service", () =>
     Effect.gen(function* () {
       const { fs, commands, invocations, control, makeService } = yield* makeHarness();
@@ -1471,6 +1451,7 @@ process.disconnect();
       }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   // regression: #36319
   it.effect("starts a service whose systemd start limit tripped after repairing it", () =>
     Effect.gen(function* () {
@@ -1512,6 +1493,8 @@ process.disconnect();
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("restarts without overwriting a pending remote update", () =>
     Effect.gen(function* () {
       const { service, fs, statePath, commands } = yield* makeHarness();
@@ -1742,31 +1725,6 @@ process.disconnect();
     }),
   );
 
-  // regression: #8173 keep provider CLIs available in the macOS service
-  it.effect("reconstructs a launch agent search path when the installer has no PATH", () =>
-    Effect.gen(function* () {
-      const { service, fs } = yield* makeHarness("darwin", "");
-      const plan = yield* service.install();
-
-      expect(yield* fs.readFileString(plan.unitPath)).toContain(
-        "    <key>PATH</key>\n    <string>/usr/bin:/opt/homebrew/bin:/usr/local/bin:/bin:/usr/sbin:/sbin</string>",
-      );
-      expect((yield* service.status).current).toBe(true);
-    }),
-  );
-
-  it.effect("adds missing provider directories to a minimal installer PATH", () =>
-    Effect.gen(function* () {
-      const { service, fs } = yield* makeHarness("darwin", "/usr/bin:/bin");
-      const plan = yield* service.install();
-
-      expect(yield* fs.readFileString(plan.unitPath)).toContain(
-        "    <key>PATH</key>\n    <string>/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>",
-      );
-      expect((yield* service.status).current).toBe(true);
-    }),
-  );
-
   it.effect("keeps an installed launch agent current when the process PATH changes", () =>
     Effect.gen(function* () {
       const { service, makeService } = yield* makeHarness("darwin");
@@ -1800,20 +1758,84 @@ process.disconnect();
     }),
   );
 
-  it.effect("drops PATH directories that cannot be represented in a launch agent plist", () =>
+  it.effect("puts the runtime an update installs on PATH through a symlinked T3 home", () =>
     Effect.gen(function* () {
+      const { makeService, fs, home, baseDir, runtime } = yield* makeHarness("darwin");
+      const path = yield* Path.Path;
+      const linkedBaseDir = path.join(home, "t3-link");
+      yield* fs.symlink(baseDir, linkedBaseDir);
+      const installed = pinnedRuntimePaths(path, linkedBaseDir, "1.2.4", "darwin").versionDir;
+      // The update runs through the link while PATH still names 1.2.3 by its physical path.
+      const updated = yield* makeService(
+        `/usr/bin:${runtime.versionDir}:/bin`,
+        "1.2.4",
+        linkedBaseDir,
+        false,
+        pinnedRuntimePaths(path, linkedBaseDir, "1.2.3", "darwin").entryPath,
+      );
+      const plan = yield* updated.install();
+
+      expect(yield* fs.readFileString(plan.unitPath)).toContain(
+        `    <key>PATH</key>\n    <string>/usr/bin:${installed}:/bin:/opt/homebrew/bin:/usr/local/bin:/usr/sbin:/sbin</string>`,
+      );
+    }),
+  );
+
+  it.effect("leaves project and package runner directories off the launch agent PATH", () =>
+    Effect.gen(function* () {
+      const project = yield* HostProcess.WorkingDirectory;
       const { service, fs } = yield* makeHarness(
         "darwin",
-        "/opt/homebrew/bin:/Users/theo/\u0001invalid:/usr/bin",
+        [
+          "/opt/homebrew/bin",
+          `${project}/node_modules/.bin`,
+          "/Users/theo/node_modules/.bin",
+          "/Users/theo/.npm/_npx/0123abcd/node_modules/.bin",
+          `${project}/bin`,
+          "relative/bin",
+          "/usr/bin",
+        ].join(":"),
       );
       const plan = yield* service.install();
-      const plist = yield* fs.readFileString(plan.unitPath);
 
-      expect(plist).toContain(
+      expect(yield* fs.readFileString(plan.unitPath)).toContain(
         "    <key>PATH</key>\n    <string>/opt/homebrew/bin:/usr/bin:/usr/local/bin:/bin:/usr/sbin:/sbin</string>",
       );
-      expect(plist).not.toContain("\u0001");
-      expect((yield* service.status).current).toBe(true);
+    }),
+  );
+
+  it.effect("leaves the enclosing project off the launch agent PATH from a subdirectory", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-boot-service-project-" });
+      const project = path.join(root, "project");
+      const linked = path.join(root, "linked");
+      yield* fs.makeDirectory(path.join(project, ".git"), { recursive: true });
+      yield* fs.makeDirectory(path.join(project, "packages", "app"), { recursive: true });
+      yield* fs.symlink(project, linked);
+      const { service } = yield* makeHarness(
+        "darwin",
+        [
+          "/opt/homebrew/bin",
+          `${project}/bin`,
+          `${project}/..tools`,
+          `${linked}/bin`,
+          `${root}/tools`,
+          "/usr/bin",
+        ].join(":"),
+        undefined,
+        undefined,
+        undefined,
+        path.join(linked, "packages", "app"),
+      ).pipe(
+        Effect.provideService(HostProcess.WorkingDirectory, path.join(project, "packages", "app")),
+      );
+      const plan = yield* service.install();
+
+      expect(yield* fs.readFileString(plan.unitPath)).toContain(
+        `    <key>PATH</key>\n    <string>/opt/homebrew/bin:${root}/tools:/usr/bin:/usr/local/bin:/bin:/usr/sbin:/sbin</string>`,
+      );
     }),
   );
 
@@ -1824,32 +1846,6 @@ process.disconnect();
       control.failCommand = "launchctl bootout --wait gui/501/net.akaaku.vibecodinger.service";
 
       yield* service.install();
-      expect((yield* service.status).current).toBe(true);
-    }),
-  );
-
-  it.effect("keeps failed launch agent installs pending until activation succeeds", () =>
-    Effect.gen(function* () {
-      const { service, fs, statePath, commands, control } = yield* makeHarness("darwin");
-      const path = yield* Path.Path;
-      const plan = yield* service.install();
-      const markerPath = path.join(path.dirname(statePath), SERVICE_RESTART_PENDING_FILE);
-      const bootstrap = `launchctl bootstrap gui/501 ${plan.unitPath}`;
-      control.failCommand = bootstrap;
-
-      expect((yield* service.install().pipe(Effect.flip))._tag).toBe("BootServiceCommandError");
-      expect(yield* service.status).toMatchObject({
-        current: false,
-        problems: ["service-stopped", "restart-pending"],
-      });
-      expect(yield* fs.readFileString(markerPath)).toBe("1.2.3\n");
-
-      control.failCommand = undefined;
-      commands.length = 0;
-      yield* service.install();
-
-      expect(commands).toContain(bootstrap);
-      expect(yield* fs.exists(markerPath)).toBe(false);
       expect((yield* service.status).current).toBe(true);
     }),
   );

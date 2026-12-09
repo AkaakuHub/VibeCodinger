@@ -1,3 +1,4 @@
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 import type {
   EnvironmentPresentation,
   NetworkStatus,
@@ -27,3 +28,6 @@ export function createWorkspaceConnectionAtoms(input: {
   ).pipe(Atom.withLabel("mobile:workspace-connection-state"));
   return { environmentsAtom, stateAtom, isReadyAtom };
 }
+=======
+export { createWorkspaceConnectionAtoms } from "@vibecodinger/client-runtime/state/workspace";
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740

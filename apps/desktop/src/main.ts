@@ -38,7 +38,12 @@ import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
 import * as DesktopAppIdentity from "./app/DesktopAppIdentity.ts";
 import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogStore.ts";
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 import * as DesktopLaunchLinks from "./app/DesktopLaunchLinks.ts";
+=======
+import * as DesktopClerk from "./app/DesktopClerk.ts";
+import * as DesktopCustomFrontend from "./app/DesktopCustomFrontend.ts";
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
 import * as DesktopApplicationMenu from "./window/DesktopApplicationMenu.ts";
 import * as DesktopAssets from "./app/DesktopAssets.ts";
@@ -216,6 +221,7 @@ const layerDesktopApplication = Layer.mergeAll(
   DesktopLinuxUrlHandler.layer,
   DesktopCliCommand.layer,
 ).pipe(
+  Layer.provideMerge(DesktopCustomFrontend.layer),
   Layer.provideMerge(layerDesktopSnapShot),
   Layer.provideMerge(
     DesktopUpdates.layer.pipe(

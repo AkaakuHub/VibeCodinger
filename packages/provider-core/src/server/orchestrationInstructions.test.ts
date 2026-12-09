@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS,
   VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   VIBECODINGER_ORCHESTRATION_INSTRUCTIONS,
@@ -68,13 +69,77 @@ describe("T3 device instructions", () => {
     assert.equal(laterRun(true), "Check the login screen.");
 
     // A provider's own guidance reaches a conversation that already had the rest.
+=======
+  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
+  T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  t3AcpPromptWithInstructions,
+  t3OrchestrationPrompt,
+  t3OrchestrationSystemPrompt,
+} from "./orchestrationInstructions.ts";
+
+describe("T3 device instructions", () => {
+  it.each([
+    ["device", "## T3 Code devices"],
+    ["browser", "## T3 Code browser"],
+  ] as const)(
+    "reach OpenCode and Cursor only when the session holds %s access",
+    (tool, heading) => {
+      const prompt = (input: {
+        readonly granted: boolean;
+        readonly orchestrationDelivered: boolean;
+        readonly delivered: boolean;
+      }) =>
+        t3OrchestrationPrompt({
+          prompt: "Check the login screen.",
+          hasT3Mcp: true,
+          hasDeviceTools: tool === "device" && input.granted,
+          hasBrowserTools: tool === "browser" && input.granted,
+          orchestrationDelivered: input.orchestrationDelivered,
+          deviceInstructionsDelivered: tool === "device" && input.delivered,
+          browserInstructionsDelivered: tool === "browser" && input.delivered,
+        });
+      const block =
+        tool === "device"
+          ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
+          : T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim();
+      assert.include(
+        t3OrchestrationSystemPrompt(true, tool === "device", tool === "browser"),
+        block,
+      );
+      assert.notInclude(t3OrchestrationSystemPrompt(true, false, false), heading);
+      assert.isUndefined(t3OrchestrationSystemPrompt(false, true, true));
+
+      assert.include(
+        prompt({ granted: true, orchestrationDelivered: false, delivered: false }),
+        block,
+      );
+      assert.notInclude(
+        prompt({ granted: false, orchestrationDelivered: false, delivered: false }),
+        heading,
+      );
+
+      const late = prompt({ granted: true, orchestrationDelivered: true, delivered: false });
+      assert.include(late, block);
+      assert.notInclude(late, T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim());
+      assert.equal(
+        prompt({ granted: true, orchestrationDelivered: true, delivered: true }),
+        "Check the login screen.",
+      );
+    },
+  );
+
+  it("send a provider's own guidance to a conversation that already had the rest", () => {
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     const providerRun = (providerInstructionsDelivered: boolean) =>
       vcOrchestrationPrompt({
         prompt: "Check the login screen.",
         hasVibeCodingerMcp: true,
         hasDeviceTools: false,
+        hasBrowserTools: false,
         orchestrationDelivered: true,
         deviceInstructionsDelivered: false,
+        browserInstructionsDelivered: false,
         providerInstructions: "Mark awaited shells.",
         providerInstructionsDelivered,
       });
@@ -86,22 +151,66 @@ describe("T3 device instructions", () => {
   it("reach ACP agents again when device access changes mid-thread", () => {
     const state = {
       interactionMode: "default",
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
       hasVibeCodingerMcp: true,
       hasDeviceTools: false,
     } as const;
     const withDevices = vcAcpPromptWithInstructions({
+=======
+      hasT3Mcp: true,
+      hasDeviceTools: false,
+      hasBrowserTools: false,
+    } as const;
+    const withDevices = t3AcpPromptWithInstructions({
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       prompt: "Check the login screen.",
       state: { ...state, hasDeviceTools: true },
       previousState: state,
     });
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
     assert.include(withDevices, VIBECODINGER_DEVICE_TOOL_INSTRUCTIONS);
+=======
+    for (const hasBrowserTools of [false, true]) {
+      const next = { ...state, hasBrowserTools };
+      const text = t3AcpPromptWithInstructions({
+        prompt: "Hi.",
+        state: next,
+        previousState: state,
+      });
+      assert.equal(text.includes("## T3 Code browser"), hasBrowserTools);
+      assert.equal(
+        t3AcpPromptWithInstructions({ prompt: "Again.", state: next, previousState: next }),
+        "Again.",
+      );
+      assert.notInclude(
+        t3AcpPromptWithInstructions({
+          prompt: "No browser.",
+          state,
+          previousState: { ...state, hasBrowserTools: true },
+        }),
+        "## T3 Code browser",
+      );
+    }
+    assert.include(withDevices, T3_CODE_DEVICE_TOOL_INSTRUCTIONS);
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     assert.equal(
       vcAcpPromptWithInstructions({ prompt: "Again.", state, previousState: state }),
       "Again.",
     );
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
     assert.notInclude(
       vcAcpPromptWithInstructions({ prompt: "Hi.", state }),
       "## VibeCodinger devices",
     );
+=======
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "## T3 Code devices");
+    const withProxy = t3AcpPromptWithInstructions({
+      prompt: "Render a chart.",
+      state: { ...state, toolExposure: "deferred-proxy" },
+    });
+    assert.include(withProxy, "including `delegate_task`");
+    assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   });
 });

@@ -4,6 +4,7 @@ import Photos
 import Security
 import UIKit
 import UniformTypeIdentifiers
+import WidgetKit
 
 @ExpoModule("VibeCodingerNativeControls")
 public final class VibeCodingerNativeControlsModule: Module {
@@ -40,12 +41,22 @@ public final class VibeCodingerNativeControlsModule: Module {
     View(VibeCodingerSidebarTabBarView.self) {
       ViewName("SidebarTabBar")
       Events("onSelectionChange", "onCompose")
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1:apps/mobile/modules/vibecodinger-native-controls/ios/VibeCodingerNativeControlsModule.swift
       Prop("tabs") { (view: VibeCodingerSidebarTabBarView, value: [String]) in view.tabs = value }
       Prop("selectedTab") { (view: VibeCodingerSidebarTabBarView, value: String) in view.selectedTab = value }
       Prop("selectedColor") { (view: VibeCodingerSidebarTabBarView, value: UIColor) in view.selectedColor = value }
       Prop("showsCompose") { (view: VibeCodingerSidebarTabBarView, value: Bool) in view.showsCompose = value }
       Prop("compact") { (view: VibeCodingerSidebarTabBarView, value: Bool) in view.compact = value }
       Prop("appearance") { (view: VibeCodingerSidebarTabBarView, value: String) in view.appearance = value }
+=======
+      Prop("tabs") { (view: T3SidebarTabBarView, value: [String]) in view.tabs = value }
+      Prop("selectedTab") { (view: T3SidebarTabBarView, value: String) in view.selectedTab = value }
+      Prop("selectedColor") { (view: T3SidebarTabBarView, value: UIColor) in view.selectedColor = value }
+      Prop("showsCompose") { (view: T3SidebarTabBarView, value: Bool) in view.showsCompose = value }
+      Prop("composeLabel") { (view: T3SidebarTabBarView, value: String) in view.composeLabel = value }
+      Prop("compact") { (view: T3SidebarTabBarView, value: Bool) in view.compact = value }
+      Prop("appearance") { (view: T3SidebarTabBarView, value: String) in view.appearance = value }
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740:apps/mobile/modules/t3-native-controls/ios/T3NativeControlsModule.swift
     }
 
     View(VibeCodingerLayoutMetricsView.self) {
@@ -157,8 +168,19 @@ public final class VibeCodingerNativeControlsModule: Module {
     }.runOnQueue(.main)
 
     // Photos names the asset itself, so iOS ignores the Android display name.
-    AsyncFunction("saveImageToLibrary") { (url: URL, mimeType: String, name: String, promise: Promise) in
-      Self.saveImageToLibrary(url: url, mimeType: mimeType, name: name, promise: promise)
+    AsyncFunction("saveToMediaLibrary") { (url: URL, mimeType: String, name: String, promise: Promise) in
+      Self.saveToMediaLibrary(url: url, mimeType: mimeType, name: name, promise: promise)
+    }
+
+    AsyncFunction("hasInstalledWidget") { (kind: String, promise: Promise) in
+      WidgetCenter.shared.getCurrentConfigurations { result in
+        switch result {
+        case .success(let infos):
+          promise.resolve(infos.contains { $0.kind == kind || $0.kind.hasSuffix(".\(kind)") })
+        case .failure:
+          promise.resolve(true)
+        }
+      }
     }
   }
 
@@ -342,7 +364,8 @@ public final class VibeCodingerNativeControlsModule: Module {
     if imageViewer?.identifier == identifier { imageViewer?.dismiss() }
   }
 
-  private static func saveImageToLibrary(url: URL, mimeType: String, name: String, promise: Promise) {
+  private static func saveToMediaLibrary(url: URL, mimeType: String, name: String, promise: Promise) {
+    let isVideo = mimeType.hasPrefix("video/")
     PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
       guard status == .authorized || status == .limited else {
         promise.reject(NSError(
@@ -356,7 +379,8 @@ public final class VibeCodingerNativeControlsModule: Module {
         let options = PHAssetResourceCreationOptions()
         options.uniformTypeIdentifier = UTType(mimeType: mimeType)?.identifier
         options.originalFilename = name
-        PHAssetCreationRequest.forAsset().addResource(with: .photo, fileURL: url, options: options)
+        PHAssetCreationRequest.forAsset().addResource(
+          with: isVideo ? .video : .photo, fileURL: url, options: options)
       }, completionHandler: { saved, error in
         if saved {
           promise.resolve(nil)
@@ -364,7 +388,7 @@ public final class VibeCodingerNativeControlsModule: Module {
           promise.reject(error ?? NSError(
             domain: "VibeCodingerNativePhotos",
             code: 2,
-            userInfo: [NSLocalizedDescriptionKey: "Photos could not save this image."]
+            userInfo: [NSLocalizedDescriptionKey: isVideo ? "Photos could not save this video." : "Photos could not save this image."]
           ))
         }
       })

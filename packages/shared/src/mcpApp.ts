@@ -251,22 +251,59 @@ export function injectMcpAppCookieBootstrap(html: string): string {
   return `${prefix}${bootstrap}${html.slice(prefix.length)}`;
 }
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 export const MCP_APP_DOCUMENT_MESSAGE = "vibecodinger-mcp-app-document";
 export const MCP_APP_DOCUMENT_MESSAGE_KEY = "vibecodinger";
+=======
+export const MCP_APP_DOCUMENT_MESSAGE = "t3-mcp-app-document";
+export const MCP_APP_DOCUMENT_TIMEOUT_MS = 5_000;
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 
 /**
  * Binds the host bridge to this document rather than to the frame's window, which outlives it.
  * The document's first script hands the host a private port: the host answers only over it, and
  * acts on a message only once this document confirms it is alive.
  */
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 export function injectMcpAppDocumentBootstrap(html: string): string {
   const bootstrap = `<script>(function(){var host=window.parent,port=new MessageChannel(),own=port.port1;own.onmessage=function(event){var data=event.data;if(!data)return;if("alive" in data)own.postMessage({alive:data.alive});else window.dispatchEvent(new MessageEvent("message",{data:data.message,origin:data.origin,source:host}));};host.postMessage({${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE_KEY)}:${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE)}},"*",[port.port2]);})();</script>`;
+=======
+export function injectMcpAppDocumentBootstrap(html: string, proof?: string): string {
+  const bootstrap = `<script>(function(){
+var host=window.parent,channel=new MessageChannel(),port=channel.port1,live=true;
+var post=port.postMessage.bind(port),close=port.close.bind(port);
+// document.open() clears document listeners even when the Document object survives.
+var check=new Event("t3-mcp-app-document-check"),confirmed=false;
+var checkDocument=document.dispatchEvent.bind(document);
+document.addEventListener(check.type,function(event){if(event===check)confirmed=true;},true);
+document.currentScript.remove();
+function stop(){
+  if(!live)return;
+  live=false;
+  post({closed:true});
+  close();
+}
+window.addEventListener("pagehide",function(event){
+  if(event.isTrusted)stop();
+},true);
+port.onmessage=function(event){
+  var data=event.data;
+  if(!live||!data)return;
+  confirmed=false;
+  checkDocument(check);
+  if(!confirmed){stop();return;}
+  if("alive" in data)post({alive:data.alive});
+  else window.dispatchEvent(new MessageEvent("message",{data:data.message,origin:data.origin,source:host}));
+};
+host.postMessage({t3:${JSON.stringify(MCP_APP_DOCUMENT_MESSAGE)},proof:${JSON.stringify(proof ?? null).replace(/</g, "\\u003c")}},"*",[channel.port2]);
+})();</script>`;
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   // Preserve captured CSP ahead of executable code, including this bootstrap.
   const prefix =
-    /^(?:\uFEFF?\s*<!doctype[^>]*>\s*)?(?:<meta http-equiv="Content-Security-Policy" content="[^"]*">)?/i.exec(
+    /^(?:\uFEFF?\s*<!doctype\s+html\s*>\s*)?(?:<meta http-equiv="Content-Security-Policy" content="[^"]*">)?/i.exec(
       html,
     )![0];
-  return `${prefix}${bootstrap}${html.slice(prefix.length)}`;
+  return `${prefix || "<!doctype html>"}${bootstrap}${html.slice(prefix.length)}`;
 }
 
 export function mcpAppAllowAttribute(permissions: McpAppPermissions | undefined): string {

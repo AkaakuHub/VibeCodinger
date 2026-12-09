@@ -27,9 +27,13 @@ export function NotificationSettings() {
       {...searchableSetting("thread-notifications")}
       description={
         permissionMessage ??
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
         gt(
           "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while VibeCodinger is open.",
         )
+=======
+        gt`System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while T3 Code is open.`
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       }
       control={
         <Select
@@ -48,9 +52,7 @@ export function NotificationSettings() {
             if (hasDesktopNotifications(value)) {
               if (typeof Notification === "undefined" || !window.isSecureContext) {
                 setPermissionMessage(
-                  gt(
-                    "Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.",
-                  ),
+                  gt`Notifications need a supported browser over HTTPS, or the desktop app. Sound only is still available.`,
                 );
                 return;
               }
@@ -59,17 +61,13 @@ export function NotificationSettings() {
               setRequesting(false);
               if (permission._tag === "Failure") {
                 setPermissionMessage(
-                  gt(
-                    "Notifications are unavailable in this browser. Sound only is still available.",
-                  ),
+                  gt`Notifications are unavailable in this browser. Sound only is still available.`,
                 );
                 return;
               }
               if (permission.value !== "granted") {
                 setPermissionMessage(
-                  gt(
-                    "Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.",
-                  ),
+                  gt`Allow notifications in your browser or system settings, then choose this option again. Sound only is still available.`,
                 );
                 return;
               }
@@ -77,11 +75,7 @@ export function NotificationSettings() {
             updateSettings({ notificationMode: value });
           }}
         >
-          <SelectTrigger
-            size="sm"
-            className="w-full sm:w-56"
-            aria-label={gt("Thread notifications")}
-          >
+          <SelectTrigger size="sm" className="w-full sm:w-56" aria-label={gt`Thread notifications`}>
             <SelectValue>{m(NOTIFICATION_MODE_LABELS[mode])}</SelectValue>
           </SelectTrigger>
           <SelectPopup align="end" alignItemWithTrigger={false}>

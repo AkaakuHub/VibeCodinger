@@ -364,6 +364,7 @@ fs.readFileSync = (file, ...rest) => {
         );
       }),
   );
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "does not publish an unusable release",
     () =>
@@ -505,4 +506,6 @@ console.log(process.pid, provider.pid);
         assert.notInclude(stdout, orphaned, "the runtime's provider outlived the launcher");
       }),
   );
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 });

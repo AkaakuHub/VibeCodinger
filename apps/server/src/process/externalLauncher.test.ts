@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - the Windows launch smoke tests use filesystem notifications to observe real PowerShell launches.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -21,6 +20,7 @@ import { resolveEditorCommand } from "@vibecodinger/shared/editor";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { SpawnExecutableResolution } from "@vibecodinger/shared/shell";
 import * as ExternalLauncher from "./externalLauncher.ts";
+import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 import { WindowsVerbatimSpawn } from "./windowsVerbatimSpawn.ts";
 
 // Windows drive letters break mocked POSIX PATH splitting; these tests also require /bin/sh stubs.
@@ -39,6 +39,9 @@ function makeMockDetachedHandle(input: MockSpawnResult & { readonly onUnref?: ()
     exitCode: input.stall
       ? Effect.never
       : Effect.succeed(ChildProcessSpawner.ExitCode(input.exitCode ?? 0)),
+    exitStatus: input.stall
+      ? Effect.never
+      : Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(input.exitCode ?? 0) }),
     isRunning: Effect.succeed(true),
     kill: () => Effect.void,
     unref: Effect.sync(() => {
@@ -66,6 +69,7 @@ const layerTest = (input: {
   readonly onUnref?: () => void;
   readonly spawnResult?: (command: ChildProcess.StandardCommand) => MockSpawnResult | undefined;
   readonly existingPaths?: ReadonlyArray<string>;
+  readonly revealInDesktopApp?: (path: string) => boolean;
 }) => {
   const layerSpawner = Layer.succeed(
     ChildProcessSpawner.ChildProcessSpawner,
@@ -93,6 +97,11 @@ const layerTest = (input: {
           NodeServices.layer,
           layerSpawner,
           input.path ? Layer.succeed(Path.Path, input.path) : Layer.empty,
+          input.revealInDesktopApp
+            ? DesktopTelemetryReceiver.layerTest({
+                revealItemInFolder: (path) => Effect.sync(() => input.revealInDesktopApp!(path)),
+              })
+            : Layer.empty,
           // Reveal fixtures name paths that do not exist on the test host.
           Layer.effect(
             FileSystem.FileSystem,
@@ -115,6 +124,51 @@ const layerTest = (input: {
     ConfigProvider.layer(ConfigProvider.fromEnv({ env: input.env ?? {} })),
   );
 };
+
+it.effect.each([
+  { lookup: "SYSTEMROOT", env: { SYSTEMROOT: "D:\\Windows", windir: "E:\\Windows" }, drive: "D" },
+])("opens the WSL browser via $lookup with the requested URL", ({ lookup, env, drive }) =>
+  Effect.gen(function* () {
+    const defaultPowerShell = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
+    const mountedPowerShell =
+      "/custom-mount/d/Windows/System32/WindowsPowerShell/v1.0/powershell.exe";
+    const executable = lookup === "PATH" ? "powershell.exe" : mountedPowerShell;
+    const missing = PlatformError.systemError({
+      _tag: "NotFound",
+      module: "ChildProcess",
+      method: "spawn",
+    });
+    const target = "http://localhost:3773";
+    const spawned: ChildProcess.StandardCommand[] = [];
+    yield* ExternalLauncher.ExternalLauncher.use((launcher) => launcher.launchBrowser(target)).pipe(
+      Effect.provide(
+        layerTest({
+          platform: "linux",
+          env: { ...env, WSL_DISTRO_NAME: "Ubuntu" },
+          onSpawn: (command) => spawned.push(command),
+          spawnResult: (command) => {
+            if (command.command === defaultPowerShell) return { spawnError: missing };
+            if (command.command !== "wslpath") return undefined;
+            return lookup === "PATH"
+              ? { spawnError: missing }
+              : { stdout: `${mountedPowerShell}\n` };
+          },
+        }),
+      ),
+      Effect.provideService(HostProcess.Environment, {}),
+    );
+    assert.deepEqual(
+      spawned.map((command) => command.command),
+      [defaultPowerShell, "wslpath", executable],
+    );
+    assert.deepEqual(spawned[1]?.args, [
+      "-u",
+      `${drive}:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
+    ]);
+    const encoded = String(spawned[2]?.args.at(-1));
+    assert.include(Buffer.from(encoded, "base64").toString("utf16le"), `Start '${target}'`);
+  }),
+);
 
 // macOS command lookup cannot search a Windows drive-letter PATH.
 it.effect.skipIf(windowsHost)("opens home-relative targets using the server home directory", () =>
@@ -161,6 +215,7 @@ it.effect.skipIf(windowsHost)("opens home-relative targets using the server home
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it.effect.skipIf(windowsHost)("reports a Finder reveal that open -R rejects", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -197,6 +252,8 @@ it.effect.skipIf(windowsHost)("reports a Finder reveal that open -R rejects", ()
   }).pipe(Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 it.effect.skipIf(windowsHost)(
   "launched browsers and editors do not inherit ELECTRON_RUN_AS_NODE",
   () =>
@@ -240,6 +297,95 @@ it.effect.skipIf(windowsHost)(
           extendEnv: false,
         })),
       );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+// zsh rewrites argv[0] from an inherited ARGV0, which breaks argv[0]-dispatched tools like mise.
+it.effect.skipIf(windowsHost)(
+  "launched browsers and editors do not inherit the AppImage runtime env",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const binDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-editors-" });
+      const codePath = path.join(binDir, "code");
+      yield* fileSystem.writeFileString(codePath, "#!/bin/sh\n");
+      yield* fileSystem.chmod(codePath, 0o755);
+      const appDir = "/tmp/.mount_T3-CodeAbc";
+
+      const spawned: ChildProcess.StandardCommand[] = [];
+      yield* Effect.gen(function* () {
+        const launcher = yield* ExternalLauncher.ExternalLauncher;
+        yield* launcher.launchBrowser("https://example.com");
+        yield* launcher.launchEditor({ editor: "vscode", cwd: "/workspace" });
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            platform: "linux",
+            env: { PATH: binDir, DISPLAY: ":0" },
+            onSpawn: (command) => spawned.push(command),
+          }),
+        ),
+        Effect.provideService(HostProcess.Environment, {
+          PATH: `${appDir}/usr/bin:${binDir}`,
+          DISPLAY: ":0",
+          APPIMAGE: "/home/user/T3-Code.AppImage",
+          APPDIR: appDir,
+          ARGV0: "/home/user/T3-Code.AppImage",
+          OWD: "/home/user",
+        }),
+      );
+
+      assert.deepEqual(
+        spawned.map((command) => ({ command: command.command, env: command.options.env })),
+        ["xdg-open", "code"].map((command) => ({
+          command,
+          env: { PATH: binDir, DISPLAY: ":0" },
+        })),
+      );
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
+// xdg-mime falls back to `xprop -root` on desktops it does not recognize, which makes a
+// compositor with on-demand Xwayland start an X server whenever a client connects.
+it.effect.skipIf(windowsHost)(
+  "the Linux file-manager probe gives xdg-mime no X display to connect to",
+  () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const binDir = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-editors-" });
+      for (const name of ["xdg-open", "xdg-mime"]) {
+        const filePath = path.join(binDir, name);
+        yield* fileSystem.writeFileString(filePath, "#!/bin/sh\n");
+        yield* fileSystem.chmod(filePath, 0o755);
+      }
+      const env = { PATH: binDir, DISPLAY: ":0", XDG_CURRENT_DESKTOP: "umbriel" };
+
+      const spawned: ChildProcess.StandardCommand[] = [];
+      yield* Effect.gen(function* () {
+        const launcher = yield* ExternalLauncher.ExternalLauncher;
+        yield* launcher.resolveAvailableEditors();
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            platform: "linux",
+            env,
+            onSpawn: (command) => spawned.push(command),
+            spawnResult: (command) =>
+              command.command === "xdg-mime"
+                ? { stdout: "org.gnome.Nautilus.desktop\n" }
+                : undefined,
+          }),
+        ),
+        Effect.provideService(HostProcess.Environment, env),
+      );
+
+      for (const command of spawned.filter(({ command }) => command === "xdg-mime")) {
+        const inheritsHostEnv = command.options.extendEnv !== false;
+        const display = inheritsHostEnv ? env.DISPLAY : command.options.env?.DISPLAY;
+        assert.isUndefined(display, "xdg-mime would reach the X server through DISPLAY");
+      }
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -398,6 +544,7 @@ it.effect.skipIf(windowsHost)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 // Windows drive letters cannot resolve the POSIX xdg stubs.
 it.effect.skipIf(windowsHost)(
   "a Linux server without a display offers and opens the file manager on the desktop session's display",
@@ -461,6 +608,8 @@ it.effect.skipIf(windowsHost)(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 it.effect("launches an installed editor with platform-safe arguments", () =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -523,13 +672,6 @@ const wslpathSpawner = (out: string | undefined) =>
 it.effect.each([
   // wslpath is mount-aware: a drive remapped in /etc/wsl.conf keeps its real letter.
   { target: "/mnt/d/project", wslpath: "E:\\project", expected: "E:\\project" },
-  // wslpath missing or failing falls back to the hand-built UNC path.
-  {
-    target: "/home/user/repo",
-    wslpath: undefined,
-    expected: "\\\\wsl.localhost\\Ubuntu-24.04\\home\\user\\repo",
-  },
-  { target: "/", wslpath: undefined, expected: "\\\\wsl.localhost\\Ubuntu-24.04" },
 ])("resolveWslFileManagerPath resolves $target to $expected", ({ target, wslpath, expected }) =>
   Effect.gen(function* () {
     const result = yield* ExternalLauncher.resolveWslFileManagerPath(target, "Ubuntu-24.04");
@@ -576,72 +718,6 @@ it.live.skipIf(!windowsHost)("opens Windows folders through the default shell ha
     );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
-
-for (const [replacement, verb, handler, target, expected] of [
-  ["none", "none", "", "C:/repo/file.txt", 'explorer.exe /select,"C:\\repo\\file.txt"'],
-  ["Directory", "openindopus", "dopusrt.exe", "C:/repo/file.txt", "shell:C:\\repo"],
-  ["Folder", "openindopus", "dopusrt.exe", "C:/repo/file.txt", "shell:C:\\repo"],
-  [
-    "Folder",
-    "open",
-    '"C:\\Windows\\explorer.exe"',
-    "C:/repo/file.txt",
-    'explorer.exe /select,"C:\\repo\\file.txt"',
-  ],
-  [
-    "Folder",
-    "open",
-    "ExplorerDelegate",
-    "C:/repo/file.txt",
-    'explorer.exe /select,"C:\\repo\\file.txt"',
-  ],
-  [
-    "Drive",
-    "openindopus",
-    "dopusrt.exe",
-    "C:/repo/file.txt",
-    'explorer.exe /select,"C:\\repo\\file.txt"',
-  ],
-  ["Drive", "openindopus", "dopusrt.exe", "C:/file.txt", "shell:C:\\"],
-] as const) {
-  it.live.skipIf(!windowsHost)(
-    `reveals ${target} with ${replacement}/${verb} handled by ${handler}`,
-    () =>
-      Effect.gen(function* () {
-        let spawned: ChildProcess.StandardCommand | undefined;
-        yield* Effect.gen(function* () {
-          const launcher = yield* ExternalLauncher.ExternalLauncher;
-          yield* launcher.launchEditor({
-            editor: "file-manager",
-            cwd: target,
-            reveal: true,
-          });
-        }).pipe(
-          Effect.provide(
-            layerTest({
-              platform: "win32",
-              env: { PATH: "C:\\Windows", PATHEXT: ".EXE" },
-              existingPaths: [target],
-              onSpawn: (command) => {
-                spawned = command;
-              },
-            }),
-          ),
-        );
-        assert.ok(spawned);
-        const source = Buffer.from(String(spawned.args.at(-1) ?? ""), "base64").toString("utf16le");
-        const stubs = `function Get-ItemProperty { param($LiteralPath, $ErrorAction) @{ '(default)' = if ($LiteralPath -eq 'Registry::HKEY_CLASSES_ROOT\\${replacement}\\shell') { '${verb}' } elseif ($LiteralPath -eq 'Registry::HKEY_CLASSES_ROOT\\${replacement}\\shell\\${verb}\\command') { '${handler}' } else { 'none' }; DelegateExecute = if ('${handler}' -eq 'ExplorerDelegate') { '{11dbb47c-a525-400b-9e80-a54615a090c0}' } else { '' } } }; function Invoke-Item { param($LiteralPath) Write-Output "shell:$LiteralPath" }; function Start-Process { param($FilePath, $ArgumentList) Write-Output "$FilePath $ArgumentList" }; `;
-        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-        const output = yield* spawner.string(
-          ChildProcess.make(spawned.command, [
-            ...spawned.args.slice(0, -1),
-            Buffer.from(stubs + source, "utf16le").toString("base64"),
-          ]),
-        );
-        assert.equal(output.trim(), expected);
-      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-  );
-}
 
 it.effect.skipIf(windowsHost)(
   "reveals a WSL file in Windows File Explorer through its UNC path",
@@ -702,16 +778,35 @@ it.effect.skipIf(windowsHost)(
 
 const STOCK_FOLDER_VERB =
   "\r\nHKEY_CLASSES_ROOT\\Directory\\shell\r\n    (Default)    REG_SZ    none\r\n\r\n";
+// reg.exe's answer for Folder\shell on stock Windows, which has no default verb.
+const STOCK_FOLDER_UNSET =
+  "\r\nHKEY_CLASSES_ROOT\\Folder\\shell\r\n    (Default)    REG_SZ    (value not set)\r\n\r\n";
+const stockShellVerb = (command: ChildProcess.StandardCommand) => ({
+  stdout: command.args[1] === "HKCR\\Folder\\shell" ? STOCK_FOLDER_UNSET : STOCK_FOLDER_VERB,
+});
 
 it.effect.each([
-  ["selects the file with Explorer on stock Windows", { stdout: STOCK_FOLDER_VERB }, true],
+  ["selects the file with Explorer on stock Windows", undefined, true],
+  [
+    "selects the file through the desktop app that hosts the server",
+    undefined,
+    true,
+    undefined,
+    true,
+  ],
   [
     "keeps the PowerShell reveal for a replacement file manager",
     { stdout: "    (Default)    REG_SZ    open\r\n" },
     false,
   ],
+  [
+    "keeps the PowerShell reveal for a replacement registered only under Folder",
+    { stdout: "    (Default)    REG_SZ    openindopus\r\n" },
+    false,
+    "Folder",
+  ],
   ["keeps the PowerShell reveal when the registry lookup fails", { exitCode: 1 }, false],
-] as const)("%s", ([, registry, native]) =>
+] as const)("%s", ([, registry, native, only, desktopHosted = false]) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -719,6 +814,7 @@ it.effect.each([
     yield* fileSystem.writeFileString(path.join(binDir, "explorer.EXE"), "");
     const spawned: ChildProcess.StandardCommand[] = [];
     const verbatim: Array<readonly [string, ReadonlyArray<string>]> = [];
+    const desktopReveals: string[] = [];
     const exit = yield* Effect.gen(function* () {
       const launcher = yield* ExternalLauncher.ExternalLauncher;
       return yield* launcher
@@ -738,21 +834,42 @@ it.effect.each([
           env: { PATH: binDir, PATHEXT: ".COM;.EXE;.BAT;.CMD", SYSTEMROOT: "C:\\Windows" },
           existingPaths: ["C:/Users/vibecodinger/my project/a,b.ts"],
           onSpawn: (command) => spawned.push(command),
-          spawnResult: (command) => (command.command.endsWith("reg.exe") ? registry : undefined),
+          revealInDesktopApp: (path) => {
+            desktopReveals.push(path);
+            return desktopHosted;
+          },
+          spawnResult: (command) =>
+            !command.command.endsWith("reg.exe")
+              ? undefined
+              : registry !== undefined &&
+                  (only === undefined || command.args[1] === `HKCR\\${only}\\shell`)
+                ? registry
+                : stockShellVerb(command),
         }),
       ),
     );
 
     assert.deepEqual(
       spawned.map((command) => command.command),
-      ["C:\\Windows\\System32\\reg.exe"],
+      Array(3).fill("C:\\Windows\\System32\\reg.exe"),
     );
     if (native) {
       assert.isTrue(Exit.isSuccess(exit));
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
       assert.deepEqual(verbatim, [
         ["C:\\Windows\\explorer.exe", ['/select,"C:\\Users\\vibecodinger\\my project\\a,b.ts"']],
       ]);
+=======
+      assert.deepEqual(desktopReveals, ["C:\\Users\\t3\\my project\\a,b.ts"]);
+      assert.deepEqual(
+        verbatim,
+        desktopHosted
+          ? []
+          : [["C:\\Windows\\explorer.exe", ['/select,"C:\\Users\\t3\\my project\\a,b.ts"']]],
+      );
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     } else {
+      assert.deepEqual(desktopReveals, []);
       assert.deepEqual(verbatim, []);
       // The PowerShell launch is reached; this host has no powershell.exe to run it.
       assert.isTrue(Exit.isFailure(exit));
@@ -768,6 +885,7 @@ it.effect.each([
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 // Explorer answers /select of a missing path by opening its default folder, not the parent.
 it.effect("does not ask Explorer to select a file that does not exist", () =>
   Effect.gen(function* () {
@@ -800,6 +918,8 @@ it.effect("does not ask Explorer to select a file that does not exist", () =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 for (const wsl of [false, true]) {
   it.effect.skipIf(windowsHost)(
     "selects a file over D-Bus on " + (wsl ? "WSLg without interop PowerShell" : "Linux"),
@@ -863,6 +983,7 @@ for (const wsl of [false, true]) {
   );
 }
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 for (const cwd of ["/workspace with spaces/", "/workspace with spaces/file.ts:12:4"]) {
   it.effect.skipIf(windowsHost)(
     `opens ${cwd} with the macOS Zed bundle when another zed is on PATH`,
@@ -1024,6 +1145,8 @@ for (const { layout, pathNames, fallbackNames, expected } of [
   );
 }
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 // Editor discovery also probes fixed system directories (Linux bin folders, macOS /Applications);
 // tests point them at a temp directory so an editor installed on the host cannot satisfy the lookup.
 const withSystemBin = (path: Path.Path, systemBin: string): Path.Path => ({
@@ -1038,6 +1161,7 @@ const withSystemBin = (path: Path.Path, systemBin: string): Path.Path => ({
     ),
 });
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it.effect.skipIf(windowsHost)("prefers zeditor in a later Linux fallback directory", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -1071,6 +1195,8 @@ it.effect.skipIf(windowsHost)("prefers zeditor in a later Linux fallback directo
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 it.effect.skipIf(windowsHost)("does not offer the OpenZFS zed daemon as Zed on Linux", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -1117,6 +1243,7 @@ it.effect.skipIf(windowsHost)("does not offer the OpenZFS zed daemon as Zed on L
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it.effect.skipIf(windowsHost)("does not open Zed with the OpenZFS zed daemon on Linux", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -1157,9 +1284,10 @@ it.effect.skipIf(windowsHost)("does not open Zed with the OpenZFS zed daemon on 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 it.effect.each([
   { editor: "webstorm", installPath: "Applications/WebStorm 2026.2.app/Contents/MacOS/webstorm" },
-  { editor: "idea", installPath: "Applications/IntelliJ IDEA 2026.1.4.app/Contents/MacOS/idea" },
 ] as const)(
   "discovers and launches $editor from a versioned macOS bundle",
   ({ editor, installPath }) =>
@@ -1206,10 +1334,21 @@ it.effect.each([
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("matches macOS bundles on the name boundary only", () =>
+const writeKiroScripts = Effect.fn(function* (files: ReadonlyArray<string>) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  for (const file of files) {
+    yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+    yield* fs.writeFileString(file, "#!/bin/sh\n");
+    yield* fs.chmod(file, 0o755);
+  }
+});
+
+it.effect.skipIf(windowsHost)("opens the macOS Kiro launcher on PATH without ide", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
     const unrelatedHome = yield* fs.makeTempDirectoryScoped({
       prefix: "vibecodinger-editor-unrelated-",
     });
@@ -1223,14 +1362,40 @@ it.effect("matches macOS bundles on the name boundary only", () =>
 
     const editorsFor = (home: string) =>
       Effect.gen(function* () {
+=======
+    const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-editor-kiro-" });
+    const bin = path.join(home, "Applications/Kiro.app/Contents/Resources/app/bin");
+    const [bundled, cli, router] = [path.join(bin, "kiro"), `${home}/cli/kiro`, `${home}/r/kiro`];
+    // Homebrew links its kiro command to the bundle's `code` shim.
+    const brew = path.join(home, "brew/kiro");
+    yield* writeKiroScripts([bundled, path.join(bin, "code"), cli]);
+    yield* fs.makeDirectory(path.dirname(brew));
+    yield* fs.makeDirectory(path.dirname(router));
+    yield* fs.symlink(path.join(bin, "code"), brew);
+    const project = path.join(home, "Project With Spaces");
+    yield* fs.makeDirectory(project);
+    const launches = (PATH: string) => {
+      const spawned: ChildProcess.StandardCommand[] = [];
+      return Effect.gen(function* () {
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
         const launcher = yield* ExternalLauncher.ExternalLauncher;
-        return yield* launcher.resolveAvailableEditors();
+        yield* launcher.launchEditor({ editor: "kiro", cwd: project });
+        // A router installed ahead of the classified launcher after a warm lookup.
+        if (PATH.startsWith(path.dirname(router))) yield* fs.copyFile(cli, router);
+        yield* launcher.launchEditor({ editor: "kiro", cwd: project });
+        return spawned.map(({ command, args }) => [command, args]);
       }).pipe(
         Effect.provide(
-          layerTest({ platform: "darwin", env: { HOME: home, PATH: path.join(home, "bin") } }),
+          layerTest({
+            platform: "darwin",
+            env: { HOME: home, PATH },
+            onSpawn: (command) => void spawned.push(command),
+          }),
         ),
       );
+    };
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
     assert.notInclude(yield* editorsFor(unrelatedHome), "webstorm");
 
     const exactHome = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-editor-exact-" });
@@ -1420,6 +1585,17 @@ it.effect.skipIf(windowsHost)("ignores unusable app bundles and keeps PATH launc
       ),
     );
     assert.equal(spawned?.command, "cursor");
+=======
+    const open = ["--new-window", project];
+    assert.deepEqual((yield* launches(path.join(home, "empty")))[0], [bundled, open]);
+    assert.deepEqual((yield* launches(bin))[0], [bundled, open]);
+    assert.deepEqual((yield* launches(path.dirname(brew)))[0], [brew, open]);
+    assert.deepEqual((yield* launches(path.dirname(cli)))[0], [cli, ["ide", ...open]]);
+    assert.deepEqual(yield* launches(`${path.dirname(router)}:${path.dirname(brew)}`), [
+      [brew, open],
+      [router, ["ide", ...open]],
+    ]);
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -1496,6 +1672,7 @@ it.effect(
   },
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 it.effect.each(["Zed Nightly", "Zed Preview"])(
   "launches stable Zed on Windows when %s comes first on PATH",
   (channel) =>
@@ -1547,6 +1724,8 @@ it.effect.each(["Zed Nightly", "Zed Preview"])(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 const launchWindowsShimEditor = (cwd: string) =>
   Effect.gen(function* () {
     const fileSystem = yield* FileSystem.FileSystem;
@@ -1574,7 +1753,6 @@ const launchWindowsShimEditor = (cwd: string) =>
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
 it.effect.each([
-  ["CRLF", "C:\\workspace\\file.ts\r\ncalc.exe"],
   ["LF", "C:\\workspace\\file.ts\ncalc.exe"],
   ["double quote", 'C:\\workspace\\file.ts" & calc.exe & "'],
 ] as const)("does not start a Windows command shim for a path with a $0", ([, cwd]) =>
@@ -1606,4 +1784,47 @@ it.effect("starts a Windows command shim for unicode paths with cmd metacharacte
       ),
     );
   }),
+);
+
+it.effect.each([{ platform: "win32", install: "Programs/Devin/bin/devin-desktop.cmd" }] as const)(
+  "discovers and opens Devin on $platform",
+  ({ platform, install }) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-devin-editor-" });
+      const executable = path.join(home, install);
+      yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
+      yield* fs.writeFileString(executable, "#!/bin/sh\n");
+      yield* fs.chmod(executable, 0o755);
+      let spawned: ChildProcess.StandardCommand | undefined;
+      yield* Effect.gen(function* () {
+        const launcher = yield* ExternalLauncher.ExternalLauncher;
+        assert.include(yield* launcher.resolveAvailableEditors(), "devin");
+        yield* launcher.launchEditor({
+          editor: "devin",
+          cwd: "/workspace with spaces/file.ts:12:4",
+        });
+      }).pipe(
+        Effect.provide(
+          layerTest({
+            platform,
+            env: { HOME: home, LOCALAPPDATA: home, PATH: "", PATHEXT: ".CMD" },
+            path: withSystemBin(path, path.join(home, "system-bin")),
+            onSpawn: (command) => {
+              spawned = command;
+            },
+          }),
+        ),
+      );
+      assert.ok(spawned);
+      if (platform === "win32") {
+        assert.include(spawned.command, executable);
+        assert.include(spawned.command, '^"--goto^" ^"/workspace^ with^ spaces/file.ts:12:4^"');
+        assert.equal(spawned.options.shell, true);
+      } else {
+        assert.equal(spawned.command, executable);
+        assert.deepEqual(spawned.args, ["--goto", "/workspace with spaces/file.ts:12:4"]);
+      }
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

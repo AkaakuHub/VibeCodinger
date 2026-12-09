@@ -1,5 +1,4 @@
 import {
-  ProviderDriverKind,
   ProviderSessionId,
   ProviderThreadId,
   ThreadId,
@@ -190,6 +189,7 @@ describe("McpAppRequests", () => {
     }).pipe(Effect.provide(makeLayer({ item: appItem({ vibeCodingerMcpApp: app }), mcpApps }))),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("reports a provider whose process has stopped as a stopped session", () =>
     Effect.gen(function* () {
       const requests = yield* McpAppRequests.McpAppRequests;
@@ -215,6 +215,8 @@ describe("McpAppRequests", () => {
     ),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("keeps each app's latest model context, without a live session", () =>
     Effect.gen(function* () {
       const requests = yield* McpAppRequests.McpAppRequests;

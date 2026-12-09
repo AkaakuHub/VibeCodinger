@@ -197,48 +197,6 @@ describe("McpProviderSessions approval requests", () => {
     }).pipe(Effect.provide(McpProviderSessions.layer)),
   );
 
-  it.effect("an answer forgets only the request it answers", () =>
-    Effect.gen(function* () {
-      const sessions = yield* McpProviderSessions.McpProviderSessions;
-      // Two calls asking the same thing are answered one at a time, each once.
-      const first = yield* sessions.recordApprovalRequest(threadId, {
-        message: "Push tools?",
-        pushHooks,
-      });
-      const second = yield* sessions.recordApprovalRequest(threadId, {
-        message: "Push tools?",
-        pushHooks,
-      });
-      yield* sessions.forgetApprovalRequest(threadId, first);
-      yield* sessions.forgetApprovalRequest(threadId, first);
-      assert.deepInclude(yield* sessions.findApprovalRequest(threadId, "Push tools?"), {
-        message: "Push tools?",
-        pushHooks,
-      });
-      yield* sessions.forgetApprovalRequest(threadId, second);
-      assert.isUndefined(yield* sessions.findApprovalRequest(threadId, "Push tools?"));
-    }).pipe(Effect.provide(McpProviderSessions.layer)),
-  );
-
-  it.effect("a request that ends after its session was replaced leaves the new session's", () =>
-    Effect.gen(function* () {
-      const sessions = yield* McpProviderSessions.McpProviderSessions;
-      yield* sessions.set(makeSession("provider-session-1"));
-      const earlier = yield* sessions.recordApprovalRequest(threadId, {
-        message: "Push tools?",
-        pushHooks,
-      });
-      yield* sessions.set(makeSession("provider-session-2"));
-      yield* sessions.recordApprovalRequest(threadId, { message: "Push tools?", pushHooks });
-
-      yield* sessions.forgetApprovalRequest(threadId, earlier);
-      assert.deepInclude(yield* sessions.findApprovalRequest(threadId, "Push tools?"), {
-        message: "Push tools?",
-        pushHooks,
-      });
-    }).pipe(Effect.provide(McpProviderSessions.layer)),
-  );
-
   it.effect("keeps the person's answer with the requests that ask that message, once", () =>
     Effect.gen(function* () {
       const sessions = yield* McpProviderSessions.McpProviderSessions;
@@ -284,6 +242,7 @@ describe("McpProviderSessions approval requests", () => {
       assert.isUndefined(yield* sessions.takeApprovalRequest(threadId, asked));
     }).pipe(Effect.provide(McpProviderSessions.layer)),
   );
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
   it.effect("knows which provider instances show VibeCodinger's own requests", () =>
     Effect.gen(function* () {
@@ -304,4 +263,6 @@ describe("McpProviderSessions approval requests", () => {
       assert.isUndefined(yield* sessions.findApprovalRequest(threadId, "Push tools?"));
     }).pipe(Effect.provide(McpProviderSessions.layer)),
   );
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 });

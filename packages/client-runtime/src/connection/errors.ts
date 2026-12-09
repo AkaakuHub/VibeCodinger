@@ -20,9 +20,7 @@ import {
 export function profileMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "configuration",
-    ...translatableDetail(
-      msg("Connection profile {connectionId} is unavailable.", { connectionId }),
-    ),
+    ...translatableDetail(msg`Connection profile ${{ connectionId }} is unavailable.`),
     hop: "device",
   });
 }
@@ -30,9 +28,7 @@ export function profileMissingError(connectionId: string): ConnectionBlockedErro
 export function credentialMissingError(connectionId: string): ConnectionBlockedError {
   return new ConnectionBlockedError({
     reason: "authentication",
-    ...translatableDetail(
-      msg("Connection credential {connectionId} is unavailable.", { connectionId }),
-    ),
+    ...translatableDetail(msg`Connection credential ${{ connectionId }} is unavailable.`),
     hop: "device",
   });
 }
@@ -54,10 +50,14 @@ export function environmentMismatchError(input: {
   return new ConnectionBlockedError({
     reason: "configuration",
     ...translatableDetail(
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
       msg(
         "This address now runs a different VibeCodinger install ({actual}, not {expected}). Remove this connection and add it again.",
         { actual: input.actual, expected: input.expected },
       ),
+=======
+      msg`This address now runs a different T3 Code install (${{ actual: input.actual }}, not ${{ expected: input.expected }}). Remove this connection and add it again.`,
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     ),
   });
 }
@@ -120,12 +120,25 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
       });
     case "RelayEnvironmentLinkProofInvalidError":
     case "RelayEnvironmentLinkLimitExceededError":
+    case "RelayHostRequestInvalidError":
+    case "RelayHostRequestNotFoundError":
+    case "RelayHostRequestConflictError":
+    case "RelayHostRequestRateLimitedError":
       return new ConnectionBlockedError({
         reason: "permission",
         detail,
         i18nMessage,
         traceId,
         hop: "relay",
+      });
+    case "RelayAgentActivityPublishRateLimitedError":
+      return new ConnectionTransientError({
+        reason: "relay-unavailable",
+        detail,
+        i18nMessage,
+        traceId,
+        hop: "relay",
+        httpStatus: 429,
       });
     case "RelayEnvironmentEndpointTimedOutError":
       return new ConnectionTransientError({

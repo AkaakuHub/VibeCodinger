@@ -52,3 +52,41 @@ export const MCP_APPS: readonly McpApp[] = [
 ];
 
 export const OTHER_MCP_APP_STEPS = [msg("Add a remote MCP server with OAuth.")] as const;
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
+=======
+
+/**
+ * The primary button for `app`: its label, the https page it opens, and what it copies first.
+ * Null for apps set up with commands. It never copies the approval code.
+ */
+export function mcpHandoffAction(app: McpApp, mcpUrl: string, resolve: MessageResolver = m) {
+  const { handoff } = app;
+  switch (handoff.kind) {
+    case "open":
+      return {
+        label: resolve(msg`Open in ${{ app: app.name }}`),
+        link: handoff.link(mcpUrl),
+        appLink: null,
+        copy: null,
+      };
+    case "copy-url":
+      return {
+        label: resolve(msg`Copy URL and open ${{ app: app.name }}`),
+        link: handoff.link,
+        appLink: null,
+        copy: { text: mcpUrl, title: resolve(msg("URL copied")) },
+      };
+    case "copy-message": {
+      const message = handoff.message(mcpUrl);
+      return {
+        label: resolve(msg`Copy message and open ${{ app: app.name }}`),
+        link: handoff.link,
+        appLink: handoff.appLink?.(message) ?? null,
+        copy: { text: message, title: resolve(msg("Message copied")) },
+      };
+    }
+    case "commands":
+      return null;
+  }
+}
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740

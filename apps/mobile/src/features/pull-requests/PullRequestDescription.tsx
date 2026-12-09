@@ -1,3 +1,4 @@
+import { mediaReferenceFileName } from "@vibecodinger/client-runtime/media-reference";
 import { splitPullRequestBody } from "@vibecodinger/client-runtime/pull-request-markdown";
 import {
   PullRequestImageAttachment,
@@ -57,7 +58,7 @@ export function PullRequestDescription(props: {
     .map((attachment) => {
       return {
         ...pullRequestImageSource(attachment.uri, mediaContext),
-        name: new URL(attachment.uri).pathname.split("/").pop() || gt("Image"),
+        name: mediaReferenceFileName({ kind: "url", url: attachment.uri }) || gt`Image`,
       };
     });
   const canCollapse = collapse !== undefined && bodyHeight > COLLAPSED_HEIGHT;
@@ -125,9 +126,7 @@ export function PullRequestDescription(props: {
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
-                accessibilityLabel={
-                  expanded ? gt("Collapse description") : gt("Expand description")
-                }
+                accessibilityLabel={expanded ? gt`Collapse description` : gt`Expand description`}
                 onPress={() => {
                   if (expanded) collapse.onCollapse();
                   collapse.onExpandedChange(!expanded);
@@ -139,8 +138,13 @@ export function PullRequestDescription(props: {
                 }
                 className="min-h-11 flex-row items-center justify-center gap-1 py-2 active:opacity-70"
               >
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
                 <Text className="text-xs font-vc-medium text-foreground">
                   {expanded ? gt("Show less") : gt("Show more")}
+=======
+                <Text className="text-xs font-t3-medium text-foreground">
+                  {expanded ? gt`Show less` : gt`Show more`}
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
                 </Text>
                 <SymbolView
                   name={expanded ? "chevron.up" : "chevron.down"}

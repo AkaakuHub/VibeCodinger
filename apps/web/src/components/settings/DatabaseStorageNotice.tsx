@@ -78,15 +78,13 @@ export function DatabaseStorageNotice({
     }));
   if (visible.length === 0) return null;
   return (
-    <SettingsSection id="storage-database" title={gt("Database")}>
+    <SettingsSection id="storage-database" title={gt`Database`}>
       <SettingsRow
-        title={gt("Reclaim freed database space")}
+        title={gt`Reclaim freed database space`}
         description={
           visible.every((recommendation) => recommendation.reclaimable)
-            ? gt("These databases still hold space freed by history cleanup.")
-            : gt(
-                "These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.",
-              )
+            ? gt`These databases still hold space freed by history cleanup.`
+            : gt`These databases still hold space freed by history cleanup. Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment.`
         }
       />
       {visible.map(({ environmentId, status, label, reclaimable }) => {
@@ -110,10 +108,7 @@ export function DatabaseStorageNotice({
         ) : (
           <SettingsRow
             key={environmentId}
-            title={gt("{amount} on {environment}", {
-              amount: formatGiB(status.reclaimableBytes),
-              environment: label,
-            })}
+            title={gt`${{ amount: formatGiB(status.reclaimableBytes) }} on ${{ environment: label }}`}
             description={<code className="select-text break-all">{status.compactCommand}</code>}
             control={
               <div className="flex flex-wrap items-center gap-1.5">
@@ -160,10 +155,15 @@ function ReclaimRow({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
         title: gt("Reclaiming {amount} on {environment}", { amount, environment: label }),
         description: gt("VibeCodinger there restarts and is back in about {minutes} min.", {
           minutes,
         }),
+=======
+        title: gt`Reclaiming ${{ amount }} on ${{ environment: label }}`,
+        description: gt`T3 Code there restarts and is back in about ${{ minutes }} min.`,
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       });
       return;
     }
@@ -172,22 +172,27 @@ function ReclaimRow({
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: gt("Could not reclaim space on {environment}", { environment: label }),
+      title: gt`Could not reclaim space on ${{ environment: label }}`,
       description:
         error instanceof Error
           ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt("An error occurred."),
+          : gt`An error occurred.`,
     });
   };
   return (
     <SettingsRow
-      title={gt("{amount} on {environment}", { amount, environment: label })}
+      title={gt`${{ amount }} on ${{ environment: label }}`}
       description={
         status.reclaimFailure === undefined
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
           ? gt("Restarts VibeCodinger there. It will be offline for about {minutes} min.", {
               minutes,
             })
           : gt("The last attempt failed: {reason}", { reason: status.reclaimFailure })
+=======
+          ? gt`Restarts T3 Code there. It will be offline for about ${{ minutes }} min.`
+          : gt`The last attempt failed: ${{ reason: status.reclaimFailure }}`
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       }
       control={
         <div className="flex flex-wrap items-center gap-1.5">
@@ -197,7 +202,7 @@ function ReclaimRow({
             disabled={restarting}
             onClick={() => setConfirming(true)}
           >
-            {restarting ? gt("Restarting…") : gt("Reclaim")}
+            {restarting ? gt`Restarting…` : gt`Reclaim`}
           </Button>
           {dismiss}
           <AlertDialog open={confirming} onOpenChange={setConfirming}>

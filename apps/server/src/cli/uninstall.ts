@@ -17,6 +17,7 @@ import {
   findPosixLauncher,
   generatedWindowsShimTarget,
   isVersionExecutable,
+  launcherOwnsVersionsDir,
   pinnedRuntimeVersionsDir,
   readPosixLauncherTarget,
   resolveLauncherPath,
@@ -39,6 +40,8 @@ export class CliUninstallError extends Schema.TaggedError<CliUninstallError>()(
 export interface UninstallPlan {
   readonly service: boolean;
   readonly otherHomeService: string | undefined;
+  /** The unit of an installed service whose T3 home could not be read. */
+  readonly unknownHomeService: string | undefined;
   readonly versionsDir: string;
   readonly launchers: ReadonlyArray<string>;
   readonly runtimeDir: string | undefined;
@@ -127,10 +130,45 @@ export const findRecordedLaunchers = Effect.fn("cli.uninstall.find_recorded_laun
   return owned;
 });
 
+/**
+ * The `t3` launchers in the install bin dir and on PATH that point into this home's
+ * runtime/versions. Installs from before launchers were recorded left them unrecorded.
+ */
+const findUnrecordedLaunchers = Effect.fn("cli.uninstall.find_unrecorded_launchers")(function* (
+  versionsDir: string,
+) {
+  const path = yield* Path.Path;
+  const platform = yield* HostProcess.Platform;
+  const environment = yield* HostProcess.Environment;
+  const home = yield* HostProcess.HomeDirectory;
+  const candidates = [
+    // Resolved as `t3 install` resolves it.
+    path.resolve(environment["T3CODE_INSTALL_BIN_DIR"]?.trim() || path.join(home, ".local", "bin")),
+    // A relative PATH entry names a different folder in every working directory.
+    ...(environment["PATH"] ?? environment["Path"] ?? "")
+      .split(platform === "win32" ? ";" : ":")
+      .filter((directory) => path.isAbsolute(directory)),
+  ]
+    .map((directory) => path.join(directory, platform === "win32" ? "t3.cmd" : "t3"))
+    // A version's own entry on PATH goes with the runtime directory.
+    .filter((candidate) => !launcherOwnsVersionsDir(path, versionsDir, candidate));
+  const owned: Array<string> = [];
+  for (const launcher of new Set(candidates)) {
+    if (yield* ownsLauncher(launcher, versionsDir)) owned.push(launcher);
+  }
+  return owned;
+});
+
 // cmd.exe needs verbatim quoting and literal paths, with delayed expansion disabled. The shell
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 // starts in System32 and runs ping from there, whatever directory `vibecodinger uninstall` was run in.
+=======
+// starts in System32 and runs ping from there, whatever directory `t3 uninstall` was run in.
+// Detached, it has no console, so ping would open a window of its own without headless conhost.
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 export function spawnWindowsRemoval(environment: NodeJS.ProcessEnv, dir: string) {
   const ping = windowsSystem32Path(environment, "ping.exe");
+  const conhost = windowsSystem32Path(environment, "conhost.exe");
   return NodeChildProcess.spawn(
     environment["ComSpec"] ?? environment["COMSPEC"] ?? windowsSystem32Path(environment, "cmd.exe"),
     [
@@ -138,14 +176,24 @@ export function spawnWindowsRemoval(environment: NodeJS.ProcessEnv, dir: string)
       "/v:off",
       "/s",
       "/c",
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
       '""%VIBECODINGER_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%VIBECODINGER_UNINSTALL_RUNTIME%""',
+=======
+      '"start "" /wait "%T3_UNINSTALL_CONHOST%" --headless "%T3_UNINSTALL_PING%" -n 3 127.0.0.1 >nul & rmdir /s /q "%T3_UNINSTALL_RUNTIME%""',
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
     ],
     {
       cwd: NodePath.win32.dirname(ping),
       env: {
         ...process.env,
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
         VIBECODINGER_UNINSTALL_PING: ping,
         VIBECODINGER_UNINSTALL_RUNTIME: dir,
+=======
+        T3_UNINSTALL_CONHOST: conhost,
+        T3_UNINSTALL_PING: ping,
+        T3_UNINSTALL_RUNTIME: dir,
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       },
       windowsVerbatimArguments: true,
       detached: true,
@@ -172,11 +220,16 @@ const planUninstall = Effect.fn("cli.uninstall.plan")(function* (input: {
   const plan: UninstallPlan = {
     service: servesThisHome,
     otherHomeService: servesThisHome ? undefined : installedBaseDir,
+    unknownHomeService:
+      status.supported && status.installed && installedBaseDir === undefined
+        ? status.unitPath
+        : undefined,
     versionsDir,
     launchers: [
       ...new Set([
         ...(launchedFrom === undefined ? [] : [launchedFrom]),
         ...(yield* findRecordedLaunchers(versionsDir)),
+        ...(yield* findUnrecordedLaunchers(versionsDir)),
       ]),
     ],
     runtimeDir: (yield* fs.exists(runtimeDir).pipe(Effect.orElseSucceed(() => false)))
@@ -211,12 +264,25 @@ export const uninstallCommand = Command.make("uninstall", {
   ),
 );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 const logOtherHomeService = (plan: UninstallPlan) =>
   plan.otherHomeService === undefined
     ? Effect.void
     : Console.log(
         `The VibeCodinger service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
       );
+=======
+const logLeftService = (plan: UninstallPlan) =>
+  plan.unknownHomeService !== undefined
+    ? Console.log(
+        `A T3 Code service definition was found, but its T3 home could not be determined, so it was not removed. Check ${plan.unknownHomeService}.`,
+      )
+    : plan.otherHomeService === undefined
+      ? Effect.void
+      : Console.log(
+          `The T3 Code service serves ${plan.otherHomeService}, so it was not removed. Pass \`${BootService.formatBootServiceBaseDirOption(plan.otherHomeService)}\` to remove it.`,
+        );
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 
 const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
   readonly baseDir: string;
@@ -235,7 +301,7 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
         "  This vibecodinger runs from a Node script, so it was installed by npm or built from source. Remove it the same way (`npm uninstall -g vibecodinger`, or delete the checkout).",
       );
     }
-    yield* logOtherHomeService(plan);
+    yield* logLeftService(plan);
     return;
   }
 
@@ -312,6 +378,11 @@ const runUninstall = Effect.fn("cli.uninstall.run")(function* (input: {
     }
   }
   yield* Console.log("");
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   yield* Console.log("vibecodinger is uninstalled. Thanks for trying VibeCodinger.");
   yield* logOtherHomeService(plan);
+=======
+  yield* Console.log("t3 is uninstalled. Thanks for trying T3 Code.");
+  yield* logLeftService(plan);
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 });

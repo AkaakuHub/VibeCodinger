@@ -3,27 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { deriveAuthClientMetadata, resolveSessionCookieName } from "./utils.ts";
 
 describe("deriveAuthClientMetadata", () => {
-  it("labels Electron user agents as Electron instead of Chrome", () => {
-    const metadata = deriveAuthClientMetadata({
-      request: {
-        headers: {
-          "user-agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) t3code/0.0.15 Chrome/136.0.7103.93 Electron/36.3.2 Safari/537.36",
-        },
-        source: {
-          remoteAddress: "::ffff:127.0.0.1",
-        },
-      } as never,
-    });
-
-    expect(metadata).toMatchObject({
-      browser: "Electron",
-      deviceType: "desktop",
-      ipAddress: "127.0.0.1",
-      os: "macOS",
-    });
-  });
-
   it("records the forwarded client address of a request proxied by Tailscale Serve", () => {
     const metadata = deriveAuthClientMetadata({
       request: {
@@ -46,6 +25,7 @@ describe("deriveAuthClientMetadata", () => {
     });
     expect(direct.ipAddress).toBe("192.168.1.20");
   });
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
   it.each([
     [
@@ -103,6 +83,8 @@ describe("deriveAuthClientMetadata", () => {
     });
     expect(metadata.userAgent).toContain("Electron/36.3.2");
   });
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 });
 
 describe("session cookie isolation", () => {
@@ -152,6 +134,7 @@ describe("session cookie isolation", () => {
     expect(second).toMatch(/^vibecodinger_session_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
   });
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
 
   it("keeps a remote web server cookie stable across port changes", () => {
     const first = resolveSessionCookieName({
@@ -173,4 +156,6 @@ describe("session cookie isolation", () => {
 
     expect(first).toBe(second);
   });
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 });

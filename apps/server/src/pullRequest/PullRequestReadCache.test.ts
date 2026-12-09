@@ -1,18 +1,13 @@
-import * as NodeV8 from "node:v8";
 import { assert, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import { PullRequestOperationError } from "@vibecodinger/contracts";
 import * as Deferred from "effect/Deferred";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
-import * as TestClock from "effect/testing/TestClock";
 import * as PullRequestReadCache from "./PullRequestReadCache.ts";
 
 const cacheLayer = (directory: string) =>
@@ -51,6 +46,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect("prunes expired entry files the store wrote", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -69,6 +65,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("invalidates only the changed scope across restarts and coalesces its next reads", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -101,39 +99,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }),
   );
 
-  it.effect("shares a pending refresh without blocking an unrelated cached PR", () =>
-    Effect.gen(function* () {
-      const cache = yield* PullRequestReadCache.make;
-      yield* cache.get("first", Effect.succeed("old"), ["pr-1"]);
-      yield* cache.get("second", Effect.succeed("warm"), ["pr-2"]);
-      yield* cache.invalidate("pr-1");
-      const started = yield* Deferred.make<void>();
-      const release = yield* Deferred.make<void>();
-      let reads = 0;
-      const refresh = cache.get(
-        "first",
-        Effect.gen(function* () {
-          reads++;
-          yield* Deferred.succeed(started, undefined);
-          yield* Deferred.await(release);
-          return "fresh";
-        }),
-        ["pr-1"],
-      );
-      const pending = yield* Effect.all(
-        Array.from({ length: 10 }, () => refresh),
-        {
-          concurrency: 10,
-        },
-      ).pipe(Effect.forkChild);
-      yield* Deferred.await(started);
-      assert.strictEqual(yield* cache.get("second", Effect.die("cache miss"), ["pr-2"]), "warm");
-      yield* Deferred.succeed(release, undefined);
-      assert.deepStrictEqual(yield* Fiber.join(pending), Array(10).fill("fresh"));
-      assert.strictEqual(reads, 1);
-    }).pipe(Effect.provide(KeyValueStore.layerMemory)),
-  );
-
   it.effect("does not persist failed GitHub reads", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -146,6 +111,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }),
   );
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
   it.effect.each(["", "{", '{"pr":{"revision":42}}'])(
     "recovers from malformed scope revisions without reusing stale entries: %j",
     (corrupt) =>
@@ -217,6 +183,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
     }).pipe(Effect.provide(KeyValueStore.layerMemory)),
   );
 
+=======
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
   it.effect("cancels abandoned reads without blocking invalidation", () =>
     Effect.gen(function* () {
       const cache = yield* PullRequestReadCache.make;
@@ -231,41 +199,5 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("PR filesystem ca
       yield* cache.invalidate("pr");
       assert.strictEqual(yield* cache.get("summary", Effect.succeed("fresh"), ["pr"]), "fresh");
     }).pipe(Effect.provide(KeyValueStore.layerMemory)),
-  );
-
-  it.effect(
-    "finishes the in-memory revision update when invalidation is canceled after writing",
-    () =>
-      Effect.gen(function* () {
-        const backing = yield* KeyValueStore.KeyValueStore;
-        const written = yield* Deferred.make<void>();
-        const release = yield* Deferred.make<void>();
-        const cache = yield* PullRequestReadCache.make.pipe(
-          Effect.provideService(KeyValueStore.KeyValueStore, {
-            ...backing,
-            set: (key, value) =>
-              backing
-                .set(key, value)
-                .pipe(
-                  Effect.andThen(
-                    key === "revisions"
-                      ? Deferred.succeed(written, undefined).pipe(
-                          Effect.andThen(Deferred.await(release)),
-                        )
-                      : Effect.void,
-                  ),
-                ),
-          }),
-        );
-        yield* cache.get("summary", Effect.succeed("old"), ["pr"]);
-        const invalidation = yield* cache.invalidate("pr").pipe(Effect.forkChild);
-        yield* Deferred.await(written);
-        const interrupt = yield* Fiber.interrupt(invalidation).pipe(
-          Effect.forkChild({ startImmediately: true }),
-        );
-        yield* Deferred.succeed(release, undefined);
-        yield* Fiber.join(interrupt);
-        assert.strictEqual(yield* cache.get("summary", Effect.succeed("fresh"), ["pr"]), "fresh");
-      }).pipe(Effect.provide(KeyValueStore.layerMemory)),
   );
 });

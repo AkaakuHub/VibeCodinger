@@ -55,6 +55,7 @@ function activatesOnRegistration(tool: RegisteredTool) {
 export async function loadMcpBridge(
   options: {
     readonly modern?: boolean;
+    readonly browserToolsAvailable?: boolean;
     readonly result?: unknown;
     readonly toolSearchAvailable?: boolean;
     readonly toolSearchDisabled?: boolean;
@@ -103,10 +104,18 @@ export async function loadMcpBridge(
   await NodeVM.runInNewContext(`${source}\nvibeCodingerMcpExtension(pi)`, {
     process: {
       env: {
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
         VIBECODINGER_MCP_URL: "http://fixture.invalid/mcp",
         VIBECODINGER_MCP_BEARER_TOKEN: "fixture-token",
         VIBECODINGER_PI_MCP_EXTENSION_PATH: "/fixture/pi-vc-extension.ts",
         VIBECODINGER_PI_RUNTIME_MODE: options.runtimeMode,
+=======
+        T3_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
+        T3_MCP_URL: "http://fixture.invalid/mcp",
+        T3_MCP_BEARER_TOKEN: "fixture-token",
+        T3_PI_MCP_EXTENSION_PATH: "/fixture/pi-t3-extension.ts",
+        T3_PI_RUNTIME_MODE: options.runtimeMode,
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
       },
     },
     AbortSignal,

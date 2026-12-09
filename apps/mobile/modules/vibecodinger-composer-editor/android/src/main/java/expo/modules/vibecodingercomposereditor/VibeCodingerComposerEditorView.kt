@@ -284,6 +284,7 @@ class VibeCodingerComposerEditorView(context: Context, appContext: AppContext) :
   }
 
   fun setFontFamily(fontFamily: String) {
+    chipTypeface = T3ContextChip.typefaceFor(fontFamily)
     editor.typeface = if (fontFamily.contains("Mono", ignoreCase = true)) {
       Typeface.MONOSPACE
     } else {
@@ -291,6 +292,7 @@ class VibeCodingerComposerEditorView(context: Context, appContext: AppContext) :
     }
     applyLineHeight()
     editor.applyPlaceholder()
+    applyTokenSpans()
   }
 
   fun setFontSize(fontSize: Float) {
@@ -489,6 +491,8 @@ class VibeCodingerComposerEditorView(context: Context, appContext: AppContext) :
       x >= minOf(left, right) && x <= maxOf(left, right)
   }
 
+  private var chipTypeface = T3ContextChip.typefaceFor("DMSans-Regular")
+
   private fun applyTokenSpans() {
     val editable = editor.text ?: return
     editable.getSpans(
@@ -511,7 +515,12 @@ class VibeCodingerComposerEditorView(context: Context, appContext: AppContext) :
               tintsIcon = token.tintsIcon
             ),
             fontSize = editor.textSize,
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerComposerEditorView.kt
             color = VibeCodingerContextChip.color(token.accent, editor.currentTextColor),
+=======
+            chipTypeface = chipTypeface,
+            color = T3ContextChip.color(token.accent, editor.currentTextColor),
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorView.kt
             maximumWidth = (
               editor.width.takeIf {
                 it > 0

@@ -1,4 +1,5 @@
-import { Connection } from "@vibecodinger/client-runtime/connection";
+import { Connection, type ConnectionTarget } from "@vibecodinger/client-runtime/connection";
+import type { ServerConfigSubscriptionOptions } from "@vibecodinger/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@vibecodinger/client-runtime/state/shell";
 import {
   BoundedThreadSnapshotLoader,
@@ -8,9 +9,33 @@ import { PullRequestDiffLoader } from "@vibecodinger/client-runtime/state/pull-r
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
+<<<<<<< 2e8feec69211c83a16e3d96ccae810597b954ad1
+=======
+import { isGuestPage } from "../guestPage";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
+
+>>>>>>> c800c24961bf00625185cc6dc7bba07d946d0740
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
 import * as ConnectionPlatform from "./platform";
+
+/** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
+export function shouldSubscribeEnvironmentThemes(target: ConnectionTarget): boolean {
+  return target._tag === "PrimaryConnectionTarget" || isLocalEnvironmentDisabled();
+}
+
+export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
+  keybindingsOverridesOnly: true,
+  sparseSettings: true,
+  environmentThemes: shouldSubscribeEnvironmentThemes,
+  usageLimitSources: true,
+  hostPressure: true,
+  usageLimitsCommand: true,
+  providerCatalogsOnDemand: true,
+  providerCatalogDigests: true,
+  providerStatusDeltas: true,
+  modelCapabilityProfiles: true,
+} satisfies ServerConfigSubscriptionOptions;
 
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));
 
@@ -32,9 +57,8 @@ type ConnectionLayerSource =
 const layerProvidedClientConnection = layerSnapshotLoader.pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
-      environmentThemes: true,
-      usageLimitSources: true,
-      usageLimitsCommand: true,
+      ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+      pingInterval: "10 seconds",
     }),
   ),
   Layer.provideMerge(
