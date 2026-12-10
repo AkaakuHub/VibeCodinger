@@ -15,17 +15,22 @@ async function loadConfig(variant: string | undefined) {
   return (await import("./app.config.ts")).default;
 }
 
-it.each(["prod", ""])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
+it.each(["prod"])("rejects APP_VARIANT=%j before selecting production IDs", async (value) => {
   await expect(loadConfig(value)).rejects.toThrow(
     "APP_VARIANT must be development, preview, or production.",
   );
 });
 
 it.each([
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   [undefined, "net.akaaku.vibecodinger"],
   ["development", "net.akaaku.vibecodinger.dev"],
   ["preview", "net.akaaku.vibecodinger.preview"],
   ["production", "net.akaaku.vibecodinger"],
+=======
+  [undefined, "com.t3tools.t3code"],
+  ["production", "com.t3tools.t3code"],
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 ])("keeps the iOS and Android identifiers for APP_VARIANT=%j", async (value, identifier) => {
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);

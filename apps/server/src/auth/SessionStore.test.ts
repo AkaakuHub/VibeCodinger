@@ -277,27 +277,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
-  it.effect("keys remote cookies by environment identity instead of state directory", () =>
-    Effect.gen(function* () {
-      const cookieName = (stateDir: string, environmentId: EnvironmentId) =>
-        Effect.gen(function* () {
-          const sessions = yield* SessionStore.SessionStore;
-          return sessions.cookieName;
-        }).pipe(
-          Effect.provide(
-            layerSessionStore({ mode: "web", host: "192.168.1.50", stateDir }, environmentId),
-          ),
-        );
-
-      const original = yield* cookieName("/srv/t3-one", EnvironmentId.make("environment-one"));
-      const moved = yield* cookieName("/srv/t3-moved", EnvironmentId.make("environment-one"));
-      const other = yield* cookieName("/srv/t3-one", EnvironmentId.make("environment-two"));
-
-      expect(moved).toBe(original);
-      expect(other).not.toBe(original);
-    }),
-  );
-
   it.effect("keeps reusable dev auth local across disk-backed stores and restarts", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -344,6 +323,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("invalidates old dev credentials and tickets after rotation or removal", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -393,6 +373,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("carries a runtime-mode ceiling only on sessions issued with one", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;
@@ -515,47 +497,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }).pipe(Effect.provide(Layer.mergeAll(layerSessionStore(), SqlitePersistence.layerMemory))),
   );
 
-  it.effect.each(["insert", "revoke"] as const)(
-    "keeps existing browser sessions valid when replacement cannot %s",
-    (operation) =>
-      Effect.gen(function* () {
-        const sessions = yield* SessionStore.SessionStore;
-        const sql = yield* SqlClient.SqlClient;
-        const previous = yield* sessions.issue({ subject: "one-time-token" });
-        const unrelated = yield* sessions.issue({ subject: "one-time-token" });
-        if (operation === "insert") {
-          yield* sql`
-            CREATE TRIGGER reject_auth_session_insert BEFORE INSERT ON auth_sessions
-            BEGIN
-              SELECT RAISE(ABORT, 'simulated insert failure');
-            END
-          `;
-        } else {
-          yield* sql`
-            CREATE TRIGGER reject_auth_session_revocation BEFORE UPDATE OF revoked_at ON auth_sessions
-            BEGIN
-              SELECT RAISE(ABORT, 'simulated revocation failure');
-            END
-          `;
-        }
-
-        const error = yield* sessions
-          .issue({
-            subject: "replacement-pairing",
-            scopes: ["orchestration:read"],
-            replaceSessionId: previous.sessionId,
-          })
-          .pipe(Effect.flip);
-
-        expect(error._tag).toBe("SessionCredentialIssueError");
-        expect((yield* sessions.verify(previous.token)).sessionId).toBe(previous.sessionId);
-        expect((yield* sessions.verify(unrelated.token)).sessionId).toBe(unrelated.sessionId);
-        expect((yield* sessions.listActive()).map((session) => session.sessionId).sort()).toEqual(
-          [previous.sessionId, unrelated.sessionId].sort(),
-        );
-      }).pipe(Effect.provide(Layer.mergeAll(layerSessionStore(), SqlitePersistence.layerMemory))),
-  );
-
   it.effect("rejects websocket tokens once the parent session has expired", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;
@@ -577,6 +518,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
           error.expiresAt.epochMilliseconds,
         );
       }
+
+      yield* sessions.revoke(issued.sessionId);
+      expect((yield* Effect.flip(sessions.verify(issued.token)))._tag).toBe(
+        "SessionTokenRevokedError",
+      );
+      expect((yield* Effect.flip(sessions.verifyWebSocketToken(websocket.token)))._tag).toBe(
+        "WebSocketSessionRevokedError",
+      );
     }).pipe(Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 

@@ -27,7 +27,7 @@ export function EnvironmentContextChip(props: {
         <ContextChip
           kind="environment"
           tabIndex={0}
-          aria-label={gt("Machine, {label}", { label })}
+          aria-label={gt`Machine, ${{ label }}`}
           data-markdown-copy={props.copyMarkdown}
         >
           <EnvironmentMachineIcon
@@ -36,7 +36,11 @@ export function EnvironmentContextChip(props: {
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
       label={environment ? gt("VibeCodinger environment") : gt("Machine not in this app")}
+=======
+      label={environment ? gt`T3 Code environment` : gt`Machine not in this app`}
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     />
   );
 }

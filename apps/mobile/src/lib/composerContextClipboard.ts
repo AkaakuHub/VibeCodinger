@@ -31,6 +31,7 @@ import { environmentSession } from "../state/session";
 import { environmentThreadShells } from "../state/threads";
 import { workspaceConnections } from "../state/workspace";
 import { downloadAttachmentForPreview } from "./attachmentDownload";
+import { notifyClipboardWriteStart } from "./clipboardWriteObserver";
 import {
   persistComposerAttachmentFile,
   removePersistedComposerAttachmentFile,
@@ -57,18 +58,47 @@ function checkAborted(signal: AbortSignal): void {
 const nativeClipboard = () =>
   requireNativeModule<{
     writeContextClipboard: (text: string, fragment: string) => Promise<void>;
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   }>("VibeCodingerComposerEditor");
+=======
+    attachContextClipboard?: (
+      text: string,
+      fragment: string,
+      expectedText?: string,
+    ) => Promise<void>;
+  }>("T3ComposerEditor");
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 
 export function writeComposerContextClipboard(
   text: string,
   fragment: ComposerContextClipboardFragment,
 ): Promise<void> {
+  notifyClipboardWriteStart();
   const encoded = encodeComposerContextFragment(fragment);
   if (!encoded)
     return Promise.reject(
       new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
     );
   return nativeClipboard().writeContextClipboard(text, encoded);
+}
+
+/** Attaches context metadata to the current clipboard entry while preserving rich representations. */
+export function attachComposerContextClipboard(
+  text: string,
+  fragment: ComposerContextClipboardFragment,
+  expectedText?: string,
+): Promise<void> {
+  notifyClipboardWriteStart();
+  const encoded = encodeComposerContextFragment(fragment);
+  if (!encoded)
+    return Promise.reject(
+      new Error(m(msg("This context selection is too large to copy. Select fewer items."))),
+    );
+  const clipboard = nativeClipboard();
+  if (clipboard.attachContextClipboard) {
+    return clipboard.attachContextClipboard(text, encoded, expectedText ?? text);
+  }
+  return clipboard.writeContextClipboard(text, encoded);
 }
 
 export async function importComposerContextClipboard(
@@ -79,6 +109,8 @@ export async function importComposerContextClipboard(
   destinationEnvironmentId?: EnvironmentId,
   /** The machines the destination links to, whose threads its agent can read too. */
   linkedEnvironments: ReadonlyMap<EnvironmentId, string> = new Map(),
+  /** Server attachments the destination already sends, such as a queued edit's own files. */
+  sentAttachmentIds: ReadonlySet<string> = new Set(),
 ) {
   const copied =
     decodeComposerContextFragment(input.fragment) ?? decodeComposerContextClipboardHtml(input.html);
@@ -131,7 +163,11 @@ export async function importComposerContextClipboard(
   try {
     for (const record of retained) {
       checkAborted(signal);
-      if (!("attachmentId" in record)) {
+      if (
+        !("attachmentId" in record) ||
+        (fragment.source.environmentId === destinationEnvironmentId &&
+          sentAttachmentIds.has(record.attachmentId))
+      ) {
         records.push(record);
         continue;
       }

@@ -1,12 +1,16 @@
-/// <reference lib="dom" />
-import type { IssueDetail, IssueRef } from "@vibecodinger/contracts";
 import { expect } from "e2e";
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 import { test, WEB } from "./vc.ts";
+=======
+import { stubIssueDetail } from "./issue-link-picker-fixture.ts";
+import { test, WEB } from "./t3.ts";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 
 test(
   "The issue link picker finds a thread title without its accent",
   WEB,
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   async ({ vc, app, browser, screen }) => {
     const project = await vc.project("demo");
     await vc.thread({ project, title: "Café planning", messages: ["first"] });
@@ -73,6 +77,12 @@ test(
         queueMicrotask(() => reply({ _tag: "Success", value: detail }));
       };
     });
+=======
+  async ({ t3, app, browser, screen }) => {
+    const project = await t3.project("demo");
+    await t3.thread({ project, title: "Café planning", messages: ["first"] });
+    await stubIssueDetail(browser);
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 
     await vc.open("/issues?selectedProjectId=demo&tracker=github&scope=example/demo&key=42");
     await screen.getByText("Publish the release notes", { exact: true }).waitFor();

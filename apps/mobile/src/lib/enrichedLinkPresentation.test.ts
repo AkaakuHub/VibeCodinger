@@ -1,16 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ComposerContextId, EnvironmentId, ThreadId } from "@vibecodinger/contracts";
-import {
-  enrichedLinkVariantPattern,
-  buildEnrichedModelReferences,
-  enrichedModelLinkRegex,
-  enrichedModelReference,
-  enrichedTextLinkRegex,
-  enrichedSkillLinkRegex,
-  enrichedThreadLinkPresentation,
-  ENRICHED_INLINE_FILE_LINK_REGEX,
-  threadChipTargets,
-} from "./enrichedLinkPresentation";
+import { ENRICHED_INLINE_FILE_LINK_REGEX, threadChipTargets } from "./enrichedLinkPresentation";
 
 describe("Enriched link presentation", () => {
   it("recognizes file-shaped code without turning commands or URLs into links", () => {
@@ -22,6 +12,16 @@ describe("Enriched link presentation", () => {
       "app.tsx:12:3",
       "src/http.ts:42-64",
       "http.ts:42-64",
+      "src/a.ts#L10-L20",
+      "a.ts#L10-L20",
+      "app/(auth)/login/page.tsx",
+      "src/routes/[id]/+page.svelte",
+      "app/routes/posts.$id.tsx",
+      "node_modules/@scope/pkg/index.js",
+      "+page.svelte:42",
+      "[id].tsx:10:2",
+      "posts.$id.tsx:18-24",
+      "(auth).tsx:5",
     ]) {
       expect(ENRICHED_INLINE_FILE_LINK_REGEX.test(path), path).toBe(true);
     }
@@ -37,11 +37,16 @@ describe("Enriched link presentation", () => {
       "Dockerfile",
       "docker/Dockerfiles",
       "/app/settings",
+      "src/a.ts#section",
+      "src/a.ts#L10-L20-extra",
+      "me@example.com:80",
+      "+page.svelte",
     ]) {
       expect(ENRICHED_INLINE_FILE_LINK_REGEX.test(text), text).toBe(false);
     }
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("only recognizes complete known skill names and escapes their punctuation", () => {
     const regex = enrichedSkillLinkRegex([{ name: "check" }, { name: "check.mobile" }]);
     expect(regex?.exec("Try $check.mobile next")?.[0]).toBe("$check.mobile");
@@ -119,6 +124,8 @@ describe("Enriched link presentation", () => {
     }
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("finds each linked thread once and resolves thread records to their own environment", () => {
     const here = "env-here" as EnvironmentId;
     const there = "env-there" as EnvironmentId;
@@ -156,6 +163,7 @@ describe("Enriched link presentation", () => {
     ]);
     expect(threadChipTargets(here, "No links here.")).toEqual([]);
   });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("finds thread links with angle-bracketed destinations", () => {
     const here = "env-here" as EnvironmentId;
@@ -168,4 +176,6 @@ describe("Enriched link presentation", () => {
       },
     ]);
   });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 });

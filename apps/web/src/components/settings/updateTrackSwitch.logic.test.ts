@@ -1,11 +1,7 @@
 import type { DesktopUpdateChannel, DesktopUpdateState } from "@vibecodinger/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  localUpdaterStaysPut,
-  nothingToMove,
-  prepareLocalTrackSwitch,
-} from "./updateTrackSwitch.logic";
+import { prepareLocalTrackSwitch } from "./updateTrackSwitch.logic";
 
 const STABLE = "0.1.3";
 
@@ -64,6 +60,7 @@ describe("prepareLocalTrackSwitch", () => {
     // The saved track is intent; "Switch them" retries without re-picking it.
     expect(stale.saved).toEqual(["latest"]);
   });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("reports a track that could not be saved", async () => {
     expect(await prepare(fakeBridge(new Error("feed check failed")).bridge)).toEqual({
@@ -149,4 +146,6 @@ describe("localUpdaterStaysPut", () => {
     expect(localUpdaterStaysPut({ enabled: false }, "latest")).toBe(true);
     expect(localUpdaterStaysPut({ enabled: true }, "nightly")).toBe(false);
   });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 });

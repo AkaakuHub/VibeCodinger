@@ -1,6 +1,17 @@
+import {
+  joinableGroups,
+  openThreadGroupDialog,
+  ungrouped,
+  useSetThreadGroups,
+} from "../components/ThreadGroupDialog";
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
 import { scopeProjectRef } from "@vibecodinger/client-runtime/environment";
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
+=======
+import { requestCustomSnooze } from "../components/customSnoozeDialogStore";
+import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -20,6 +31,7 @@ import { msg } from "gt-react";
 import { pickSnoozePreset, resolveSnoozePresets } from "../components/Sidebar.snooze";
 import {
   buildThreadActionMenuItems,
+  canMarkLatestRunUnread,
   isThreadTriageAction,
   threadActionRequiresOperate,
   type ThreadActionMenuId,
@@ -29,6 +41,9 @@ import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@vibecodinger/client-runtime/thread-reference";
+import { threadCanStartHandoff } from "@vibecodinger/client-runtime/state/peerLinks";
+import { openThreadWorkspaceDialog, readCanMoveThreadWorkspace } from "../state/threadWorkspace";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
 import { threadEnvironment } from "../state/threads";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
 import { readEnvironmentScope } from "../state/session";
@@ -40,6 +55,11 @@ import {
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
 import { readLocalApi } from "../localApi";
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
+=======
+import { settleAndAdvance } from "../settleAndAdvance";
+import { configuredHostedAppUrl } from "../hostedPairing";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 import {
   deriveLogicalProjectKeyFromSettings,
   derivePhysicalProjectKey,
@@ -92,6 +112,7 @@ export function useThreadActionMenu(input: {
     markThreadUnread,
     turnThreadIntoProject,
   } = useThreadActions();
+  const setThreadGroups = useSetThreadGroups();
   const regenerateThreadTitle = useOrchestrationCommand(threadEnvironment.regenerateTitle, {
     reportFailure: false,
   });
@@ -130,11 +151,13 @@ export function useThreadActionMenu(input: {
     };
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
+    const groups = joinableGroups([thread]);
     const items = buildThreadActionMenuItems({
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
       canFind: onFind !== undefined,
       canRename: onStartRename !== undefined,
+      ...(groups ? { grouped: !!thread.group, groups } : {}),
       branch: thread.branch ?? null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
@@ -144,9 +167,19 @@ export function useThreadActionMenu(input: {
       canSnoozeNow: canSnooze(thread, { now: now.toISOString() }),
       isRegeneratingTitle,
       isRunning: !threadRuntimeCanArchive(thread.runtime),
-      hasCompletedRun: thread.latestRun?.completedAt != null,
+      hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
       supports,
       snoozePresets,
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
+=======
+      canShareWithGuest,
+      canMoveWorkspace:
+        thread.lineage.relationshipToParent !== "subagent" &&
+        threadCanStartHandoff(thread.handoff) &&
+        readCanMoveThreadWorkspace(threadRef.environmentId),
+      canContinueElsewhere:
+        threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
       canTurnIntoProject: canTurnThreadIntoProject(threadRef),
     });
     const run = async (action: ThreadActionMenuId) => {
@@ -181,6 +214,12 @@ export function useThreadActionMenu(input: {
         }
         return;
       }
+      if (action.startsWith("group:")) {
+        // Read again: a group can be renamed or removed while the menu is open.
+        const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
+        if (group) void setThreadGroups([{ thread, group }]);
+        return;
+      }
       const reportFailure = async (
         title: string,
         run: () => Promise<AtomCommandResult<unknown, unknown>>,
@@ -191,6 +230,12 @@ export function useThreadActionMenu(input: {
         }
       };
       switch (action) {
+        case "group":
+          openThreadGroupDialog({ kind: "add", threads: [thread] });
+          return;
+        case "ungroup":
+          void setThreadGroups(ungrouped([thread]));
+          return;
         case "find":
           onFind?.(threadRef);
           return;
@@ -224,6 +269,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "settle":
+          if (settleAndAdvance(threadRef)) return;
           await reportFailure(m(msg("Failed to settle thread")), () => settleThread(threadRef));
           return;
         case "unsettle":
@@ -266,6 +312,18 @@ export function useThreadActionMenu(input: {
         case "mark-unread":
           markThreadUnread(threadRef);
           return;
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
+=======
+        case "move-workspace":
+          openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "continue-elsewhere":
+          openThreadHandoffDialog(threadRef);
+          return;
+        case "share-guest":
+          openGuestShareDialog(threadRef);
+          return;
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
         case "turn-into-project": {
           const result = await turnThreadIntoProject(threadRef);
           if (result._tag === "Success") {
@@ -311,7 +369,7 @@ export function useThreadActionMenu(input: {
         case "archive": {
           if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>
-              api.dialogs.confirm(m(msg('Archive thread "{title}"?', { title: thread.title }))),
+              api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;
           }
@@ -336,7 +394,7 @@ export function useThreadActionMenu(input: {
             const confirmed = await settlePromise(() =>
               api.dialogs.confirm(
                 [
-                  m(msg('Delete thread "{title}"?', { title: thread.title })),
+                  m(msg`Delete thread "${{ title: thread.title }}"?`),
                   m(msg("This permanently clears conversation history for this thread.")),
                 ].join("\n"),
                 { variant: "destructive" },

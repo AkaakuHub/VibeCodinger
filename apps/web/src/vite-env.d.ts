@@ -11,7 +11,15 @@ interface ImportMetaEnv {
   readonly VITE_CLERK_PUBLISHABLE_KEY: string;
   readonly VITE_CLERK_JWT_TEMPLATE: string;
   readonly VITE_CLERK_CLI_OAUTH_CLIENT_ID: string;
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   readonly VIBECODINGER_DESKTOP_UPDATE_REPOSITORY: string;
+=======
+  readonly VITE_T3CODE_RELAY_URL: string;
+  readonly VITE_RELAY_OTLP_TRACES_URL: string;
+  readonly VITE_RELAY_OTLP_TRACES_DATASET: string;
+  readonly VITE_RELAY_OTLP_TRACES_TOKEN: string;
+  readonly T3CODE_DESKTOP_UPDATE_REPOSITORY: string;
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   readonly APP_VERSION: string;
 }
 

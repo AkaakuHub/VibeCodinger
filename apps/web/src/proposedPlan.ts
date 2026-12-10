@@ -1,7 +1,11 @@
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 import {
   stripDisplayedPlanMarkdown,
   proposedPlanTitle,
 } from "@vibecodinger/shared/proposedPlanText";
+=======
+import { displayedPlanMarkdown, proposedPlanTitle } from "@vibecodinger/shared/proposedPlanText";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "./i18n/messages";
@@ -14,16 +18,15 @@ export function buildCollapsedProposedPlanPreviewMarkdown(
   resolve: MessageResolver = m,
 ): string {
   const maxLines = options?.maxLines ?? 8;
-  const lines = stripDisplayedPlanMarkdown(planMarkdown)
-    .trimEnd()
-    .split(/\r?\n/)
-    .map((line) => line.trimEnd());
+  const { markdown, separatorLine } = displayedPlanMarkdown(planMarkdown);
+  const lines = markdown.split(/\r?\n/);
   const previewLines: string[] = [];
   let visibleLineCount = 0;
   let hasMoreContent = false;
+  let openFence: { marker: string; indent: string } | null = null;
 
-  for (const line of lines) {
-    const isVisibleLine = line.trim().length > 0;
+  for (const [index, line] of lines.entries()) {
+    const isVisibleLine = index !== separatorLine && line.trim().length > 0;
     if (isVisibleLine && visibleLineCount >= maxLines) {
       hasMoreContent = true;
       break;
@@ -31,6 +34,20 @@ export function buildCollapsedProposedPlanPreviewMarkdown(
     previewLines.push(line);
     if (isVisibleLine) {
       visibleLineCount += 1;
+    }
+    const match = /^( {0,3})(?:(`{3,})[^`]*|(~{3,}).*)$/s.exec(line);
+    const fence = match?.[2] ?? match?.[3];
+    if (match === null || fence === undefined) {
+      continue;
+    }
+    if (openFence === null) {
+      openFence = { marker: fence, indent: match[1] ?? "" };
+    } else if (
+      fence[0] === openFence.marker[0] &&
+      fence.length >= openFence.marker.length &&
+      line.trim() === fence
+    ) {
+      openFence = null;
     }
   }
 
@@ -40,6 +57,10 @@ export function buildCollapsedProposedPlanPreviewMarkdown(
 
   if (previewLines.length === 0) {
     return proposedPlanTitle(planMarkdown) ?? resolve(msg("Plan preview unavailable."));
+  }
+
+  if (openFence !== null) {
+    previewLines.push(openFence.indent + openFence.marker);
   }
 
   if (hasMoreContent) {

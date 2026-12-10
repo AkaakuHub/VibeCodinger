@@ -273,6 +273,7 @@ describe("DesktopBackendConfiguration", () => {
     ),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("resolvePrimary starts from server.asar without materializing the WSL tree", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -319,6 +320,8 @@ describe("DesktopBackendConfiguration", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("resolveWsl pins a default-tracking run to the concrete default distro", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -539,6 +542,7 @@ describe("DesktopBackendConfiguration", () => {
     );
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("resolveWsl does not stage a runtime when the login-shell probe fails", () => {
     const archiveHash = "c".repeat(64);
     const stagedAppRoot = `/home/test/.vibecodinger/wsl-runtime/sha256-${archiveHash}`;
@@ -683,6 +687,8 @@ describe("DesktopBackendConfiguration", () => {
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("resolvePrimary and resolveWsl share one token under concurrent resolution", () =>
     withHarness(
       Effect.gen(function* () {
@@ -825,6 +831,7 @@ describe("DesktopBackendConfiguration", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect(
     "resolvePrimary falls back to the Windows primary when wsl-only but WSL is unavailable",
     () =>
@@ -990,6 +997,8 @@ describe("DesktopBackendConfiguration", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("resolvePrimaryLabel is runSync-safe against the real WSL availability probe", async () => {
     // oxlint-disable-next-line vibecodinger/no-manual-effect-runtime-in-tests -- This test intentionally replicates the sync IPC handler's runSync path to catch a regression to async-only resolution; it.effect would mask it.
     const runtime = ManagedRuntime.make(

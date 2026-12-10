@@ -1,6 +1,7 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
 
+import type { DesktopBridge } from "@vibecodinger/contracts";
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
@@ -19,6 +20,21 @@ const devElectronCommand =
   NodeOS.platform() === "win32"
     ? "node scripts/dev-electron.mjs"
     : "exec node scripts/dev-electron.mjs";
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
+=======
+const clerkPublishableKey = repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
+const clerkJwtTemplate = repoEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim();
+const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
+const connectConfig: DesktopBridge["connectConfig"] =
+  clerkPublishableKey && clerkJwtTemplate && relayUrl
+    ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
+    : null;
+const publicConfigDefine = {
+  __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
+  __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
+};
+
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
 
 /**
@@ -86,6 +102,22 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
+=======
+      define: publicConfigDefine,
+      // Main only uses a small set of schemas; avoid pulling unused client/RPC re-exports at boot.
+      inputOptions: {
+        treeshake: {
+          moduleSideEffects: [
+            { test: /[\\/]packages[\\/]contracts[\\/]src[\\/][^\\/]+\.ts$/, sideEffects: false },
+            {
+              test: /[\\/]packages[\\/]client-runtime[\\/]src[\\/][^\\/]+[\\/]index\.ts$/,
+              sideEffects: false,
+            },
+          ],
+        },
+      },
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
       clean: true,

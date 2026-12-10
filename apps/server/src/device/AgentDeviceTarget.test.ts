@@ -180,6 +180,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("passes each command only the bound flags agent-device accepts for it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -255,6 +256,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("tells a released session from a close that failed or timed out", () => {
     const result = (code: number | null, stderr = "", timedOut = false) => ({
       stdout: "",
@@ -275,6 +278,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     expect(agentDeviceCloseOutcome(result(null, "", true))).toBe("timed-out");
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.live("stops before agent-device when VibeCodinger's device connection is down", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -345,6 +349,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("prunes the launchers of ended sessions and keeps the shared one", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -370,6 +376,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "tells the agent to reopen the device when the runtime it was bound to is gone",
     () =>
@@ -400,6 +407,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
       ),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("runs two hosts concurrently and only updates the reconnected host", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

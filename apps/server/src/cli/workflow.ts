@@ -19,7 +19,10 @@ import {
 } from "./thread.ts";
 
 const RunResult = Schema.Struct({ run: WorkflowRun, steps: Schema.Array(WorkflowStep) });
-const RunsResult = Schema.Struct({ runs: Schema.Array(WorkflowRun) });
+const RunsResult = Schema.Struct({
+  runs: Schema.Array(WorkflowRun),
+  more: Schema.optional(Schema.Boolean),
+});
 const QuestionsResult = Schema.Struct({ questions: Schema.Array(Workflows.WorkflowQuestion) });
 const HooksResult = Schema.Struct({ hooks: Schema.Array(WorkflowHook) });
 const WithdrawResult = Schema.Struct({
@@ -27,7 +30,10 @@ const WithdrawResult = Schema.Struct({
   withdrawal: Schema.Literals(["withdrawn", "not_open"]),
 });
 const ThreadTitleResult = Schema.Struct({ thread: Schema.Struct({ title: Schema.String }) });
-const SignalResult = Schema.Struct({ delivery: Schema.Literals(["delivered", "buffered"]) });
+const SignalResult = Schema.Struct({
+  delivery: Schema.Literals(["delivered", "buffered"]),
+  alreadyDelivered: Schema.optional(Schema.Boolean),
+});
 
 const decodeJson = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
 const jsonArgument = (text: string, what: string) =>
@@ -112,6 +118,15 @@ const listCommand = Command.make("list", {
     Flag.withDescription("Only runs about this: the web address of their subject, or a thread id."),
     Flag.optional,
   ),
+  limit: Flag.Int("limit").pipe(
+    Flag.withSchema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
+    Flag.withDescription("List at most this many runs, 1 to 500. Says on stderr when more follow."),
+    Flag.optional,
+  ),
+  before: Flag.String("before").pipe(
+    Flag.withDescription("Only runs listed after this run id: pass the last run of a page."),
+    Flag.optional,
+  ),
   json: jsonFlag,
 }).pipe(
   Command.withDescription("List workflow runs, newest first."),
@@ -119,16 +134,27 @@ const listCommand = Command.make("list", {
     withThreadTools(
       flags,
       Effect.fn("cli.workflow.list")(function* (tools) {
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
         const { runs } = yield* tools.call(
           "vc_workflow",
+=======
+        const { runs, more } = yield* tools.call(
+          "t3_workflow",
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
           {
             action: "list",
             ...(Option.isSome(flags.status) ? { status: flags.status.value } : {}),
             ...(Option.isSome(flags.tag) ? { tag: flags.tag.value } : {}),
             ...(Option.isSome(flags.subject) ? { subject: flags.subject.value } : {}),
+            ...(Option.isSome(flags.limit) ? { limit: flags.limit.value } : {}),
+            ...(Option.isSome(flags.before) ? { before: flags.before.value } : {}),
           },
           RunsResult,
         );
+        const last = runs.at(-1);
+        if (more === true && last !== undefined) {
+          yield* Console.error(`More runs follow: pass --before ${last.runId} for the next page.`);
+        }
         // A workflow skips what was never its to do, and that is most of what a trigger brings.
         const listed = Option.isSome(flags.status)
           ? runs
@@ -286,8 +312,13 @@ const signalCommand = Command.make("signal", {
         // Named on the answer to a question it sends.
         { ...flags, json: false, clientLabel: threadTitle || "t3 workflow signal" },
         Effect.fn("cli.workflow.signal")(function* (tools) {
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
           const { delivery } = yield* tools.call(
             "vc_workflow",
+=======
+          const { delivery, alreadyDelivered } = yield* tools.call(
+            "t3_workflow",
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
             {
               action: "signal",
               value,
@@ -300,7 +331,11 @@ const signalCommand = Command.make("signal", {
             SignalResult,
           );
           yield* Console.log(
-            delivery === "delivered" ? "Delivered." : "Kept until a run waits for it.",
+            alreadyDelivered === true
+              ? "Already delivered."
+              : delivery === "delivered"
+                ? "Delivered."
+                : "Kept until a run waits for it.",
           );
         }),
       );

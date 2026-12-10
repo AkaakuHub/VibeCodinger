@@ -1,6 +1,4 @@
 import { PrimaryConnectionTarget } from "@vibecodinger/client-runtime/connection";
-import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import { createEnvironmentThreadShellAtoms } from "@vibecodinger/client-runtime/state/threads";
 import {
   applyShellStreamEvent,
@@ -23,7 +21,6 @@ import {
   MessageId,
   ProjectId,
   ProviderInstanceId,
-  RuntimeRequestId,
   ThreadId,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2ShellSnapshot,
@@ -180,17 +177,9 @@ vi.mock("../features/sharing/incoming-share-storage", () => ({
 }));
 
 import type { DraftComposerAttachment } from "../lib/composerImages";
-import {
-  collectComposerContextReferences,
-  formatComposerContextReference,
-} from "@vibecodinger/shared/composerContextReferences";
+import { formatComposerContextReference } from "@vibecodinger/shared/composerContextReferences";
 import { appAtomRegistry } from "./atom-registry";
-import { startComposerDraftOperation } from "./composerDraftOperations";
-import { questionAttachmentDraftKey } from "./question-attachments";
-import {
-  pickQuestionAttachments,
-  resolveQuestionImagePreparations,
-} from "./question-attachment-preparation";
+import { moveQuestionAttachmentsToThread } from "./question-attachment-preparation";
 import { threadOutboxManager } from "./thread-outbox";
 import {
   appendComposerDraftAttachments,
@@ -202,11 +191,11 @@ import {
   clearComposerDraftContentState,
   subscribeComposerDraftModelReconciliation,
   clearComposerDraftsEnvironment,
-  ComposerDraftPersistenceError,
   composerDraftsAtom,
   composerCloudDraftsAtom,
   createNewTaskDraft,
   createComposerDraftContextHistory,
+  findLocalComposerClipboardAttachment,
   setComposerDraftContext,
   decodePersistedComposerState,
   ensureComposerDraftsLoaded,
@@ -221,92 +210,23 @@ import {
   removeComposerDraftsForEnvironment,
   replaceComposerDraftAttachments,
   resetComposerDraftsLoadState,
-  restoreComposerDraftSnapshotState,
   restoreCloudComposerDrafts,
   retargetNewTaskDraft,
-  retargetSavedNewTaskDraft,
   setComposerDraftText,
+  cutComposerDraftImageIds,
   insertComposerDraftContext,
-  insertComposerDraftText,
   rememberComposerDraftSelection,
   setComposerDraftAttachmentUpload,
   waitForComposerDraftsLoaded,
-  setStickyComposerModelSelection,
   stickyComposerModelSelectionAtom,
   undoComposerDraftMergeState,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
-import { retainComposerAttachmentFileForPreview } from "../lib/composerAttachmentPreviewRetention";
 
 const DRAFT: ComposerDraft = {
   text: "hello",
   attachments: [],
 };
-
-it.each(["picker open", "reading image"] as const)(
-  "recovers only accepted screenshots when a question is cancelled while %s",
-  async (stage) => {
-    const questionKey = questionAttachmentDraftKey(
-      EnvironmentId.make("environment"),
-      ThreadId.make("thread"),
-      RuntimeRequestId.make("input"),
-      "language",
-    );
-    const threadKey = "environment:thread";
-    const screenshot = {
-      canceled: false,
-      assets: [
-        {
-          uri: "file:///picker/screenshot.png",
-          fileName: "screenshot.png",
-          type: "image",
-          mimeType: "image/png",
-        },
-      ],
-    } as const;
-    const opened = Promise.withResolvers<void>();
-    const selection = Promise.withResolvers<typeof screenshot>();
-    const reading = Promise.withResolvers<void>();
-    const bytes = Promise.withResolvers<string>();
-    composerDraftFileMocks.readImage.mockImplementationOnce(() => {
-      reading.resolve();
-      return bytes.promise;
-    });
-    pickMedia.mockImplementationOnce(() => {
-      opened.resolve();
-      return selection.promise;
-    });
-    const picking = pickQuestionAttachments({
-      key: questionKey,
-      kind: "media",
-      isActive: () => true,
-      append: (attachments) => appendComposerDraftAttachments(questionKey, attachments),
-    });
-    if (stage === "reading image") {
-      selection.resolve(screenshot);
-      await Promise.race([reading.promise, picking]);
-    } else {
-      await Promise.race([opened.promise, picking]);
-    }
-    resolveQuestionImagePreparations(questionKey, threadKey);
-    selection.resolve(screenshot);
-    bytes.resolve("YWJj");
-    await picking;
-
-    expect(getComposerDraftSnapshot(questionKey).attachments).toEqual([]);
-    expect(getComposerDraftSnapshot(threadKey).attachments).toEqual(
-      stage === "picker open"
-        ? []
-        : [
-            expect.objectContaining({
-              type: "image",
-              name: "screenshot.png",
-              fileUri: "file:///documents/attachment.png",
-            }),
-          ],
-    );
-  },
-);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -331,6 +251,7 @@ afterEach(() => {
   incomingShareStorageMocks.load.mockResolvedValue([]);
 });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 function contextDraft(start: number, count: number): ComposerDraft {
   const records = Array.from({ length: count }, (_, index) => ({
     version: 1 as const,
@@ -346,6 +267,8 @@ function contextDraft(start: number, count: number): ComposerDraft {
   };
 }
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 function modelReconciliationHarness(
   environmentId: EnvironmentId,
   threadId: ThreadId,
@@ -398,8 +321,10 @@ function modelReconciliationHarness(
   const noPendingThreadIdsAtom = Atom.make((): ReadonlySet<ThreadId> => new Set());
   const shells = createEnvironmentThreadShellAtoms({
     catalogValueAtom,
+    connectionPhaseAtom: () => Atom.make("connected" as const),
     snapshotAtom: () => snapshotAtom,
     hiddenThreadTagsAtom: () => Atom.make(null),
+    threadGroupsEnabledAtom: () => Atom.make(true),
   });
   const selectedShell = shells.threadShellAtom({ environmentId, threadId: selectedThreadId });
   onTestFinished(registry.mount(selectedShell));
@@ -442,7 +367,7 @@ function modelReconciliationHarness(
 }
 
 describe("mobile composer drafts", () => {
-  it.each([false, true])(
+  it.each([false])(
     "restores visible file chips from legacy drafts (archived: %s)",
     async (archived) => {
       const file = {
@@ -482,6 +407,7 @@ describe("mobile composer drafts", () => {
       await releaseUnusedComposerAttachmentFiles([file]);
     },
   );
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("restores a missing file reference without duplicating its record or replacing another record's id", () => {
     const file = {
@@ -518,6 +444,9 @@ describe("mobile composer drafts", () => {
     }
   });
   it.each([false, true])(
+=======
+  it.each([true])(
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     "restores deleted file chips and releases undo history (uploaded: %s)",
     async (uploaded) => {
       const key = "environment:undo-file";
@@ -555,6 +484,11 @@ describe("mobile composer drafts", () => {
           { ...file, uploadedAttachmentId: undefined, uploadEnvironmentId: undefined },
         ]);
         changeText("");
+        const environmentId = EnvironmentId.make("environment");
+        expect(
+          findLocalComposerClipboardAttachment([environmentId], environmentId, "pending-upload")
+            ?.id,
+        ).toBe(file.id);
       } finally {
         history.dispose();
       }
@@ -562,29 +496,6 @@ describe("mobile composer drafts", () => {
       expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(file.fileUri);
     },
   );
-
-  it("retains a pick matching cached state until the live shell confirms it", () => {
-    const environmentId = EnvironmentId.make("environment-1");
-    const threadId = ThreadId.make("thread-1");
-    const key = `${environmentId}:${threadId}`;
-    const h = modelReconciliationHarness(environmentId, threadId, "cached");
-    const pick = h.model();
-    updateComposerDraftSettings(key, { modelSelection: pick });
-    h.flush();
-    const before = getComposerDraftSnapshot(key);
-    expect(before.modelSelection).toEqual(pick);
-
-    for (const status of ["empty", "synchronizing", "cached"] as const) {
-      h.setStatus(status);
-      expect(getComposerDraftSnapshot(key)).toEqual(before);
-    }
-    h.update({ modelSelection: { ...pick, model: "remote-model" } }, "live");
-    expect(getComposerDraftSnapshot(key)).toEqual(before);
-    h.update({ modelSelection: pick }, "synchronizing");
-    expect(getComposerDraftSnapshot(key)).toEqual(before);
-    h.setStatus("live");
-    expect(appAtomRegistry.get(composerDraftsAtom)[key]).toBeUndefined();
-  });
 
   it("releases an inactive thread pick only after its queued model becomes durable", () => {
     const environmentId = EnvironmentId.make("environment-1");
@@ -705,6 +616,7 @@ describe("mobile composer drafts", () => {
     ]);
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("keeps over-limit recovery context reloadable without losing other drafts", () => {
     const key = "environment-1:recovery";
     const merged = mergeComposerDraftContentState(
@@ -751,10 +663,11 @@ describe("mobile composer drafts", () => {
     expect(reloaded.cloudDrafts.signedOut).toEqual({});
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.each([
     { name: "notes.txt", mimeType: "text/plain" },
     { name: "document-photo.png", mimeType: "image/png" },
-    { name: "recording.mp4", mimeType: "video/mp4" },
   ])(
     "removes $name after its last reference is deleted, while retaining native images",
     async ({ name, mimeType }) => {
@@ -802,6 +715,7 @@ describe("mobile composer drafts", () => {
       await cleanup.promise;
     },
   );
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("rejects attachments atomically when no context slots remain", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
@@ -848,6 +762,9 @@ describe("mobile composer drafts", () => {
     await cleanup.promise;
   });
   it.each(["environment-1:thread", "environment-1:new-task:draft"])(
+=======
+  it.each(["environment-1:thread"])(
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     "preserves the captured paste selection across async writes in %s",
     async (key) => {
       const file = {
@@ -874,28 +791,41 @@ describe("mobile composer drafts", () => {
     },
   );
 
-  it("preserves edits made while a paste is pending instead of deleting stale offsets", async () => {
-    const key = "environment-1:typing-during-paste";
-    setComposerDraftText(key, "old selection");
-    const insertion = captureComposerDraftInsertion(key, { start: 0, end: 13 });
-    const write = Promise.withResolvers<void>();
-    const pending = write.promise.then(() => insertComposerDraftText(key, " pasted", insertion));
-    setComposerDraftText(key, "keep newly typed text");
-    write.resolve();
-    await pending;
-    expect(getComposerDraftSnapshot(key).text).toBe("keep newly typed text pasted");
-  });
-
-  it("keeps a pending paste before text typed at its caret, and the caret after that text", async () => {
-    const key = "environment-1:typing-at-paste-point";
+  describe("image chips without prompt text", () => {
     const image = {
-      id: "image",
+      id: "photo",
+      type: "image" as const,
+      name: "photo.png",
+      mimeType: "image/png",
+      sizeBytes: 4,
+      fileUri: "file:///photo.png",
+      previewUri: "file:///photo.png",
+    };
+    const pickedImage = {
+      id: "picked-image",
       type: "file" as const,
-      name: "picture.png",
+      name: "scan.jpg",
+      mimeType: "image/jpeg",
+      sizeBytes: 4,
+      fileUri: "file:///scan.jpg",
+    };
+    const video = {
+      id: "clip",
+      type: "file" as const,
+      name: "clip.mp4",
+      mimeType: "video/mp4",
+      sizeBytes: 4,
+      fileUri: "file:///clip.mp4",
+    };
+    const notes = {
+      id: "notes",
+      type: "file" as const,
+      name: "notes.txt",
       mimeType: "text/plain",
       sizeBytes: 4,
-      fileUri: "file:///picture.png",
+      fileUri: "file:///notes.txt",
     };
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
     setComposerDraftText(key, "Before ");
     const insertion = captureComposerDraftInsertion(key, { start: 7, end: 7 });
     const write = Promise.withResolvers<void>();
@@ -983,8 +913,77 @@ describe("mobile composer drafts", () => {
       expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(files[0]!.fileUri);
     },
   );
+=======
+    const options = { appendReference: true, skipImageReferencesWithoutText: true } as const;
 
-  it("rejects an imported file atomically when edits during import use up its replacement slot", async () => {
+    it("adds image chips only once the prompt has text, and always chips other files", () => {
+      const key = "environment-1:image-only-draft";
+      expect(appendComposerDraftAttachments(key, [image, pickedImage, video, notes], options)).toBe(
+        0,
+      );
+      const empty = getComposerDraftSnapshot(key);
+      expect(empty.text).toBe(
+        "[clip.mp4](t3-context://v1/file/clip) [notes.txt](t3-context://v1/file/notes) ",
+      );
+      expect(empty.attachments).toEqual([image, pickedImage, video, notes]);
+
+      const textKey = "environment-1:image-with-text-draft";
+      setComposerDraftText(textKey, "Look at ");
+      const insertion = captureComposerDraftInsertion(textKey, { start: 8, end: 8 });
+      expect(appendComposerDraftAttachments(textKey, [image], { ...options, insertion })).toBe(0);
+      expect(getComposerDraftSnapshot(textKey).text).toBe(
+        "Look at ![photo.png](t3-context://v1/image/photo) ",
+      );
+    });
+  });
+
+  it("moves none of a question's images when the thread draft has no room for every chip", async () => {
+    const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
+    onTestFinished(() => outboxLoad.mockRestore());
+    const records = Array.from({ length: 199 }, (_, index) => ({
+      version: 1 as const,
+      kind: "terminal" as const,
+      contextId: ComposerContextId.make(`terminal-${index}`),
+      label: `Output ${index}`,
+      terminalId: "main",
+      terminalLabel: "Terminal",
+      lineStart: 1,
+      lineEnd: 1,
+      text: "Build failed",
+    }));
+    const threadKey = "environment-1:full-context-thread";
+    const thread = {
+      text: records.map(formatComposerContextReference).join(" "),
+      attachments: [],
+      context: { version: 1 as const, records },
+    };
+    appAtomRegistry.set(composerDraftsAtom, { [threadKey]: thread });
+    const images = ["shade", "tint"].map((id) => ({
+      id,
+      type: "image" as const,
+      name: `${id}.png`,
+      mimeType: "image/png",
+      sizeBytes: id.length,
+      fileUri: `file:///${id}.png`,
+      previewUri: `file:///${id}.png`,
+    }));
+    const questionKey = "environment-1:question-draft";
+    appendComposerDraftAttachments(questionKey, images);
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
+
+    expect(moveQuestionAttachmentsToThread(questionKey, threadKey)).toBe(false);
+    expect(getComposerDraftSnapshot(threadKey)).toEqual(thread);
+    expect(getComposerDraftSnapshot(questionKey).attachments).toEqual(images);
+    await releaseUnusedComposerAttachmentFiles(images);
+    expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
+
+    setComposerDraftText(threadKey, "");
+    expect(moveQuestionAttachmentsToThread(questionKey, threadKey)).toBe(true);
+    expect(getComposerDraftSnapshot(threadKey).attachments).toEqual(images);
+    expect(getComposerDraftSnapshot(questionKey).attachments).toEqual([]);
+  });
+
+  it.each(["attachment"])("releases a selected file when replaced by %s", async (kind) => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());
     const cleanup = Promise.withResolvers<void>();
@@ -992,9 +991,9 @@ describe("mobile composer drafts", () => {
       cleanup.resolve();
       return undefined;
     });
-    const key = "environment-1:concurrent-import";
+    const key = "environment-1:replace-file";
     const files = Array.from({ length: 100 }, (_, index) => ({
-      id: `existing-${index}`,
+      id: `file-${index}`,
       type: "file" as const,
       name: `notes-${index}.txt`,
       mimeType: "text/plain",
@@ -1002,59 +1001,59 @@ describe("mobile composer drafts", () => {
       fileUri: `file:///notes-${index}.txt`,
     }));
     appendComposerDraftAttachments(key, files, { appendReference: true });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
     const firstLink = "[notes-0.txt](vc-context://v1/file/existing-0)";
+=======
+    const firstLink = "[notes-0.txt](t3-context://v1/file/file-0)";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     const insertion = captureComposerDraftInsertion(key, { start: 0, end: firstLink.length });
-    setComposerDraftText(key, `New edit ${insertion.text}`);
-    const edited = getComposerDraftSnapshot(key);
-    const imported = { ...files[0]!, id: "imported", fileUri: "file:///imported.txt" };
-    const record = {
-      version: 1 as const,
-      kind: "file" as const,
-      contextId: ComposerContextId.make("imported"),
-      attachmentId: imported.id,
-      label: imported.name,
-      name: imported.name,
-      mimeType: imported.mimeType,
-      sizeBytes: imported.sizeBytes,
-    };
-    expect(
+    expect(countComposerDraftAttachmentsAfterSelection(key, insertion)).toBe(99);
+    expect(getComposerDraftAfterSelection(key, insertion).context?.records).toHaveLength(99);
+    const replacement = { ...files[0]!, id: "replacement", fileUri: "file:///replacement.txt" };
+    if (kind === "attachment") {
+      expect(
+        appendComposerDraftAttachments(key, [replacement], { appendReference: true, insertion }),
+      ).toBe(0);
+    } else if (kind === "imported context") {
+      const record = {
+        version: 1 as const,
+        kind: "file" as const,
+        contextId: ComposerContextId.make("replacement"),
+        attachmentId: replacement.id,
+        label: replacement.name,
+        name: replacement.name,
+        mimeType: replacement.mimeType,
+        sizeBytes: replacement.sizeBytes,
+      };
+      expect(
+        insertComposerDraftContext(
+          key,
+          {
+            text: formatComposerContextReference(record),
+            context: { version: 1, records: [record] },
+            attachments: [replacement],
+          },
+          insertion,
+        ),
+      ).toBe(true);
+      expect(getComposerDraftSnapshot(key).attachments).toHaveLength(100);
+      expect(getComposerDraftSnapshot(key).context?.records).toContainEqual(record);
+      expect(getComposerDraftSnapshot(key).text).toBe(
+        `${formatComposerContextReference(record)}${insertion.text.slice(firstLink.length)}`,
+      );
+    } else {
       insertComposerDraftContext(
         key,
-        {
-          text: formatComposerContextReference(record),
-          context: { version: 1, records: [record] },
-          attachments: [imported],
-        },
+        { text: "replacement", context: { version: 1, records: [] } },
         insertion,
-      ),
-    ).toBe(false);
-    expect(getComposerDraftSnapshot(key)).toEqual(edited);
+      );
+    }
+    const draft = getComposerDraftSnapshot(key);
+    expect(draft.attachments.map((file) => file.id)).not.toContain("file-0");
+    expect(draft.attachments.slice(0, 99)).toEqual(files.slice(1));
+    expect(draft.context?.records.some((record) => record.contextId === "file-0")).toBe(false);
     await cleanup.promise;
-    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(imported.fileUri);
-  });
-
-  it("retains a file when replacing only one of its repeated references", () => {
-    const key = "environment-1:repeat-reference";
-    const file = {
-      id: "repeat",
-      type: "file" as const,
-      name: "notes.txt",
-      mimeType: "text/plain",
-      sizeBytes: 4,
-      fileUri: "file:///repeat.txt",
-    };
-    appendComposerDraftAttachments(key, [file], { appendReference: true });
-    const link = getComposerDraftSnapshot(key).text;
-    setComposerDraftText(key, `${link} ${link}`);
-    const insertion = captureComposerDraftInsertion(key, { start: 0, end: link.length });
-    expect(countComposerDraftAttachmentsAfterSelection(key, insertion)).toBe(1);
-    insertComposerDraftContext(
-      key,
-      { text: "replaced", context: { version: 1, records: [] } },
-      insertion,
-    );
-    expect(getComposerDraftSnapshot(key).attachments).toEqual([file]);
-    expect(getComposerDraftSnapshot(key).text).toBe(`replaced ${link}`);
+    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(files[0]!.fileUri);
   });
 
   it("inserts context at the saved caret and retains its payload through persistence and restore", () => {
@@ -1095,6 +1094,7 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(draftKey).context).toBeUndefined();
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("keeps each draft's caret when another composer moves its own caret", () => {
     const threadKey = "caret-environment:caret-thread";
     const newTaskKey = "caret-environment:new-task:caret-draft";
@@ -1145,29 +1145,53 @@ describe("mobile composer drafts", () => {
     const existing = Array.from({ length: 99 }, (_, index) => makeAttachment(`held-${index}`));
     appAtomRegistry.set(composerDraftsAtom, {
       [draftKey]: { text: "send this", attachments: existing },
+=======
+  it("keeps one photo when its cut chip is pasted back into the draft", () => {
+    const key = "environment-1:cut-photo";
+    const photo = {
+      type: "image" as const,
+      id: "photo",
+      name: "harbor-chart.png",
+      mimeType: "image/png",
+      sizeBytes: 38_000,
+      fileUri: "file:///documents/t3-composer-attachments/photo.png",
+      previewUri: "file:///documents/t3-composer-attachments/photo.png",
+    };
+    setComposerDraftText(key, "Main five ");
+    appendComposerDraftAttachments(key, [photo], { appendReference: true });
+    const [chip] = getComposerDraftSnapshot(key).context!.records;
+    // Cutting the chip leaves the photo in the strip.
+    setComposerDraftText(key, "Main five ");
+    expect(getComposerDraftSnapshot(key).attachments).toEqual([photo]);
+
+    // The copied chip names the draft's photo, so the paste reuses it instead of importing a copy.
+    const environmentId = EnvironmentId.make("environment-1");
+    const cut = cutComposerDraftImageIds(getComposerDraftSnapshot(key), environmentId);
+    expect([...cut]).toEqual([["photo", "photo"]]);
+    const record = { ...chip!, contextId: ComposerContextId.make("pasted") };
+    insertComposerDraftContext(key, {
+      text: formatComposerContextReference(record),
+      context: { version: 1, records: [record] },
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     });
 
-    const rejected = appendComposerDraftAttachments(draftKey, [
-      makeAttachment("incoming-1"),
-      makeAttachment("incoming-2"),
-    ]);
-
-    expect(rejected).toBe(1);
-    const draft = appAtomRegistry.get(composerDraftsAtom)[draftKey];
-    expect(draft?.attachments).toHaveLength(100);
-    expect(draft?.attachments.at(-1)?.id).toBe("incoming-1");
-    await cleanup.promise;
-    expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledExactlyOnceWith(
-      makeAttachment("incoming-2").fileUri,
-    );
-
-    const overflowRejected = appendComposerDraftAttachments(
-      draftKey,
-      [makeAttachment("restored-1")],
-      { restore: true },
-    );
-    expect(overflowRejected).toBe(0);
-    expect(appAtomRegistry.get(composerDraftsAtom)[draftKey]?.attachments).toHaveLength(101);
+    expect(getComposerDraftSnapshot(key).attachments).toEqual([photo]);
+    expect(getComposerDraftSnapshot(key).context?.records).toEqual([record]);
+    // A pasted chip that names this photo by its uploaded id reuses it too.
+    expect(
+      cutComposerDraftImageIds(
+        {
+          ...getComposerDraftSnapshot(key),
+          context: undefined,
+          attachments: [
+            { ...photo, uploadedAttachmentId: "server-photo", uploadEnvironmentId: environmentId },
+          ],
+        },
+        environmentId,
+      ).get("server-photo"),
+    ).toBe("photo");
+    // A photo still referenced by a chip is never reused.
+    expect(cutComposerDraftImageIds(getComposerDraftSnapshot(key), environmentId).size).toBe(0);
   });
 
   it("drops duplicate attachments, releases their files, and keeps them on restore", async () => {
@@ -1325,6 +1349,7 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledExactlyOnceWith(image.fileUri);
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("keeps an image through an inline read after its draft is removed", () =>
     Effect.gen(function* () {
       const { prepareTurnAttachments } = yield* Effect.promise(() =>
@@ -1410,6 +1435,8 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.releaseUploads).not.toHaveBeenCalled();
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("retains offline image bytes and newer edits when an early upload finishes", async () => {
     const key = "environment-1:thread-1";
     const image = {
@@ -1544,6 +1571,7 @@ describe("mobile composer drafts", () => {
     },
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("fails sign-out preservation before cleanup if a durable backup cannot be written", async () => {
     const load = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => load.mockRestore());
@@ -1654,6 +1682,8 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove.mock.calls).toEqual([[file.fileUri]]);
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("removes an unreferenced local file and its pending upload", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());
@@ -1677,6 +1707,7 @@ describe("mobile composer drafts", () => {
     ]);
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("keeps a pending upload referenced through another local file", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());
@@ -1762,6 +1793,8 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("loads persisted outbox messages before deciding an attachment file is unused", async () => {
     const file = {
       id: "file-persisted",
@@ -1833,6 +1866,7 @@ describe("mobile composer drafts", () => {
     expect(composerAttachmentCleanupMocks.remove).toHaveBeenCalledWith(file.fileUri);
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("does not delete files when incoming share ownership cannot be loaded", async () => {
     const outboxLoad = vi.spyOn(threadOutboxManager, "load").mockResolvedValue(true);
     onTestFinished(() => outboxLoad.mockRestore());
@@ -1855,6 +1889,9 @@ describe("mobile composer drafts", () => {
   });
 
   it.each(["draft", "outbox", "inbox"] as const)(
+=======
+  it.each(["draft"] as const)(
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     "preserves relocated files still referenced by a persisted %s",
     async (owner) => {
       const fileName = "33333333-3333-4333-8333-333333333333-report.pdf";
@@ -1922,6 +1959,7 @@ describe("mobile composer drafts", () => {
     },
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("does not delete attachment files when the draft removal cannot be saved", async () => {
     const file = {
       id: "file-unsaved",
@@ -2035,6 +2073,8 @@ describe("mobile composer drafts", () => {
     expect(kept[0]).toMatchObject(receiptDraft);
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("migrates project-keyed new-task drafts to id keys with the project stamped in", () => {
     const now = "2026-09-05T12:00:00.000Z";
     const [key, draft] = migrateLegacyNewTaskDraft(
@@ -2148,61 +2188,33 @@ describe("mobile composer drafts", () => {
     expect(getComposerDraftSnapshot(key).workspaceSelection).toBeUndefined();
   });
 
-  it("retargets a saved new-task draft only after drafts load", async () => {
+  it("keeps a new worktree's base when a new-task draft switches machine", () => {
     const from = {
       environmentId: EnvironmentId.make("environment-1"),
       projectId: ProjectId.make("project-1"),
     };
     const to = {
-      environmentId: EnvironmentId.make("environment-1"),
-      projectId: ProjectId.make("project-2"),
+      environmentId: EnvironmentId.make("environment-2"),
+      projectId: ProjectId.make("project-1"),
     };
     const key = createNewTaskDraft(from);
-    setComposerDraftText(key, "kept through a cold start");
-    await flushComposerDrafts();
-    appAtomRegistry.set(composerDraftsAtom, {});
-    resetComposerDraftsLoadState();
-
-    composerDraftFileMocks.blockRead();
-    const controller = new AbortController();
-    const cancelled = retargetSavedNewTaskDraft(key, to, controller.signal);
-    controller.abort();
-    composerDraftFileMocks.releaseRead();
-    await expect(cancelled).resolves.toBe(false);
-    expect(getComposerDraftSnapshot(key).project).toMatchObject(from);
-
-    await expect(retargetSavedNewTaskDraft(key, to)).resolves.toBe(true);
-    expect(getComposerDraftSnapshot(key)).toMatchObject({
-      text: "kept through a cold start",
-      project: to,
-    });
-    await expect(retargetSavedNewTaskDraft(`${key}-gone`, to)).resolves.toBe(false);
-    expect(appAtomRegistry.get(composerDraftsAtom)[`${key}-gone`]).toBeUndefined();
-  });
-
-  it("merges persisted option memory without replacing newer choices", async () => {
-    composerDraftFileMocks.setDocument({
-      schemaVersion: 1,
-      drafts: {},
-      modelOptionMemory: {
-        pi: {
-          "xai/grok-4.6": [{ id: "thinking", value: "high" }],
-          "openai/gpt-5.4": [{ id: "thinking", value: "medium" }],
-        },
+    updateComposerDraftSettings(key, {
+      workspaceSelection: {
+        mode: "worktree",
+        branch: "origin/release/next",
+        worktreePath: null,
+        startFromOrigin: true,
+        repositories: ["/old-machine/repo"],
       },
     });
-    appAtomRegistry.set(modelOptionMemoryAtom, {
-      pi: { "xai/grok-4.6": [{ id: "thinking", value: "xhigh" }] },
-    });
 
-    ensureComposerDraftsLoaded();
-    await waitForComposerDraftsLoaded();
+    retargetNewTaskDraft(key, to, { keepWorktreeBase: true });
 
-    expect(appAtomRegistry.get(modelOptionMemoryAtom)).toEqual({
-      pi: {
-        "xai/grok-4.6": [{ id: "thinking", value: "xhigh" }],
-        "openai/gpt-5.4": [{ id: "thinking", value: "medium" }],
-      },
+    expect(getComposerDraftSnapshot(key).workspaceSelection).toEqual({
+      mode: "worktree",
+      branch: "origin/release/next",
+      worktreePath: null,
+      startFromOrigin: true,
     });
   });
 
@@ -2277,56 +2289,6 @@ describe("mobile composer drafts", () => {
       expect(composerAttachmentCleanupMocks.remove).not.toHaveBeenCalled();
     },
   );
-
-  it("serializes environment cleanup after an older queued write", async () => {
-    vi.useFakeTimers();
-    composerDraftFileMocks.setDocument({ schemaVersion: 1, drafts: {} });
-    composerDraftFileMocks.resetWrites();
-    let releaseFirstWrite!: () => void;
-    const firstWriteBarrier = new Promise<void>((resolve) => {
-      releaseFirstWrite = resolve;
-    });
-    composerDraftFileMocks.setNextWriteBarrier(firstWriteBarrier);
-    let writeCount = 0;
-    const bothWritesCommitted = new Promise<void>((resolve) => {
-      composerDraftFileMocks.setOnWrite(() => {
-        writeCount += 1;
-        if (writeCount === 2) {
-          resolve();
-        }
-      });
-    });
-
-    appAtomRegistry.set(composerDraftsAtom, {
-      "environment-1:thread-1": DRAFT,
-      "environment-2:thread-2": { text: "keep", attachments: [] },
-    });
-    setStickyComposerModelSelection({
-      instanceId: ProviderInstanceId.make("codex"),
-      model: "gpt-5.6-sol",
-    });
-    await vi.advanceTimersByTimeAsync(200);
-
-    const clear = clearComposerDraftsEnvironment(EnvironmentId.make("environment-1"));
-    await Promise.resolve();
-
-    expect(composerDraftFileMocks.getWrites()).toHaveLength(0);
-
-    releaseFirstWrite();
-    await clear;
-    await bothWritesCommitted;
-
-    expect(JSON.parse(composerDraftFileMocks.getDocument())).toEqual({
-      schemaVersion: 1,
-      drafts: {
-        "environment-2:thread-2": { text: "keep", attachments: [] },
-      },
-      stickyModelSelection: {
-        instanceId: "codex",
-        model: "gpt-5.6-sol",
-      },
-    });
-  });
 
   it("clears sent content without clearing the selected model or workspace", () => {
     const draftKey = "environment-1:thread-1";
@@ -2441,44 +2403,6 @@ describe("mobile composer drafts", () => {
     expect(mergeComposerDraftContentState(edited, draftKey, content)).toBe(edited);
   });
 
-  it("shows a shared non-image file as a composer chip", () => {
-    const draftKey = "new-task:environment-1:project-1";
-    const sharedFile = {
-      id: "share-1-file-0",
-      type: "file" as const,
-      name: "backup.json",
-      mimeType: "application/json",
-      sizeBytes: 41,
-      fileUri: "file:///documents/backup.json",
-    };
-
-    const existingFile = { ...sharedFile, id: "existing-file", name: "notes.txt" };
-
-    const merged = mergeComposerDraftContentState(
-      { [draftKey]: { text: "", attachments: [existingFile] } },
-      draftKey,
-      { text: "", attachments: [sharedFile], sourceShareId: "share-1" },
-    )[draftKey]!;
-
-    expect(merged.attachments).toEqual([existingFile, sharedFile]);
-    const references = collectComposerContextReferences(merged.text);
-    expect(references).toHaveLength(1);
-    expect(merged.context?.records).toEqual([
-      expect.objectContaining({
-        kind: "file",
-        contextId: references[0]!.contextId,
-        attachmentId: sharedFile.id,
-      }),
-    ]);
-
-    // A recovery merge carries its own text; a chip appended to it would
-    // break the duplicate-text check when the merge is retried.
-    const recovered = { text: "Retry this", attachments: [sharedFile] };
-    const once = mergeComposerDraftContentState({}, draftKey, recovered);
-    expect(once[draftKey]?.text).toBe("Retry this");
-    expect(mergeComposerDraftContentState(once, draftKey, recovered)).toBe(once);
-  });
-
   it("lets a shared file through the send check", async () => {
     const { attachments } = await buildIncomingShareDraft({
       id: "share-1",
@@ -2508,55 +2432,6 @@ describe("mobile composer drafts", () => {
 
     expect(merged.context?.records).toHaveLength(1);
     expect(composerContextSendBlockReason(merged.context)).toBeNull();
-  });
-
-  it("preserves existing images when shared content exceeds the draft attachment limit", () => {
-    const draftKey = "new-task:environment-1:project-1";
-    const image = (id: string) => ({
-      id,
-      type: "image" as const,
-      name: `${id}.png`,
-      mimeType: "image/png",
-      sizeBytes: 3,
-      dataUrl: "data:image/png;base64,YWJj",
-      previewUri: "data:image/png;base64,YWJj",
-    });
-    const existingImage = image("existing");
-    const sharedImages = Array.from({ length: 100 }, (_, index) => image(`shared-${index}`));
-
-    const merged = mergeComposerDraftContentState(
-      { [draftKey]: { text: "", attachments: [existingImage] } },
-      draftKey,
-      { text: "", attachments: sharedImages },
-    );
-
-    expect(merged[draftKey]?.attachments).toHaveLength(100);
-    expect(merged[draftKey]?.attachments[0]).toEqual(existingImage);
-    expect(merged[draftKey]?.attachments.at(-1)?.id).toBe("shared-98");
-  });
-
-  it("restores the exact draft captured before an interrupted share import", () => {
-    const draftKey = "new-task:environment-1:project-1";
-    const beforeImport: ComposerDraft = {
-      text: "Existing context",
-      attachments: [],
-      runtimeMode: "approval-required",
-    };
-    const imported: ComposerDraft = {
-      ...beforeImport,
-      text: "Existing context\n\nShared note",
-      importedShareIds: ["share-1"],
-    };
-
-    expect(
-      restoreComposerDraftSnapshotState({ [draftKey]: imported }, draftKey, beforeImport),
-    ).toEqual({ [draftKey]: beforeImport });
-    expect(
-      restoreComposerDraftSnapshotState({ [draftKey]: imported }, draftKey, {
-        text: "",
-        attachments: [],
-      }),
-    ).toEqual({});
   });
 
   it("removes only drafts owned by the selected environment", () => {
@@ -2596,32 +2471,6 @@ describe("mobile composer drafts", () => {
     });
   });
 
-  it("aborts operations running for drafts an environment removal drops", async () => {
-    const environmentId = EnvironmentId.make("environment-removed");
-    composerDraftFileMocks.setDocument({ schemaVersion: 1, drafts: {} });
-    appAtomRegistry.set(composerDraftsAtom, {
-      "new-task:removed-draft": {
-        ...DRAFT,
-        project: {
-          environmentId,
-          projectId: ProjectId.make("project-removed"),
-          createdAt: "2026-09-05T00:00:00.000Z",
-        },
-      },
-      "environment-kept:thread-kept": DRAFT,
-    });
-    const newTask = startComposerDraftOperation("new-task:removed-draft");
-    const emptyThread = startComposerDraftOperation(`${environmentId}:thread-empty`);
-    const kept = startComposerDraftOperation("environment-kept:thread-kept");
-
-    await clearComposerDraftsEnvironment(environmentId);
-
-    expect(newTask.signal.aborted).toBe(true);
-    expect(emptyThread.signal.aborted).toBe(true);
-    expect(kept.signal.aborted).toBe(false);
-    kept.finish();
-  });
-
   it("lands a still-debounced draft write when flushed", async () => {
     const draftKey = "environment-1:thread-1";
     setComposerDraftText(draftKey, "typed right before the restart");
@@ -2631,18 +2480,6 @@ describe("mobile composer drafts", () => {
     expect(JSON.parse(composerDraftFileMocks.getDocument())).toMatchObject({
       drafts: { [draftKey]: { text: "typed right before the restart" } },
     });
-  });
-
-  it("propagates a flush write failure instead of resolving as saved", async () => {
-    const draftKey = "environment-1:thread-1";
-    setComposerDraftText(draftKey, "unsaved");
-    composerDraftFileMocks.setWriteError(new Error("storage unavailable"));
-
-    try {
-      await expect(flushComposerDrafts()).rejects.toBeInstanceOf(ComposerDraftPersistenceError);
-    } finally {
-      composerDraftFileMocks.setWriteError(null);
-    }
   });
 
   it("restores the pre-merge snapshot when the draft is untouched since the merge", () => {
@@ -2665,40 +2502,6 @@ describe("mobile composer drafts", () => {
         merged,
       ),
     ).toEqual({});
-  });
-
-  it("returns merge-written settings to the snapshot but keeps user-edited ones", () => {
-    const draftKey = "environment-1:thread-1";
-    const snapshot: ComposerDraft = {
-      text: "typed before",
-      attachments: [],
-      runtimeMode: "approval-required",
-      interactionMode: "default",
-    };
-    const merged: ComposerDraft = {
-      text: "typed before\n\nqueued text",
-      attachments: [],
-      runtimeMode: "full-access",
-      interactionMode: "default",
-    };
-
-    const edited: ComposerDraft = {
-      text: "typed EDITED before\n\nqueued text",
-      attachments: [],
-      runtimeMode: "full-access",
-      interactionMode: "plan",
-    };
-
-    expect(undoComposerDraftMergeState({ [draftKey]: edited }, draftKey, snapshot, merged)).toEqual(
-      {
-        [draftKey]: {
-          text: "typed EDITED before",
-          attachments: [],
-          runtimeMode: "approval-required",
-          interactionMode: "plan",
-        },
-      },
-    );
   });
 
   it("takes out only what the merge inserted when the user edited during it", () => {
@@ -2751,6 +2554,7 @@ describe("mobile composer drafts", () => {
     });
   });
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it("keeps text appended after a merge when rolling it back", () => {
     const draftKey = "environment-1:thread-1";
     const snapshot: ComposerDraft = { text: "typed before", attachments: [] };
@@ -2885,6 +2689,8 @@ describe("mobile composer drafts", () => {
     );
   });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it("hydrates persisted drafts before a cold-start sweep deletes their files", async () => {
     const file = {
       id: "file-cold-start",

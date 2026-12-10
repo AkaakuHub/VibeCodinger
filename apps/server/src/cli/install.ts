@@ -19,7 +19,12 @@ import {
   recordPinnedRuntimeLauncher,
   writePosixLauncher,
 } from "../cloud/pinnedRuntime.ts";
-import { detectCliRunner, resolveCliCommand, resolveEntryPath } from "./invocation.ts";
+import {
+  detectCliRunner,
+  hostShellWord,
+  resolveCliCommand,
+  resolveEntryPath,
+} from "./invocation.ts";
 
 export class CliInstallError extends Schema.TaggedError<CliInstallError>()("CliInstallError", {
   reason: Schema.String,
@@ -87,7 +92,15 @@ export const installCli = Effect.fn("cli.install.install")(function* () {
           fs.realPath(link).pipe(Effect.orElseSucceed(() => path.resolve(binDir, target))),
         ),
         // Not a link: the script this command and the install scripts write.
-        Effect.catch(() => readPosixLauncherTarget(link)),
+        Effect.catch(() =>
+          readPosixLauncherTarget(link).pipe(
+            Effect.flatMap((target) =>
+              target === undefined
+                ? Effect.undefined
+                : fs.realPath(target).pipe(Effect.orElseSucceed(() => target)),
+            ),
+          ),
+        ),
         Effect.option,
         Effect.map(Option.filter((target) => target !== undefined)),
       );
@@ -201,8 +214,16 @@ const reportInstalled = Effect.fn("cli.install.report")(function* (
 ) {
   yield* Console.log(`Installed vibecodinger ${packageJson.version} at ${installed.link}.`);
   if (installed.shadowedBy !== undefined) {
+    const platform = yield* HostProcess.Platform;
+    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+    const launcher =
+      platform === "win32" ? installed.link : hostShellWord(platform, installed.link);
     return yield* Console.log(
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
       `Another vibecodinger at ${installed.shadowedBy} runs first, so run ${installed.link} to use this one.`,
+=======
+      `Another t3 at ${installed.shadowedBy} runs first, so run ${launcher} to use this one.`,
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     );
   }
   if (installed.onPath) return yield* Console.log("Run `vibecodinger` to get started.");
@@ -240,6 +261,7 @@ const SKIPPED_ARGUMENTS = new Set([
   "--completions",
   // Scripts and machine-readable output; a prompt would stall them or corrupt their output.
   "--json",
+  "--token-only",
   "--yes",
   "-y",
 ]);
@@ -258,13 +280,13 @@ const topLevelCommand = (args: ReadonlyArray<string>) => {
 const PROMPT_TIMEOUT = Duration.seconds(30);
 
 /** `/proc/<pid>/stat` fields after the parenthesized command name: state ppid pgrp session tty_nr tpgid. */
-export const isForegroundProcStat = (stat: string) => {
+const isForegroundProcStat = (stat: string) => {
   const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
   return fields[2] !== undefined && fields[2] !== "" && fields[2] === fields[5];
 };
 
 /** Output of `ps -o tpgid=,pgid=`; tpgid is -1 without a controlling terminal. */
-export const isForegroundPs = (output: string) => {
+const isForegroundPs = (output: string) => {
   const [tpgid, pgid] = output.trim().split(/\s+/);
   return tpgid !== undefined && tpgid !== "" && tpgid === pgid;
 };

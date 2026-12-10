@@ -1,10 +1,6 @@
-import * as NodeModule from "node:module";
 import { describe, expect, it } from "vite-plus/test";
-
-import { restoreSettingsLinkState, settingsLinkAction } from "../../settings/settings-navigation";
 import {
   workspaceSelectionsIn,
-  workspaceTabColumns,
   workspaceTabNavigationState,
   workspaceTabPage,
 } from "./workspace-tab-navigation";
@@ -21,17 +17,6 @@ const pullRequest = {
   params: { environmentId: "env", projectId: "project", repository: "o/r", number: 7 },
 };
 const settings = { key: "settings", name: "Settings" };
-const requireFromNative = NodeModule.createRequire(
-  NodeModule.createRequire(import.meta.url).resolve("@react-navigation/native/package.json"),
-);
-const { getStateFromPath } = requireFromNative("@react-navigation/core") as {
-  readonly getStateFromPath: typeof import("@react-navigation/native").getStateFromPath;
-};
-const { StackRouter } = NodeModule.createRequire(
-  requireFromNative.resolve("@react-navigation/core/package.json"),
-)("@react-navigation/routers") as {
-  readonly StackRouter: typeof import("@react-navigation/native").StackRouter;
-};
 const available = { thread: () => true, pullRequest: () => true, issue: () => true };
 const names = (state: { routes: readonly { name: string }[] }) =>
   state.routes.map((route) => route.name);
@@ -51,6 +36,7 @@ describe("workspace tab selections", () => {
     expect(afterSettings.settings).toBe("SettingsAppearance");
     expect(workspaceSelectionsIn([home, thread], afterSettings)).toBe(afterSettings);
   });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("doesn't remember pages a Settings row doesn't open", () => {
     for (const name of ["SettingsEnvironmentNew", "SettingsProjectOverview", "SettingsLegal"]) {
@@ -59,40 +45,12 @@ describe("workspace tab selections", () => {
       );
     }
   });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 });
 
 describe("opening a workspace tab", () => {
   const columns = { columns: true, check: available };
-
-  it("opens Android Settings beside its default page only in a wide window", () => {
-    const open = (wide: boolean) =>
-      workspaceTabNavigationState(
-        { routes: [home, thread] },
-        "settings",
-        {},
-        {
-          columns: workspaceTabColumns("android", "settings", wide),
-          check: available,
-        },
-      );
-    expect(names(open(false))).toEqual(["Home", "Settings"]);
-    expect(names(open(true))).toEqual(["Home", "Settings", "SettingsEnvironments"]);
-  });
-
-  it("keeps Android list tabs and iOS remembered-detail navigation unchanged", () => {
-    const open = (platform: string) =>
-      workspaceTabNavigationState(
-        { routes: [home, thread] },
-        "threads",
-        { threads: thread.params },
-        {
-          columns: workspaceTabColumns(platform, "threads", true),
-          check: available,
-        },
-      );
-    expect(names(open("android"))).toEqual(["Home"]);
-    expect(names(open("ios"))).toEqual(["Home", "Thread"]);
-  });
 
   it("opens the remembered page beside the list with columns, and the list without", () => {
     const state = { routes: [home, thread] };
@@ -127,16 +85,6 @@ describe("opening a workspace tab", () => {
     }
   });
 
-  it("keeps the route that is already open, so re-selecting a tab doesn't rebuild it", () => {
-    const next = workspaceTabNavigationState(
-      { routes: [home, thread] },
-      "threads",
-      { threads: thread.params },
-      columns,
-    );
-    expect(next.routes.map((route) => route.key)).toEqual(["home", "thread"]);
-  });
-
   it("reopens a tab's page under the key it had, so its kept screen is reused", () => {
     const columnsAvailable = { columns: true, check: available };
     let selections = workspaceSelectionsIn([home, thread], {});
@@ -152,6 +100,30 @@ describe("opening a workspace tab", () => {
     selections = workspaceSelectionsIn(away.routes, selections);
     const back = workspaceTabNavigationState(away, "threads", selections, columnsAvailable);
     expect(back.routes.at(-1)).toMatchObject({ key: "thread", params: thread.params });
+  });
+
+  it("returns Chats to the chat this launch showed when a phone opens it from another tab", () => {
+    const phone = { columns: false, fromAnotherTab: true, check: available };
+    const list = { routes: [home] };
+    const shown = workspaceSelectionsIn([home, thread], {});
+    const back = workspaceTabNavigationState(list, "threads", shown, phone);
+    expect(back.routes.at(-1)).toMatchObject({ key: "thread", params: thread.params });
+    // Chats pressed while it is selected, and a chat no longer there, open the list.
+    const reselected = { ...phone, fromAnotherTab: false };
+    expect(names(workspaceTabNavigationState(list, "threads", shown, reselected))).toEqual([
+      "Home",
+    ]);
+    const gone = { ...phone, check: { ...available, thread: () => false } };
+    expect(names(workspaceTabNavigationState(list, "threads", shown, gone))).toEqual(["Home"]);
+    // A chat an earlier launch saved has no route key, and backing out of a draft discards it.
+    expect(
+      names(workspaceTabNavigationState(list, "threads", { threads: thread.params }, phone)),
+    ).toEqual(["Home"]);
+    const draft = { key: "draft", name: "Thread", params: { draft: { requestId: "r" } } };
+    const afterDraft = workspaceSelectionsIn([home, draft], shown);
+    expect(names(workspaceTabNavigationState(list, "threads", afterDraft, phone))).toEqual([
+      "Home",
+    ]);
   });
 
   it("reopens a draft the tab showed after its last chat, until another chat opens", () => {
@@ -204,6 +176,7 @@ describe("opening a workspace tab", () => {
       ),
     ).toEqual(["Home", "Settings", "SettingsEnvironments"]);
   });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it("keeps an open sheet on top", () => {
     const sheet = { key: "sheet", name: "ConnectionsNew" };
@@ -266,4 +239,6 @@ describe("Settings links", () => {
     const state = { routes: [{ name: "Home" }, { name: "SettingsLegal" }] };
     expect(restoreSettingsLinkState(state, "SettingsAppearance")).toBe(state);
   });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 });

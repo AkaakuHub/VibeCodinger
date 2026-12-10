@@ -1,5 +1,4 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -10,6 +9,7 @@ import { assert, it } from "@effect/vitest";
 import { ThreadId } from "@vibecodinger/contracts";
 import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Layer from "effect/Layer";
 import * as Predicate from "effect/Predicate";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -50,9 +50,10 @@ it.effect(
       const layerDatabase = SqlitePersistence.layerConfig.pipe(
         Layer.provide(ServerConfig.layer({ ...config, dbPath: destinationPath })),
       );
-      const layerStores = Layer.mergeAll(EventStore.layer, ProjectionStore.layer).pipe(
-        Layer.provideMerge(layerDatabase),
-      );
+      const layerStores = Layer.mergeAll(
+        EventStore.layer,
+        ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest)),
+      ).pipe(Layer.provideMerge(layerDatabase));
       const layerSink = EventSink.layer.pipe(Layer.provide(layerStores));
       const layerImporter = LegacyV1ThreadImporter.layer.pipe(
         Layer.provideMerge(Layer.mergeAll(layerStores, layerSink)),
@@ -159,6 +160,30 @@ it.effect("includes committed WAL data and does not publish a failed snapshot", 
   );
 });
 
+it.effect("snapshots a V1 database that already uses incremental auto_vacuum", () => {
+  const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-v2-incremental-"));
+  const sourcePath = NodePath.join(directory, "state.sqlite");
+  const destinationPath = NodePath.join(directory, "statev2.sqlite");
+  const source = new NodeSqlite.DatabaseSync(sourcePath);
+  source.exec(
+    "PRAGMA auto_vacuum=INCREMENTAL; PRAGMA journal_mode=WAL; CREATE TABLE messages(text TEXT); INSERT INTO messages VALUES ('kept');",
+  );
+  source.close();
+  return Effect.gen(function* () {
+    yield* initializeV2Database(destinationPath);
+    const copy = new NodeSqlite.DatabaseSync(destinationPath, { readOnly: true });
+    try {
+      assert.deepEqual(copy.prepare("SELECT text FROM messages").get(), { text: "kept" });
+      assert.deepEqual(copy.prepare("PRAGMA auto_vacuum").get(), { auto_vacuum: 2 });
+    } finally {
+      copy.close();
+    }
+  }).pipe(
+    Effect.provide(NodeServices.layer),
+    Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
+  );
+});
+
 it.effect("starts fresh without V1 and never imports over existing V2 state", () => {
   const directory = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vibecodinger-v2-fresh-"));
   const destinationPath = NodePath.join(directory, "userdata", "statev2.sqlite");
@@ -187,6 +212,7 @@ it.effect("starts fresh without V1 and never imports over existing V2 state", ()
     Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
   );
 });
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
 it.effect("removes copies left by a killed start, but not one that is still running", () => {
   const directory = NodeFS.mkdtempSync(
@@ -214,3 +240,5 @@ it.effect("removes copies left by a killed start, but not one that is still runn
     Effect.ensuring(Effect.sync(() => NodeFS.rmSync(directory, { recursive: true, force: true }))),
   );
 });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0

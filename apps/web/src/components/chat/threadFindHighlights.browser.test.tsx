@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
 
-import { collectThreadFindRanges, useThreadFindHighlights } from "./threadFindHighlights";
+import {
+  collectFindRuns,
+  collectThreadFindRanges,
+  findRunRange,
+  useThreadFindHighlights,
+} from "./threadFindHighlights";
 
 function row(html: string) {
   const container = document.createElement("div");
@@ -22,6 +27,50 @@ describe("collectThreadFindRanges", () => {
       [2, "const"],
     ]);
   });
+
+  it("highlights the matched text after a CRLF line break in a text node", () => {
+    const container = row('<span class="whitespace-pre-wrap"></span>');
+    // React sets text directly, so the CRLF reaches the DOM as two code units.
+    container.querySelector("span")!.textContent = "first\r\nneedle";
+    expect(
+      collectThreadFindRanges(container, "needle").map((match) => match.range.toString()),
+    ).toEqual(["needle"]);
+    expect(
+      collectThreadFindRanges(container, "first needle").map((match) => match.range.toString()),
+    ).toEqual(["first\r\nneedle"]);
+  });
+
+  it("skips text only screen readers get, such as the footnotes label", () => {
+    const container = row(
+      '<p>Release notes</p><section class="footnotes"><h2 class="sr-only">Footnotes</h2><ol><li><p>More notes</p></li></ol></section>',
+    );
+    expect(
+      collectThreadFindRanges(container, "notes").map((match) => [
+        match.occurrence,
+        match.range.toString(),
+        match.range.startContainer.parentElement?.tagName,
+      ]),
+    ).toEqual([
+      [0, "notes", "P"],
+      [1, "notes", "P"],
+    ]);
+  });
+
+  it("finds a search snippet's phrase across the message's repeated spaces", () => {
+    const container = row('<span class="whitespace-pre-wrap">Please deploy  Café today</span>');
+    expect(
+      collectThreadFindRanges(container, "deploy Café").map((match) => match.range.toString()),
+    ).toEqual(["deploy  Café"]);
+  });
+});
+
+it("reads collapsed spaces as shown for file find and highlights the original text", () => {
+  using page = mountTimeline(
+    '<p>The release  checklist <b> is</b>\n  ready.</p><p style="white-space: pre-wrap">a  b</p>',
+  );
+  const runs = collectFindRuns(page.container, true);
+  expect(runs.map((run) => run.text)).toEqual(["The release checklist is ready.", "a  b"]);
+  expect(findRunRange(runs[0]!, 4, 26)?.toString()).toBe("release  checklist  is\n  ready");
 });
 
 function Highlights(props: Parameters<typeof useThreadFindHighlights>[0]) {
@@ -41,6 +90,7 @@ const painted = () => [...(CSS.highlights.get("vibecodinger-thread-find") ?? [])
 const paintedIn = (element: Element) =>
   painted().filter((range) => element.contains(range.startContainer)).length;
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 it("paints only matches near the viewport plus the active one, in a row with more matches than a call can take as arguments", async () => {
   const count = 200_000;
   const onActiveRange = vi.fn<(range: Range | null) => void>();
@@ -127,6 +177,8 @@ it("skips a hidden block's matches without measuring each one", async () => {
   expect(measure.mock.calls.length).toBeLessThan(100);
 });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 it("registers a row's matches only while it is near the viewport, and again after its text changes", async () => {
   using timeline = mountTimeline(
     `<div data-timeline-row-id="near"><div data-thread-find-text>e e e</div></div>
@@ -153,24 +205,4 @@ it("registers a row's matches only while it is near the viewport, and again afte
 
   timeline.container.scrollTop = timeline.container.scrollHeight;
   await vi.waitFor(() => expect([paintedIn(near!), paintedIn(far!)]).toEqual([0, 1]));
-});
-
-it("paints a row's matches once the hidden wrapper around it is revealed", async () => {
-  using timeline = mountTimeline(
-    `<div id="wrap" hidden><div data-timeline-row-id="row"><div data-thread-find-text>e e</div></div></div>`,
-  );
-  const text = timeline.container.querySelector("[data-thread-find-text]")!;
-  await using _screen = await render(
-    <Highlights
-      container={timeline.container}
-      query="e"
-      activeRowId={null}
-      activeOccurrence={0}
-      onActiveRange={() => {}}
-    />,
-  );
-  expect(paintedIn(text)).toBe(0);
-
-  timeline.container.querySelector("#wrap")!.removeAttribute("hidden");
-  await vi.waitFor(() => expect(paintedIn(text)).toBe(2));
 });

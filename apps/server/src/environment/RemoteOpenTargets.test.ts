@@ -39,6 +39,10 @@ const layerSpawner = (input: { readonly status: CommandResult; readonly prefs: C
         ChildProcessSpawner.makeHandle({
           pid: ChildProcessSpawner.ProcessId(1),
           exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(result.exitCode)),
+          exitStatus: Effect.succeed({
+            _tag: "Exited",
+            code: ChildProcessSpawner.ExitCode(result.exitCode),
+          }),
           isRunning: Effect.succeed(false),
           kill: () => Effect.void,
           unref: Effect.succeed(Effect.void),
@@ -60,6 +64,7 @@ const layerNet = (input: {
 }) =>
   Layer.succeed(NetService.NetService, {
     canListenOnHost: () => Effect.succeed(true),
+    probeListenOnHost: () => Effect.succeed(true),
     isPortAvailableOnLoopback: () => Effect.succeed(true),
     hasListenerOnHost: (_port, host) =>
       Effect.succeed(
@@ -107,7 +112,6 @@ const prefsJson = (prefs: { readonly RunSSH: boolean; readonly WantRunning: bool
 const STATUS_UP = { exitCode: 0, stdout: TAILSCALE_STATUS_JSON };
 const TAILSCALE_UP = { status: STATUS_UP, prefs: prefsJson({ RunSSH: false, WantRunning: true }) };
 const TAILSCALE_SSH = { status: STATUS_UP, prefs: prefsJson({ RunSSH: true, WantRunning: true }) };
-const TAILSCALE_DOWN = { status: { exitCode: 1, stdout: "" }, prefs: { exitCode: 1, stdout: "" } };
 
 describe("RemoteOpenTargets", () => {
   it.effect("advertises nothing when no sshd accepts and Tailscale SSH is off", () =>
@@ -136,6 +140,7 @@ describe("RemoteOpenTargets", () => {
     }),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   it.effect("advertises the tailnet name when sshd listens only on the tailnet address", () =>
     Effect.gen(function* () {
       const targets = yield* resolveTargets({
@@ -162,6 +167,8 @@ describe("RemoteOpenTargets", () => {
     }),
   );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
   it.effect("drops the tailnet name after `tailscale down` while sshd listens", () =>
     Effect.gen(function* () {
       const targets = yield* resolveTargets({
@@ -187,6 +194,7 @@ describe("RemoteOpenTargets", () => {
       expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "vc-user" }]);
     }),
   );
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
   it.effect("accepts an sshd bound to IPv6 loopback only", () =>
     Effect.gen(function* () {
@@ -199,4 +207,6 @@ describe("RemoteOpenTargets", () => {
       expect(targets).toEqual([{ kind: "mdns", host: "bb-1.local", username: "vc-user" }]);
     }),
   );
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 });

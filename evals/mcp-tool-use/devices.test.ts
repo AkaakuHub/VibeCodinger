@@ -8,29 +8,22 @@ import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import {
-  AGENT_DEVICE_SHELL,
-  agentDeviceSessionError,
-  agentDeviceSessions,
-  describeSessions,
-  deviceFailure,
-  type LauncherTarget,
-  launcherHelp,
-  makeDeviceTools,
-  type ShellCall,
-} from "./devices.ts";
+import { AGENT_DEVICE_SHELL, deviceFailure, makeDeviceTools, type ShellCall } from "./devices.ts";
 import {
   buildBase,
   buildMessages,
-  cannedOutput,
   makeSample,
   McpToolUseCase,
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   shellRequest,
   vcSubagentContext,
   vcSystemAppend,
   withDevices,
+=======
+  t3SubagentContext,
+  t3SystemAppend,
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 } from "./run.ts";
-import { DeviceOperationError, LOCAL_DEVICE_HOST_ID } from "@vibecodinger/contracts";
 
 const MAC = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const IPHONE = "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB";
@@ -105,54 +98,6 @@ it.effect("answers device calls with T3's handlers over the case's world", () =>
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
 
-it.effect("lists the boot state T3 left a device in", () =>
-  Effect.gen(function* () {
-    const { devices, deviceHosts } = deviceCase({}).setup.world ?? {};
-    const stopped = (devices ?? []).map((device) => ({ ...device, booted: false }));
-    const tools = yield* makeDeviceTools({ devices: stopped, deviceHosts }, base.environment);
-    const before = json((yield* tools.call("device_list", {})).text);
-    assert.isFalse(before.devices.find((d: { id: string }) => d.id === IPHONE).booted);
-    yield* tools.call("device_open", { hostId: MAC, deviceId: IPHONE });
-    const after = json((yield* tools.call("device_list", {})).text);
-    assert.isTrue(after.devices.find((d: { id: string }) => d.id === IPHONE).booted);
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-);
-
-it("decodes only T3 device errors as injected failures", () => {
-  assert.isDefined(deviceFailure(screenshotFailure));
-  assert.isUndefined(deviceFailure({ error: "Synthetic hub is unavailable", isError: true }));
-  assert.isUndefined(deviceFailure("default"));
-});
-
-it.effect("rebuilds prior device results with T3, whose sessions reach the measured turn", () =>
-  Effect.gen(function* () {
-    const testCase = deviceCase({
-      priorTurns: [
-        { role: "user", text: "Show me Settings on the iPhone on build-mac." },
-        {
-          role: "assistant",
-          toolCalls: [
-            { tool: "device_list", input: {}, result: "default" },
-            { tool: "device_open", input: { hostId: MAC, deviceId: IPHONE }, result: "default" },
-          ],
-        },
-      ],
-      mocks: { device_screenshot: screenshotFailure },
-    });
-    const sample = makeSample(testCase, base);
-    assert.throws(() => buildMessages(sample), /run withDevices/);
-    yield* withDevices(sample);
-    const shown = JSON.stringify(buildMessages(sample));
-    const [launcher = ""] = sample.devices?.launchers ?? [];
-    assert.include(shown, launcher);
-    assert.notInclude(shown, `"content":"default"`);
-    const tools = sample.devices!;
-    assert.isFalse((yield* tools.call("device_screenshot", {})).isError);
-    const mock = deviceFailure(testCase.setup.mocks?.device_screenshot);
-    assert.isTrue((yield* tools.call("device_screenshot", {}, mock)).isError);
-  }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-);
-
 it.effect("gives a native subagent T3's SubagentStart context instead of T3's append", () =>
   Effect.gen(function* () {
     const subagentContext = yield* Effect.promise(() => vcSubagentContext(model));
@@ -184,6 +129,7 @@ it.effect("gives a native subagent T3's SubagentStart context instead of T3's ap
   }),
 );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 it.effect("tells the shell simulator the launchers T3 returned and agent-device's real CLI", () =>
   Effect.gen(function* () {
     const sample = makeSample(deviceCase({}), base);
@@ -235,6 +181,8 @@ it("prints agent-device's own help for a lone help command on a returned launche
   assert.isUndefined(asked(`/usr/local/bin/agent-device help`));
 });
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 it("pins agent-device's help to the version T3 installs", () => {
   const versions = JSON.parse(
     NodeFS.readFileSync(
@@ -322,6 +270,7 @@ it.effect("answers the returned launcher as agent-device does before and after o
     );
   }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 
 const shared = (session: string): LauncherTarget => ({
   command: "/home/user/.vibecodinger/userdata/device/bin/agent-device",
@@ -916,3 +865,5 @@ it("tells the simulator 0.21.31's --foreground and session list behaviour", () =
     );
   }
 });
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0

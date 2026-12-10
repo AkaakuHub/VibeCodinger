@@ -40,6 +40,7 @@ const handlersWith = (
     ),
   );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 it.effect("start passes an explicit null payload through and defaults an omitted one to {}", () =>
   Effect.gen(function* () {
     const payloads: Array<unknown> = [];
@@ -110,6 +111,8 @@ it.effect("signal refuses a run destination mixed with a channel destination", (
   }),
 );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 const emptyRun = { run: undefined, steps: [], references: [] } as never;
 const call = (input: Record<string, unknown>) =>
   Effect.gen(function* () {
@@ -205,6 +208,7 @@ it.effect("under an administrator's ceiling, a caller at the ceiling starts runs
   }),
 );
 
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 it.effect("questions are narrowed to a kind, and runs to a tag", () =>
   Effect.gen(function* () {
     const filters: Array<unknown> = [];
@@ -275,6 +279,8 @@ it.effect("an answer sent through the tool names the client that sent it", () =>
   }),
 );
 
+=======
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 it.effect(
   "the server refuses a thread's call, so no answer sent through the tool lacks a client",
   () =>
@@ -358,24 +364,35 @@ it.effect(
     }),
 );
 
-it.effect("withdraw names the caller who withdrew the question and says whether it was open", () =>
+it.effect("a paged list asks for one run more than its limit to say whether more follow", () =>
   Effect.gen(function* () {
-    const calls: Array<unknown> = [];
-    const result = yield* call({
-      action: "withdraw",
-      runId: "run-1",
-      wait: "wanted",
-      reason: "settled elsewhere",
-    }).pipe(
-      Effect.provide(
-        handlersWith({
-          withdraw: (runId, name, options) =>
-            Effect.sync(() => (calls.push([runId, name, options]), "not_open" as const)),
-          get: () => Effect.succeed(emptyRun),
-        }),
-      ),
-    );
-    expect(calls).toEqual([["run-1", "wanted", { by: "t3 CLI", reason: "settled elsewhere" }]]);
-    expect(result).toEqual({ withdrawal: "not_open", steps: [], references: [] });
+    const asked: Array<unknown> = [];
+    const runs = ["r1", "r2", "r3"].map((runId) => ({
+      runId,
+      workflow: "review",
+      version: 1,
+      title: runId,
+      status: "completed" as const,
+      detail: null,
+      result: null,
+      pauses: 0,
+      retired: false,
+      resumesAt: null,
+      parentRunId: null,
+      parentStep: null,
+      startedAt: "2026-11-20T00:00:00.000Z",
+      updatedAt: "2026-11-20T00:00:00.000Z",
+      endedAt: "2026-11-20T00:00:00.000Z",
+    }));
+    const workflows = {
+      list: (filter?: { readonly limit?: number }) =>
+        Effect.sync(() => (asked.push(filter), runs.slice(0, filter?.limit))),
+    };
+    const listed = (input: Record<string, unknown>) =>
+      call({ action: "list", ...input }).pipe(Effect.provide(handlersWith(workflows)));
+    expect(yield* listed({ limit: 2 })).toEqual({ runs: runs.slice(0, 2), more: true });
+    expect(yield* listed({ limit: 3, before: "r0" })).toEqual({ runs, more: false });
+    expect(yield* listed({})).toEqual({ runs });
+    expect(asked).toEqual([{ limit: 3 }, { limit: 4, before: "r0" }, {}]);
   }),
 );

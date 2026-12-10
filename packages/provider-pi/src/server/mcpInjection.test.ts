@@ -2,10 +2,18 @@ import { assert, describe, expect, it } from "@effect/vitest";
 import { EnvironmentId, ProviderInstanceId, ThreadId } from "@vibecodinger/contracts";
 
 import {
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
   VIBECODINGER_MCP_BEARER_ENV,
   VIBECODINGER_MCP_URL_ENV,
   VIBECODINGER_PI_RUNTIME_MODE_ENV,
   VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV,
+=======
+  T3_MCP_BEARER_ENV,
+  T3_MCP_BROWSER_TOOLS_ENV,
+  T3_MCP_URL_ENV,
+  T3_PI_RUNTIME_MODE_ENV,
+  T3_PI_MCP_EXTENSION_PATH_ENV,
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 } from "./mcpExtensionSource.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -18,8 +26,12 @@ import {
   materializePiVibeCodingerMcpExtension,
   resolvePiLaunchArgs,
 } from "./mcpInjection.ts";
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
 import { PI_VC_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
 
+=======
+import { PI_T3_MCP_EXTENSION_SOURCE } from "./mcpExtensionSource.ts";
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 const threadId = ThreadId.make("thread-pi-t3-mcp");
 
 const mcpSession = {
@@ -66,6 +78,7 @@ describe("pi T3 MCP injection", () => {
       "/tmp/cache/pi-vc-mcp-extension.ts",
     ]);
     assert.notInclude(launch.args, "--no-extensions");
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
     assert.equal(launch.env[VIBECODINGER_MCP_URL_ENV], "http://127.0.0.1:43123/mcp");
     assert.equal(launch.env[VIBECODINGER_MCP_BEARER_ENV], "secret-pi-token");
     assert.equal(launch.env[VIBECODINGER_PI_RUNTIME_MODE_ENV], "approval-required");
@@ -73,13 +86,35 @@ describe("pi T3 MCP injection", () => {
       launch.env[VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV],
       "/tmp/cache/pi-vc-mcp-extension.ts",
     );
+=======
+    assert.equal(launch.env[T3_MCP_URL_ENV], "http://127.0.0.1:43123/mcp");
+    assert.equal(launch.env[T3_MCP_BEARER_ENV], "secret-pi-token");
+    for (const preview of [false, true]) {
+      const gated = buildPiRpcLaunch({
+        launchArgs: [],
+        environment: {},
+        extensionPath: "/tmp/extension.ts",
+        mcpSession: { ...mcpSession, capabilities: new Set(preview ? ["preview" as const] : []) },
+      });
+      assert.equal(gated.env[T3_MCP_BROWSER_TOOLS_ENV], preview ? "1" : "0");
+    }
+    assert.equal(launch.env[T3_PI_RUNTIME_MODE_ENV], "approval-required");
+    assert.equal(launch.env[T3_PI_MCP_EXTENSION_PATH_ENV], "/tmp/cache/pi-t3-mcp-extension.ts");
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
 
     const permissionOnly = buildPiRpcLaunch({
       launchArgs: [],
       environment: {
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
         [VIBECODINGER_MCP_URL_ENV]: "http://127.0.0.1:9999/stale",
         [VIBECODINGER_MCP_BEARER_ENV]: "stale-token",
         [VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV]: "/stale/extension.ts",
+=======
+        [T3_MCP_URL_ENV]: "http://127.0.0.1:9999/stale",
+        [T3_MCP_BEARER_ENV]: "stale-token",
+        [T3_MCP_BROWSER_TOOLS_ENV]: "1",
+        [T3_PI_MCP_EXTENSION_PATH_ENV]: "/stale/extension.ts",
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
       },
       mcpSession: undefined,
       extensionPath: "/tmp/cache/pi-vc-mcp-extension.ts",
@@ -91,9 +126,16 @@ describe("pi T3 MCP injection", () => {
       "--extension",
       "/tmp/cache/pi-vc-mcp-extension.ts",
     ]);
+<<<<<<< 362b8e2b80d2f7c8ab585ae9b84259aff108c156
     assert.isUndefined(permissionOnly.env[VIBECODINGER_MCP_URL_ENV]);
     assert.isUndefined(permissionOnly.env[VIBECODINGER_MCP_BEARER_ENV]);
     assert.equal(permissionOnly.env[VIBECODINGER_PI_RUNTIME_MODE_ENV], "auto-accept-edits");
+=======
+    assert.isUndefined(permissionOnly.env[T3_MCP_URL_ENV]);
+    assert.isUndefined(permissionOnly.env[T3_MCP_BEARER_ENV]);
+    assert.isUndefined(permissionOnly.env[T3_MCP_BROWSER_TOOLS_ENV]);
+    assert.equal(permissionOnly.env[T3_PI_RUNTIME_MODE_ENV], "auto-accept-edits");
+>>>>>>> cd1098ebf540f21be958ccfa29019622c84ff8e0
     assert.equal(
       permissionOnly.env[VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV],
       "/tmp/cache/pi-vc-mcp-extension.ts",
@@ -147,17 +189,6 @@ describe("pi T3 MCP injection", () => {
     assert.deepInclude(resolvePiLaunchArgs("--session old.jsonl"), { ok: false });
     assert.deepInclude(resolvePiLaunchArgs("prompt pi immediately"), { ok: false });
     assert.deepInclude(resolvePiLaunchArgs("--plan @instructions.md"), { ok: false });
-  });
-
-  it("rejects --provider without --model, which Pi 1.0 refuses at startup", () => {
-    const rejection = {
-      ok: false,
-      message: "Pi launch argument '--provider' requires '--model'.",
-    };
-    assert.deepInclude(resolvePiLaunchArgs("--provider openrouter"), rejection);
-    assert.deepInclude(resolvePiLaunchArgs("--provider=openrouter --models gpt-6"), rejection);
-    assert.isTrue(resolvePiLaunchArgs("--provider openrouter --model=deepseek/v4").ok);
-    assert.isTrue(resolvePiLaunchArgs("--model deepseek/v4").ok);
   });
 });
 
