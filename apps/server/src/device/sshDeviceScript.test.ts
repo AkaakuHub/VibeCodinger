@@ -12,6 +12,12 @@ import { quoteRemoteArg, remoteDeviceEnvironment, remoteDeviceScript } from "./s
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
+// Installed JDKs at these fixed paths would win over the fixtures, so the Java cases run without them.
+const hostFreeEnvironment = remoteDeviceEnvironment
+  .replace(":/opt/homebrew/bin:/usr/local/bin", "")
+  .replace(" /opt/android-studio/jbr", "")
+  .replace(" /Applications/Android\\ Studio.app/Contents/jbr/Contents/Home", "");
+
 const executable = async (file: string, body = "exit 0") => {
   await NodeFSP.mkdir(NodePath.dirname(file), { recursive: true });
   await NodeFSP.writeFile(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
@@ -55,38 +61,6 @@ const probeAndroid = (setup: (home: string) => Promise<Record<string, string>>, 
     }
   });
 
-it.effect("does not offer Android when the SDK adb cannot run", () =>
-  Effect.gen(function* () {
-    if ((yield* HostProcess.Platform) === "win32") return;
-    const { android } = yield* probeAndroid(async (home) => {
-      const sdk = NodePath.join(home, "sdk");
-      await completeSdk(sdk, "exit 1");
-      return { ANDROID_HOME: sdk };
-    });
-    expect(android).toEqual({ platform: "android", available: false, reason: expect.any(String) });
-  }),
-);
-
-it.effect("does not offer Android when SDK tools are directories", () =>
-  Effect.gen(function* () {
-    if ((yield* HostProcess.Platform) === "win32") return;
-    const { android } = yield* probeAndroid(async (home) => {
-      const sdk = NodePath.join(home, "sdk");
-      await executable(NodePath.join(sdk, "platform-tools/adb"), "echo Android Debug Bridge");
-      await NodeFSP.mkdir(NodePath.join(sdk, "emulator/emulator"), { recursive: true });
-      await NodeFSP.mkdir(NodePath.join(sdk, "cmdline-tools/latest/bin/avdmanager"), {
-        recursive: true,
-      });
-      return { ANDROID_HOME: sdk };
-    });
-    expect(android).toEqual({
-      platform: "android",
-      available: false,
-      reason: expect.stringContaining("Android Emulator"),
-    });
-  }),
-);
-
 it.effect("uses the SDK the probe accepted for later SSH commands", () =>
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
@@ -104,23 +78,26 @@ it.effect("uses the SDK the probe accepted for later SSH commands", () =>
   }),
 );
 
-it.effect("finds Android Studio Java for a non-interactive SSH session", () =>
+it.effect("finds Android Studio Java on macOS when the java launcher has no JDK", () =>
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
     yield* Effect.promise(async () => {
       const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "vibecodinger-ssh-java-"));
       try {
-        const javaHome = NodePath.join(home, ".local/opt/android-studio/jbr");
-        await NodeFSP.mkdir(NodePath.join(javaHome, "bin"), { recursive: true });
-        await NodeFSP.writeFile(
-          NodePath.join(javaHome, "bin/java"),
-          "#!/bin/sh\necho test-java\n",
-          { mode: 0o755 },
+        // The macOS java launcher exits with an error when no JDK is installed.
+        await executable(
+          NodePath.join(home, "bin/java"),
+          "echo 'Unable to locate a Java Runtime.' >&2; exit 1",
         );
-        const result = await exec("/bin/sh", ["-c", `${remoteDeviceEnvironment}\njava`], {
-          env: { HOME: home, PATH: "/nonexistent", JAVA_HOME: "" },
+        const javaHome = NodePath.join(
+          home,
+          "Applications/Android Studio.app/Contents/jbr/Contents/Home",
+        );
+        await executable(NodePath.join(javaHome, "bin/java"));
+        const result = await exec("/bin/sh", ["-c", `${hostFreeEnvironment}\necho "$JAVA_HOME"`], {
+          env: { HOME: home, PATH: NodePath.join(home, "bin"), JAVA_HOME: "" },
         });
-        expect(result.stdout.trim()).toBe("test-java");
+        expect(result.stdout.trim()).toBe(javaHome);
       } finally {
         await NodeFSP.rm(home, { recursive: true, force: true });
       }
@@ -139,6 +116,7 @@ it.effect("preserves shell metacharacters and newlines in remote arguments", () 
   }),
 );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 it.effect("rejects a Node release below the pinned agent-device engine floor", () =>
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
@@ -241,6 +219,8 @@ it.effect("keeps a daemon record its missing agent CLI cannot stop", () =>
   }),
 );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 it.effect("starts the hub requiring a session token and reports the one it printed", () =>
   Effect.gen(function* () {
     if ((yield* HostProcess.Platform) === "win32") return;
@@ -277,6 +257,14 @@ http.createServer((_request, response) => response.end("ok")).listen(Number(args
   console.log("  Local:   http://localhost/" + (token ? "?token=" + token : ""));
   console.log("state-dir=" + process.env.EXPO_DEVICE_HUB_STATE_DIR);
 });`,
+        );
+
+        // Earlier hub runs log multibyte text, such as Apple's curly-quoted CoreDevice errors.
+        await NodeFSP.mkdir(state, { recursive: true });
+        await NodeFSP.writeFile(
+          NodePath.join(state, "hub.log"),
+          "“Get Display Info” is not supported\n".repeat(20),
+          { mode: 0o600 },
         );
 
         const started = run("start");

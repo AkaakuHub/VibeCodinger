@@ -26,7 +26,11 @@ export async function refreshEnvironmentLimits(
       runAtomCommand(
         registry,
         serverEnvironment.refreshProviders,
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
         { environmentId, input: { refreshUsageOnDemand: true } },
+=======
+        { environmentId, input: { limitsOnly: true, fresh: options.automatic !== true } },
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
         { reportFailure: false },
       ),
     options.automatic,
@@ -43,15 +47,11 @@ const limitsAutoRefreshAtom = Atom.family((environmentId: EnvironmentId) =>
   }).pipe(Atom.withLabel(`mobile:limits-auto-refresh:${environmentId}`)),
 );
 
-export function environmentIdsKey(environmentIds: Iterable<EnvironmentId>): string {
-  return [...environmentIds].sort().join(",");
-}
-
 function splitEnvironmentIds(key: string): EnvironmentId[] {
-  return key === "" ? [] : key.split(",").map((id) => EnvironmentId.make(id));
+  return key === "" ? [] : (JSON.parse(key) as string[]).map((id) => EnvironmentId.make(id));
 }
 
-/** Keyed by a sorted, comma-joined id list so equal selections share one atom. */
+/** Keyed by a sorted, JSON-encoded id list so equal selections share one atom. */
 export const limitsAutoRefreshSetAtom = Atom.family((environmentIds: string) =>
   Atom.make((get) => {
     for (const environmentId of splitEnvironmentIds(environmentIds)) {

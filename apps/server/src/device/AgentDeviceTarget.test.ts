@@ -180,6 +180,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("passes each command only the bound flags agent-device accepts for it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -255,6 +256,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it("tells a released session from a close that failed or timed out", () => {
     const result = (code: number | null, stderr = "", timedOut = false) => ({
       stdout: "",
@@ -275,6 +278,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     expect(agentDeviceCloseOutcome(result(null, "", true))).toBe("timed-out");
   });
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.live("stops before agent-device when VibeCodinger's device connection is down", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -345,6 +349,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("prunes the launchers of ended sessions and keeps the shared one", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -370,6 +376,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "tells the agent to reopen the device when the runtime it was bound to is gone",
     () =>
@@ -400,6 +407,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
       ),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("runs two hosts concurrently and only updates the reconnected host", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -442,7 +451,11 @@ if (process.env.AGENT_DEVICE_DAEMON_BASE_URL) process.exit(2);`,
           ],
           { env: { ...process.env, AGENT_DEVICE_DAEMON_BASE_URL: "http://wrong-host" } },
         ).then((result) => JSON.parse(result.stdout));
-      expect(yield* Effect.promise(() => Promise.all(files.map(invoke)))).toEqual([
+      expect(
+        yield* Effect.forEach(files, (file) => Effect.promise(() => invoke(file)), {
+          concurrency: "unbounded",
+        }),
+      ).toEqual([
         { daemonBaseUrl: `http://127.0.0.1:${ports[0]}`, daemonAuthToken: "token-0" },
         { daemonBaseUrl: `http://127.0.0.1:${ports[1]}`, daemonAuthToken: "token-1" },
       ]);

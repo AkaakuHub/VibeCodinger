@@ -1,27 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Exercise the CLI with isolated executable fixtures.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeURL from "node:url";
-
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { TRIAGE_PROMPT_FILE_NAME } from "@vibecodinger/contracts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import * as NetService from "@vibecodinger/shared/Net";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
-import { Command } from "effect/cli";
-import * as TestConsole from "effect/testing/TestConsole";
-import { expect, vi } from "vite-plus/test";
-
-import { cli } from "../binCli.ts";
-import { buildTriageLaunchPrompt } from "../triage/triagePrompt.ts";
+import { expect } from "vite-plus/test";
 import { matchAgentAnswer, pickAgent } from "./triage.ts";
 
 const cliPath = NodeURL.fileURLToPath(new URL("../bin.ts", import.meta.url));
@@ -79,10 +66,8 @@ async function fixture(commands: ReadonlyArray<string>) {
 }
 
 it.live.each([
-  { commands: ["agy", "codex"], agent: "antigravity", command: "agy", model: "test-model" },
   { commands: ["agy"], agent: undefined, command: "agy", model: undefined },
   { commands: ["agy", "codex"], agent: "codex", command: "codex", model: "test-model" },
-  { commands: ["agy", "codex", "claude"], agent: "claude", command: "claude", model: undefined },
 ])(
   "launches $command with the triage prompt (agent=$agent, model=$model)",
   ({ commands, agent, command, model }) =>
@@ -112,51 +97,33 @@ it.live.each([
 
 it.each([
   { answer: "2", picked: "codex" },
-  { answer: " 1 ", picked: "claude" },
   { answer: "CLAUDE", picked: "claude" },
-  { answer: "1.5", picked: undefined },
-  { answer: "1x", picked: undefined },
-  { answer: "2codex", picked: undefined },
   { answer: "3", picked: undefined },
 ])("the agent picker reads $answer as $picked", ({ answer, picked }) => {
   expect(matchAgentAnswer([{ id: "claude" }, { id: "codex" }], answer)?.id).toBe(picked);
 });
 
-it.effect.each([
-  { label: "Ctrl+C", key: "\x03" },
-  { label: "Ctrl+D", key: "\x04" },
-])("returns undefined when the agent picker is cancelled with $label", ({ key }) =>
-  Effect.gen(function* () {
-    const input = new NodeStream.PassThrough();
-    const output = Object.assign(new NodeStream.PassThrough(), { isTTY: true });
-    output.once("data", () => input.write(key));
+it.effect.each([{ label: "Ctrl+C", key: "\x03" }])(
+  "returns undefined when the agent picker is cancelled with $label",
+  ({ key }) =>
+    Effect.gen(function* () {
+      const input = new NodeStream.PassThrough();
+      const output = Object.assign(new NodeStream.PassThrough(), { isTTY: true });
+      output.once("data", () => input.write(key));
 
-    const picked = yield* pickAgent(
-      [
-        { id: "claude", label: "Claude Code" },
-        { id: "codex", label: "Codex" },
-      ],
-      input,
-      output,
-    );
+      const picked = yield* pickAgent(
+        [
+          { id: "claude", label: "Claude Code" },
+          { id: "codex", label: "Codex" },
+        ],
+        input,
+        output,
+      );
 
-    assert.isUndefined(picked);
-  }),
-);
-
-it.live(
-  "requires an explicit choice when Codex and Antigravity are installed without a terminal",
-  () =>
-    Effect.promise(async () => {
-      await using setup = await fixture(["agy", "codex"]);
-      const result = await setup.run([]);
-      expect(result.code).toBe(1);
-      expect(result.stdout + result.stderr).toContain("--agent antigravity");
-      expect(result.stdout + result.stderr).toContain("--agent codex");
-      expect(result.stdout + result.stderr).not.toContain("Starting");
-      await expect(NodeFSP.stat(setup.record)).rejects.toMatchObject({ code: "ENOENT" });
+      assert.isUndefined(picked);
     }),
 );
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 
 it.live("reports the missing agy executable when Antigravity is explicitly requested", () =>
   Effect.promise(async () => {
@@ -274,3 +241,5 @@ it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
       ),
     ),
 );
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c

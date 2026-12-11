@@ -1,6 +1,6 @@
 import { McpAttachmentInput } from "./input.ts";
 import {
-  AttachmentCreateUploadUrlInput,
+  AgentAttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
   MessageId,
@@ -34,8 +34,13 @@ const shared = {
 const AttachmentUploadTool = Tool.make("vc_attachment_prepare_upload", {
   ...shared,
   description:
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
     "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `vc_thread_send_attachments` with the returned `attachmentId`.",
   parameters: Schema.Struct({ upload: AttachmentCreateUploadUrlInput }),
+=======
+    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `t3_thread_send_attachments` with the returned `attachmentId`.",
+  parameters: Schema.Struct({ upload: AgentAttachmentCreateUploadUrlInput }),
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   success: Schema.Struct({
     ...AttachmentCreateUploadUrlResult.fields,
     uploadUrl: Schema.optionalKey(Schema.String),

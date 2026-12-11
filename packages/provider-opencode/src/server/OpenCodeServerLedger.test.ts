@@ -8,12 +8,10 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
@@ -145,6 +143,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.live("records a group whose spawned wrapper already exited", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -212,6 +211,8 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.live("leaves a recycled pid alone when its start time does not match", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -233,6 +234,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.live("leaves a serve process on another port alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -255,6 +257,9 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
   );
 
   it.live("leaves the servers of a running VibeCodinger server alone", () =>
+=======
+  it.live("leaves the servers of a running T3 server alone", () =>
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -276,6 +281,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
 });
 
 describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () => {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.live("stops the group when interrupted while the server is being recorded", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -336,6 +342,8 @@ describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () =>
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   // Runs on the test clock, which never advances here: a teardown that sleeps
   // out its grace instead of watching the group would never finish.
   it.effect("stops a running server as soon as its group exits", () =>

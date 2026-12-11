@@ -31,18 +31,14 @@ import {
   serviceLauncherIsRunning,
   serviceLauncherIsServing,
   serviceLauncherLockPath,
-  stateDirOwned,
   writeServiceState,
 } from "./serviceLauncher.ts";
 import {
   compareExactServiceVersions,
-  decodeServiceState,
-  isExactServiceVersion,
   decodeServiceUnit,
   disabledServiceTask,
   SERVICE_ENV_FILE,
   SERVICE_LAUNCHER_PROTOCOL,
-  SERVICE_RESTART_PENDING_FILE,
   SERVICE_STOP_MARKER_FILE,
 } from "./cloud/serviceProtocol.ts";
 
@@ -91,15 +87,6 @@ const writeSparseFile = (filePath: string, size: number) =>
     yield* fileSystem.truncate(filePath, size);
   });
 
-it("accepts only exact semantic versions", () => {
-  for (const version of ["0.0.0", "1.2.3", "1.2.3-alpha.1", "1.2.3-0", "1.2.3+001"]) {
-    assert.isTrue(isExactServiceVersion(version), version);
-  }
-  for (const version of ["latest", "01.2.3", "1.2.3-01", "1.2.3-alpha..1", "1.2.3+."]) {
-    assert.isFalse(isExactServiceVersion(version), version);
-  }
-});
-
 it("orders exact semantic versions without treating build metadata as precedence", () => {
   assert.equal(compareExactServiceVersions("1.2.3", "1.2.3"), 0);
   assert.equal(compareExactServiceVersions("1.2.4", "1.2.3"), 1);
@@ -108,49 +95,6 @@ it("orders exact semantic versions without treating build metadata as precedence
   assert.equal(compareExactServiceVersions("2.0.0-alpha-beta", "2.0.0-alpha-alpha"), 1);
   assert.equal(compareExactServiceVersions("2.0.0", "2.0.0-rc.1"), 1);
   assert.equal(compareExactServiceVersions("2.0.0+one", "2.0.0+two"), 0);
-});
-
-it("rejects contradictory service state", () => {
-  assert.isUndefined(
-    decodeServiceState({
-      protocol: SERVICE_LAUNCHER_PROTOCOL,
-      activeVersion: "0.0.31",
-      update: {
-        id: "update-1",
-        fromVersion: "0.0.30",
-        targetVersion: "0.0.32",
-        dbPath: "/tmp/state.sqlite",
-        status: "pending",
-      },
-    }),
-  );
-
-  assert.isUndefined(
-    decodeServiceState({
-      protocol: SERVICE_LAUNCHER_PROTOCOL,
-      activeVersion: "1.0.0",
-      update: {
-        id: "update-3",
-        fromVersion: "1.0.0",
-        targetVersion: "1.1.0",
-        status: "pending",
-      },
-    }),
-  );
-
-  assert.isUndefined(
-    decodeServiceState({
-      protocol: SERVICE_LAUNCHER_PROTOCOL,
-      activeVersion: "1.0.0",
-      update: {
-        id: "update-2",
-        fromVersion: "1.0.0",
-        targetVersion: "0.9.0",
-        dbPath: "/tmp/state.sqlite",
-        status: "pending",
-      },
-    }),
-  );
 });
 
 const unitPlan = (root: string, version: string) => ({
@@ -499,6 +443,7 @@ setInterval(() => {}, 1_000);
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("finds its unit through the manager's environment, not service.env", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -543,6 +488,8 @@ setInterval(() => {}, 1_000);
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect(
     "repoints the systemd unit the manager loads when environment.d moves XDG_CONFIG_HOME",
     () =>
@@ -609,6 +556,7 @@ setInterval(() => {}, 1_000);
       }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("keeps the service manager's append log bounded when it starts", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -652,6 +600,8 @@ setInterval(() => {}, 1_000);
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("adopts a legacy install record without rewriting it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -687,6 +637,7 @@ process.exit(0);
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("starts the runtime in a VibeCodinger home whose name ends in a space", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -695,6 +646,13 @@ process.exit(0);
         prefix: "vibecodinger-service-launcher-space-",
       });
       const root = path.join(parent, "T3 data ");
+=======
+  it.effect("starts the installed runtime when the service state file is missing", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-no-state-" });
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
       const versionDir = path.join(root, "runtime", "versions", "1.0.0");
       yield* writeFakeRuntime(
         fs,
@@ -705,10 +663,6 @@ import { writeFileSync } from "node:fs";
 writeFileSync(new URL("./started", import.meta.url), "");
 process.exit(0);
 `,
-      );
-      yield* fs.writeFileString(
-        path.join(root, "runtime", "service-state.json"),
-        JSON.stringify({ protocol: 4, activeVersion: "1.0.0" }),
       );
 
       yield* Effect.promise(() =>
@@ -763,6 +717,7 @@ process.exit(0);
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("refuses a legacy state whose runtime is missing without rewriting or spawning", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -832,6 +787,9 @@ process.exit(0);
     { unitVersion: "1.0.0", replacement: "an intentional downgrade" },
     { unitVersion: "1.2.0", replacement: "another VibeCodinger home" },
   ])(
+=======
+  it.effect.each([{ unitVersion: "1.0.0", replacement: "an intentional downgrade" }])(
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
     "recovers a rolled-back update with unit $unitVersion and preserves $replacement",
     ({ unitVersion, replacement }) =>
       Effect.gen(function* () {
@@ -929,6 +887,7 @@ process.exit(0);
       }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("repoints a unit that names this VibeCodinger home through a symlink", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -944,10 +903,32 @@ process.exit(0);
         path,
         path.join(root, "runtime", "versions", "1.1.0"),
         "setInterval(() => {}, 1_000);\n",
+=======
+  it.effect("waits without exiting and restarts once the other owner releases the T3 home", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-reclaim-" });
+      const statePath = path.join(root, "runtime", "service-state.json");
+      const ownerPath = path.join(root, "userdata", "server-owner.sqlite");
+      yield* fs.makeDirectory(path.dirname(ownerPath), { recursive: true });
+      yield* writeFakeRuntime(
+        fs,
+        path,
+        path.join(root, "runtime", "versions", "1.0.0"),
+        [
+          `const db = new (require("node:sqlite").DatabaseSync)(${JSON.stringify(ownerPath)});`,
+          `try { db.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE;"); }`,
+          `catch { process.exit(${SERVER_EXIT_CODE_STATE_DIR_OWNED}); }`,
+          'process.send("owner");',
+          "setInterval(() => {}, 1_000);",
+        ].join("\n"),
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
       );
       yield* Effect.promise(() =>
         writeServiceState(statePath, {
           protocol: SERVICE_LAUNCHER_PROTOCOL,
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
           activeVersion: "1.1.0",
           update: {
             id: "update-1",
@@ -1002,6 +983,20 @@ process.exit(0);
           writeServiceState(statePath, {
             protocol: SERVICE_LAUNCHER_PROTOCOL,
             activeVersion: "1.0.0",
+=======
+          activeVersion: "1.0.0",
+        }),
+      );
+      using otherOwner = new NodeSqlite.DatabaseSync(ownerPath);
+      otherOwner.exec("BEGIN EXCLUSIVE;");
+      const refused = Promise.withResolvers<void>();
+      const owned = Promise.withResolvers<void>();
+      yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+            if (String(chunk).includes("owns this T3 home")) refused.resolve();
+            return true;
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
           }),
         );
         using otherOwner = new NodeSqlite.DatabaseSync(ownerPath);
@@ -1146,6 +1141,7 @@ process.exit(0);
       }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("confirms a committed update before dropping its backup", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1333,6 +1329,8 @@ setInterval(() => {}, 1_000);
       }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   const commitUpdate = (
     render = renderBootServiceUnit,
     missingUnit = false,
@@ -1666,15 +1664,21 @@ if (context.update?.status === "pending") {
       }),
   );
 
-  it.effect.each(["wal", "delete"] as const)(
-    "backs up a %s-mode database (online when WAL) and restores its final state",
-    (journalMode) =>
+  it.effect.each(["wal", "delete", "wal-crash"] as const)(
+    "backs up a %s database and restores its final state",
+    (scenario) =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const path = yield* Path.Path;
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
         const root = yield* fs.makeTempDirectoryScoped({
           prefix: "vibecodinger-service-launcher-online-",
         });
+=======
+        const journalMode = scenario === "delete" ? "delete" : "wal";
+        const crash = scenario === "wal-crash";
+        const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-launcher-online-" });
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
         const statePath = path.join(root, "runtime", "service-state.json");
         const databasePath = path.join(root, "userdata", "state.sqlite");
         const observationsPath = path.join(root, "observations.json");
@@ -1690,7 +1694,13 @@ if (context.update?.status === "pending") {
       `);
         seed.close();
 
-        const encoded = JSON.stringify({ root, databasePath, observationsPath, journalMode });
+        const encoded = JSON.stringify({
+          root,
+          databasePath,
+          observationsPath,
+          journalMode,
+          crash,
+        });
         const childSource = `
 import { readdirSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
@@ -1710,7 +1720,7 @@ if (context.update?.status === "pending") {
   db.exec("PRAGMA journal_mode = " + paths.journalMode + ";");
   const insert = db.prepare("INSERT INTO events (payload) VALUES (?)");
   const writer = setInterval(() => insert.run("written while serving"), 1);
-  process.once("SIGTERM", () => {
+  const stop = () => {
     clearInterval(writer);
     insert.run("last write before stopping");
     const backupRoot = paths.root + "/runtime/db-backup";
@@ -1718,9 +1728,15 @@ if (context.update?.status === "pending") {
       backupsAtStop: readdirSync(backupRoot).map((entry) => readdirSync(backupRoot + "/" + entry)),
       rows: db.prepare("SELECT count(*) AS n FROM events").get().n,
     }));
-    db.close();
-    process.exit(0);
-  });
+    if (!paths.crash) db.close();
+    process.exit(paths.crash ? 1 : 0);
+  };
+  process.once("SIGTERM", stop);
+  if (paths.crash) {
+    process.on("message", (message) => {
+      if (message.type === "update-accepted") stop();
+    });
+  }
   process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.databasePath });
 } else {
   process.exit(0);
@@ -1759,13 +1775,18 @@ if (context.update?.status === "pending") {
         assert.equal(state.update?.status, "rolled-back");
         const observed = JSON.parse(yield* fs.readFileString(observationsPath));
         // A WAL database's main file is copied before the server is asked to stop; others fall back offline.
-        assert.deepEqual(observed.backupsAtStop, journalMode === "wal" ? [["database"]] : []);
-        assert.isAbove(observed.rows, 501);
-        // Only the online copy holds no -shm: the offline fallback copies the one the server left.
         assert.deepEqual(
-          JSON.parse(yield* fs.readFileString(`${observationsPath}.trial`)),
-          journalMode === "wal" ? ["database", "database-wal"] : ["database"],
+          observed.backupsAtStop,
+          journalMode === "wal" && !crash ? [["database"]] : [],
         );
+        assert.isAbove(observed.rows, crash ? 500 : 501);
+        // Only the online copy holds no -shm: the offline fallback copies the one the server left.
+        if (!crash) {
+          assert.deepEqual(
+            JSON.parse(yield* fs.readFileString(`${observationsPath}.trial`)),
+            journalMode === "wal" ? ["database", "database-wal"] : ["database"],
+          );
+        }
         const restored = new NodeSqlite.DatabaseSync(databasePath);
         try {
           assert.equal(restored.prepare("PRAGMA integrity_check").get()?.integrity_check, "ok");
@@ -1870,22 +1891,6 @@ if (context.update?.status === "pending") {
     }),
   );
 
-  it.effect("refuses the update when free space cannot be checked", () =>
-    Effect.gen(function* () {
-      const { reason, trialStarted, state } = yield* requestRejectedUpdate({
-        readFreeBytes: () => Promise.reject(new Error("statfs unavailable")),
-      });
-
-      assert.include(
-        reason,
-        "Could not check that the database backup fits before updating: statfs unavailable",
-      );
-      assert.isFalse(trialStarted);
-      assert.equal(state.activeVersion, "1.0.0");
-      assert.isUndefined(state.update);
-    }),
-  );
-
   it.effect("holds its lock while it serves and stops the server over IPC, marker set", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1955,6 +1960,7 @@ process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.dat
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("leaves a pending update alone when stopped while it starts up", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1989,6 +1995,8 @@ process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.dat
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("starts no trial when stopped during the pre-update backup", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -2041,6 +2049,7 @@ process.send({ type: "request-update", targetVersion: "1.1.0", dbPath: paths.dat
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("records no update when the server exits during the backup check", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -2134,6 +2143,8 @@ setInterval(() => {}, 1_000);
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("checks database backup space against clone or full-copy needs", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -56,6 +56,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
       ),
     ),
   );
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 
   it.effect("reads no HEAD path from a removed worktree without spawning Git", () =>
     Effect.gen(function* () {
@@ -81,4 +82,6 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
       ),
     ),
   );
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 });

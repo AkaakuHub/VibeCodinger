@@ -42,8 +42,13 @@ type ZedTheme = NonNullable<DiffsTheme["zed"]>;
 const FURTHER_COLORS = new Set(["#1ca1c7", "#636363", "#1a85d4"]);
 const FURTHER_MIN_CONTRAST = 6;
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 /** The vc-light color for a pierre-light syntax color. */
 export function readableSyntaxColor(color: string): string {
+=======
+/** The t3-light color for a pierre-light syntax color. */
+function readableSyntaxColor(color: string): string {
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   return readableOnLightCode(
     color,
     FURTHER_COLORS.has(color.toLowerCase()) ? FURTHER_MIN_CONTRAST : MIN_CONTRAST,

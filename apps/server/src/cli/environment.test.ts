@@ -15,7 +15,6 @@ import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
 import { cli } from "../binCli.ts";
-import * as ServerConfig from "../config.ts";
 import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
@@ -41,12 +40,16 @@ it.effect("links a file of environments, reports each line, and fails when one d
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
       const baseDir = yield* fs.makeTempDirectoryScoped({
         prefix: "vibecodinger-environment-cli-",
       });
       const { settingsPath } = yield* ServerConfig.deriveServerPaths(baseDir, undefined);
       yield* fs.makeDirectory(NodePath.dirname(settingsPath), { recursive: true });
       yield* fs.writeFileString(settingsPath, JSON.stringify({ linkedEnvironmentsEnabled: true }));
+=======
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-environment-cli-" });
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 
       const one = yield* serveMachine(descriptorOf("environment-vm-1", "VM 1"));
       const two = yield* serveMachine(descriptorOf("environment-vm-2", "VM 2"));

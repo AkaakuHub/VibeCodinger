@@ -6,22 +6,18 @@ import * as NodePath from "node:path";
 import { ThreadId } from "@vibecodinger/contracts";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { RotatingFileSinkError } from "@vibecodinger/shared/logging";
 import * as Effect from "effect/Effect";
-import * as Deferred from "effect/Deferred";
-import * as FileSystem from "effect/FileSystem";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
+import * as Latch from "effect/Latch";
 import * as Logger from "effect/Logger";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 
-import {
-  makeEventNdjsonLogStore,
-  type PendingRecord,
-  writeBatchedMessages,
-} from "./EventNdjsonLogger.ts";
-
-const encodeUnknownJson = Schema.encodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
+import { makeEventNdjsonLogStore } from "./EventNdjsonLogger.ts";
+const decodeRecord = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ id: Schema.Number })),
+);
 const decodeUnknownJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 function ownedLogPath(basePath: string, segment: string): string {
@@ -51,6 +47,7 @@ function parseLogLine(line: string) {
 }
 
 it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("summarizes circular events without exposing their contents in diagnostics", () => {
     const messages: Array<unknown> = [];
     const logCapture = Logger.make<unknown, void>(({ message }) => {
@@ -159,6 +156,8 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("keeps shared store views non-owning when one adapter closes", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(
@@ -198,8 +197,61 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
-  it.effect("does not strand a later batch after an interrupted write", () =>
+  it.effect("keeps accepting a bounded burst in order while a threshold append is stalled", () => {
+    const warnings: Array<unknown> = [];
+    return Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const basePath = NodePath.join(yield* fs.makeTempDirectoryScoped(), "events.log");
+      const entered = yield* Latch.make();
+      const resume = yield* Latch.make();
+      const store = yield* makeEventNdjsonLogStore(basePath).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          writeFile: (path, data, options) =>
+            entered.open.pipe(
+              Effect.andThen(resume.await),
+              Effect.andThen(fs.writeFile(path, data, options)),
+            ),
+        }),
+      );
+      yield* Effect.addFinalizer(() => resume.open.pipe(Effect.andThen(store.close())));
+      const native = store.logger("native");
+      const canonical = store.logger("canonical");
+      const thread = ThreadId.make("shared");
+      const other = ThreadId.make("other");
+      const body = "x".repeat(32 * 1024);
+      const fork = Effect.forkChild({ startImmediately: true });
+
+      // The first 32 records trigger the 1 MiB flush. Small records then fill the waiting batch.
+      for (let id = 0; id < 31; id++) yield* native.write({ id, body }, thread);
+      const trigger = yield* native.write({ id: 31, body }, thread).pipe(fork);
+      yield* entered.await;
+      const concurrent = yield* canonical.write({ id: 0 }, other).pipe(fork);
+      assert.isDefined(concurrent.pollUnsafe(), "another thread waited for the blocked append");
+      assert.isDefined(trigger.pollUnsafe(), "the threshold write waited for its own append");
+
+      const expectedIds = Array.from({ length: 32 + 1024 - 1 }, (_, id) => id);
+      for (let id = 32; id < expectedIds.length + 8; id++) yield* canonical.write({ id }, thread);
+      const closing = yield* store.close().pipe(fork);
+      assert.isUndefined(closing.pollUnsafe());
+      yield* native.write({ id: "after-close" }, thread);
+      yield* resume.open;
+      yield* Fiber.join(closing);
+
+      const ids = (segment: ThreadId) =>
+        NodeFS.readFileSync(ownedLogPath(basePath, segment), "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => decodeRecord(parseLogLine(line).payload).id);
+      assert.deepEqual(warnings, [["provider event log buffer full", { droppedRecords: 8 }]]);
+      assert.deepEqual(ids(other), [0]);
+      assert.deepEqual(ids(thread), expectedIds);
+    }).pipe(Effect.provide(Logger.layer([Logger.make(({ message }) => warnings.push(message))])));
+  });
+
+  it.effect("flushes a small batch on the default timer", () =>
     Effect.gen(function* () {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
       const tempDir = NodeFS.mkdtempSync(
         NodePath.join(NodeOS.tmpdir(), "vibecodinger-provider-log-"),
       );
@@ -224,6 +276,24 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
       }
+=======
+      const fs = yield* FileSystem.FileSystem;
+      const basePath = NodePath.join(yield* fs.makeTempDirectoryScoped(), "events.log");
+      const appended = yield* Latch.make();
+      const store = yield* makeEventNdjsonLogStore(basePath).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          writeFile: (path, data, options) =>
+            fs.writeFile(path, data, options).pipe(Effect.tap(() => appended.open)),
+        }),
+      );
+      yield* Effect.addFinalizer(() => store.close());
+      yield* store.logger("native").write({ id: 1 }, ThreadId.make("timer"));
+      yield* TestClock.adjust("1 second");
+      yield* appended.await;
+      const contents = yield* fs.readFileString(ownedLogPath(basePath, "timer"));
+      assert.equal(parseLogLine(contents.trim()).payload, '{"id":1}');
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
     }),
   );
 
@@ -267,6 +337,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("drops Cursor streaming deltas while keeping its lifecycle updates", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(
@@ -328,6 +399,8 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("bounds oversized records while retaining failure details", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(
@@ -374,6 +447,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("bounds canonical diff snapshots before serializing their duplicate payloads", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(
@@ -445,6 +519,8 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
     }),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("rotates per-thread files when max size is exceeded", () =>
     Effect.gen(function* () {
       const tempDir = NodeFS.mkdtempSync(
@@ -538,6 +614,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
       }
     }),
   );
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 
   it.effect("attributes batches that were written before a later chunk fails", () =>
     Effect.gen(function* () {
@@ -634,4 +711,6 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         }
       }),
   );
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 });

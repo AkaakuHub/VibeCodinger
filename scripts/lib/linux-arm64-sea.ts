@@ -1,3 +1,4 @@
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 // TEMPORARY one-time workaround for a Node --build-sea bug on Linux arm64.
 // It breaks kernels with 16 KiB or 64 KiB pages. Revert when Node ships a fix.
 // Node issue: https://github.com/nodejs/node/issues/67048
@@ -79,6 +80,8 @@ export const injectLinuxArm64Sea = Effect.fn("LinuxArm64Sea.inject")(function* (
   );
 }, Effect.scoped);
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 // Kernels map LOAD segments in whole pages. Checking at 64 KiB covers 4, 16, and 64 KiB kernels.
 export function assertLinuxArm64PageCompatibility(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

@@ -1,8 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import type * as Electron from "electron";
 import { beforeEach, vi } from "vite-plus/test";
@@ -71,6 +69,7 @@ const layerTestFor = (platform: NodeJS.Platform) =>
 
 const layerTest = layerTestFor("linux");
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 function makeWindowsRevealWindow() {
   return {
     id: 41,
@@ -89,6 +88,8 @@ function makeWindowsRevealWindow() {
   };
 }
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 describe("ElectronWindow", () => {
   beforeEach(() => {
     activateWindowsForegroundMock.mockReset().mockResolvedValue(undefined);
@@ -111,6 +112,7 @@ describe("ElectronWindow", () => {
     windowsForegroundCloseMock.mockReset();
   });
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("cancels native focus when destroyed during the foreground query", () =>
     Effect.gen(function* () {
       const window = makeWindowsRevealWindow();
@@ -207,6 +209,8 @@ describe("ElectronWindow", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("never falls back to an auxiliary window as the main window", () =>
     Effect.gen(function* () {
       const electronWindow = yield* ElectronWindow.ElectronWindow;

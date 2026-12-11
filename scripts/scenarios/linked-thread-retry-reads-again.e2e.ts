@@ -22,11 +22,15 @@ test(
       const { host } = await server.ready;
       await runPromise(
         Effect.gen(function* () {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
           const primary = yield* rpcClient(APP_DATA_HOME, origin);
           const remote = yield* rpcClient(SECOND_HOME, host);
           for (const client of [primary, remote]) {
             yield* client["server.updateSettings"]({ patch: { linkedEnvironmentsEnabled: true } });
           }
+=======
+          const primary = yield* rpcClient(T3_HOME, origin);
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
           const pairing = yield* makeState(SECOND_HOME).cli([
             "auth",
             "pairing",

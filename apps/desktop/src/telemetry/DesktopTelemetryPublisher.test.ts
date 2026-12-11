@@ -3,7 +3,6 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Context from "effect/Context";
 import * as Option from "effect/Option";
-import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -11,7 +10,6 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 
 import type * as Electron from "electron";
 import * as NodeEvents from "node:events";
@@ -19,6 +17,7 @@ import * as NodeEvents from "node:events";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronApp from "../electron/ElectronApp.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
+import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as DesktopTelemetryPublisher from "./DesktopTelemetryPublisher.ts";
 import * as DesktopRendererHistory from "./DesktopRendererHistory.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
@@ -89,6 +88,7 @@ describe("DesktopTelemetryPublisher", () => {
               layerElectronApp([]),
               layerPower,
               layerHistory,
+              Layer.mock(ElectronShell.ElectronShell, {}),
               Layer.succeed(DesktopShellEnvironment.DesktopShellEnvironment, {
                 installIntoProcess: Effect.succeed(true),
                 awaitDiscovery: Effect.succeed(true),
@@ -128,6 +128,7 @@ describe("DesktopTelemetryPublisher", () => {
 });
 
 describe("DesktopRendererHistory", () => {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect(
     "persists surface identity and memory through renderer replacement and destruction",
     () =>
@@ -347,6 +348,8 @@ describe("DesktopRendererHistory", () => {
       }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("rotates retained incident history within three 256 kib files", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -400,7 +403,7 @@ describe("DesktopRendererHistory", () => {
         const history = yield* DesktopRendererHistory.DesktopRendererHistory;
         yield* history.register(renderer as unknown as Electron.WebContents, {
           surface: "preview",
-          tabId: "t".repeat(1_000),
+          tabId: `${"h".repeat(500)}${"t".repeat(500)}`,
         });
         yield* Deferred.await(written);
       }).pipe(Effect.provide(layer));
@@ -419,7 +422,8 @@ describe("DesktopRendererHistory", () => {
       assert.include(yield* fileSystem.readFileString(`${filePath}.1`), '"seed":"current"');
       assert.include(yield* fileSystem.readFileString(`${filePath}.2`), '"seed":"previous"');
       const current = yield* fileSystem.readFileString(filePath);
-      assert.include(current, `"tabId":"${"t".repeat(128)}"`);
+      assert.include(current, `"tabId":"${"h".repeat(127)}…${"t".repeat(128)}"`);
+      assert.notInclude(current, "h".repeat(128));
       assert.notInclude(current, "t".repeat(129));
     }).pipe(Effect.provide(NodeServices.layer)),
   );

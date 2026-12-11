@@ -9,7 +9,7 @@ import { vi } from "vite-plus/test";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
 import { readBootstrapEnvelope } from "./bootstrap.ts";
-import { assertNone, assertSome } from "@effect/vitest/utils";
+import { assertSome } from "@effect/vitest/utils";
 
 const openSyncInterceptor = vi.hoisted(() => ({
   failPath: null as string | null,
@@ -46,7 +46,6 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
-const nullDevice = windowsHost ? "\\\\.\\NUL" : "/dev/null";
 const closeIfOpen = (fd: number) => {
   try {
     NodeFS.closeSync(fd);
@@ -87,6 +86,7 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       });
     }),
   );
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 
   it.effect("falls back to reading the inherited fd when path duplication fails", () =>
     Effect.gen(function* () {
@@ -127,4 +127,6 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       assertNone(payload);
     }),
   );
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 });

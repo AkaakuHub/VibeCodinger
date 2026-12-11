@@ -9,6 +9,10 @@ import { threadSearchSubject } from "@vibecodinger/client-runtime/state/thread-s
 import type { EnvironmentId } from "@vibecodinger/contracts";
 import {
   foldSearchQuery,
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
+=======
+  projectSearchPathTerm,
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   rankSearchItems,
   scoreThreadSearch,
 } from "@vibecodinger/shared/paletteSearch";
@@ -67,7 +71,7 @@ export function buildArchivedThreadGroups(input: {
       const groupMatches =
         query.length === 0 ||
         matchesQuery(project.title, query) ||
-        matchesQuery(project.workspaceRoot, query) ||
+        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
         matchesQuery(environmentLabel, query);
       // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches

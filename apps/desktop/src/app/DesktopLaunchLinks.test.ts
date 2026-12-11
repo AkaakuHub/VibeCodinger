@@ -36,6 +36,7 @@ const layerDesktopLaunchLinks = (
     openExternal: () => Effect.succeed(true),
     openSystemSettings: () => Effect.succeed(false),
     copyText: () => Effect.void,
+    showItemInFolder: () => Effect.void,
   },
   listeners = new Map<string, (...args: unknown[]) => void>(),
 ) => {
@@ -96,12 +97,15 @@ describe("DesktopLaunchLinks", () => {
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c:apps/desktop/src/app/DesktopClerk.test.ts
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
@@ -220,8 +224,13 @@ describe("DesktopLaunchLinks", () => {
     );
   });
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670:apps/desktop/src/app/DesktopLaunchLinks.test.ts
   it.effect.each(["darwin", "win32", "linux"] as const)(
     "quits a second launch before initializing the application runtime on %s",
+=======
+  it.effect.each(["darwin"] as const)(
+    "quits a second launch before initializing Clerk or the application runtime on %s",
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c:apps/desktop/src/app/DesktopClerk.test.ts
     (platform) =>
       Effect.gen(function* () {
         requestSingleInstanceLockMock.mockReturnValueOnce(false);
@@ -338,6 +347,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
           }),
         openSystemSettings: () => Effect.succeed(false),
         copyText: () => Effect.void,
+        showItemInFolder: () => Effect.void,
       });
       const listeners = new Map<string, (...args: unknown[]) => void>();
       const electronApp = {

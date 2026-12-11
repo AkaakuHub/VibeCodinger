@@ -1,7 +1,8 @@
 import type { ServerConfig } from "@vibecodinger/contracts";
+import { isLocalLoopbackHost } from "@vibecodinger/shared/hostClassification";
 import * as Option from "effect/Option";
 import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import type { M } from "gt-i18n";
 
 import { type MarkedText, resolveMarkedText } from "../errors/translatable.ts";
 import type { ConnectionCatalogEntry } from "./catalog.ts";
@@ -95,7 +96,7 @@ export function presentConnectionState(
 /** The connection's error in the active language, or null when it has none. */
 export function connectionErrorText(
   connection: Pick<EnvironmentConnectionPresentation, "error" | "i18nError">,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (connection.error === null) return null;
   return connection.i18nError !== undefined
@@ -105,14 +106,14 @@ export function connectionErrorText(
 
 export function connectionStatusText(
   connection: EnvironmentConnectionPresentation,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   const error = connectionErrorText(connection, resolve);
   switch (connection.phase) {
     case "available":
-      return resolve(msg("Available", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Available`);
     case "offline":
-      return resolve(msg("Offline", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Offline`);
     case "connecting":
       return resolve(msg("Connecting..."));
     case "reconnecting":
@@ -120,22 +121,22 @@ export function connectionStatusText(
         return error ?? resolve(msg("Waiting for approval on the host"));
       }
       return error
-        ? resolve(msg("Failed to connect. Reconnecting... Reason: {error}", { error }))
+        ? resolve(msg`Failed to connect. Reconnecting... Reason: ${{ error }}`)
         : resolve(msg("Reconnecting..."));
     case "connected":
-      return resolve(msg("Connected", { $context: "connection status" }));
+      return resolve(msg({ context: "connection status" })`Connected`);
     case "unsupported":
       return resolve(msg("Client not supported"));
     case "error":
       return error
-        ? resolve(msg("Connection failed. Reason: {error}", { error }))
+        ? resolve(msg`Connection failed. Reason: ${{ error }}`)
         : resolve(msg("Connection failed"));
   }
 }
 
 export function connectionStatusTitle(
   connection: EnvironmentConnectionPresentation,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string {
   if (connection.awaitingApproval) {
     return resolve(msg("Waiting for approval"));
@@ -146,6 +147,63 @@ export function connectionStatusTitle(
   return connectionStatusText({ ...connection, error: null }, resolve);
 }
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
+=======
+/**
+ * The T3 Connect address wins whenever it is known: it works for agents anywhere, while the
+ * connected route is often a LAN or loopback address. SSH routes ride a local forward that
+ * disappears with the client, so they have no stable address.
+ */
+export function environmentMcpUrl(input: {
+  readonly entry: ConnectionCatalogEntry;
+  readonly relayHttpBaseUrl?: string | undefined;
+  readonly connectedTarget?: ConnectionTarget | null | undefined;
+}): string | null {
+  const relayMcpUrl = input.relayHttpBaseUrl ? mcpUrlFromBase(input.relayHttpBaseUrl) : null;
+  if (relayMcpUrl !== null) return relayMcpUrl;
+  const connectedRouteId = input.connectedTarget ? connectionRouteId(input.connectedTarget) : null;
+  const routes = connectionRoutes(input.entry);
+  const connectedRoute = routes.find(
+    (route) => connectionRouteId(route.target) === connectedRouteId,
+  );
+  for (const route of connectedRoute ? [connectedRoute, ...routes] : routes) {
+    const httpBaseUrl = routeHttpBaseUrl(route);
+    const mcpUrl = httpBaseUrl === null ? null : mcpUrlFromBase(httpBaseUrl);
+    if (mcpUrl !== null) return mcpUrl;
+  }
+  return null;
+}
+
+/**
+ * The MCP address for the environment this app runs. Agents only sign in over https or
+ * loopback, so a plain-http LAN address is not offered.
+ */
+export function localEnvironmentMcpUrl(input: {
+  readonly entry: ConnectionCatalogEntry;
+}): string | null {
+  const mcpUrl = environmentMcpUrl({ entry: input.entry });
+  return mcpUrl !== null && isAgentSignInMcpUrl(mcpUrl) ? mcpUrl : null;
+}
+
+function isAgentSignInMcpUrl(mcpUrl: string): boolean {
+  const url = new URL(mcpUrl);
+  return url.protocol === "https:" || isLocalLoopbackHost(url.hostname);
+}
+
+function mcpUrlFromBase(httpBaseUrl: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(httpBaseUrl);
+  } catch {
+    return null;
+  }
+  url.pathname = "/mcp";
+  url.search = "";
+  url.hash = "";
+  return url.toString();
+}
+
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 export function connectionCatalogDisplayUrl(entry: ConnectionCatalogEntry): string | null {
   switch (entry.target._tag) {
     case "PrimaryConnectionTarget":

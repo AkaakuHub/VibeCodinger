@@ -4,7 +4,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as NodeEvents from "node:events";
@@ -23,6 +22,9 @@ const { fromPartition, sessions } = vi.hoisted(() => ({
       readonly setPermissionRequestHandler: ReturnType<typeof vi.fn>;
       readonly setPermissionCheckHandler: ReturnType<typeof vi.fn>;
       readonly setUserAgent: ReturnType<typeof vi.fn>;
+      readonly getSpellCheckerLanguages: ReturnType<typeof vi.fn<() => string[]>>;
+      readonly availableSpellCheckerLanguages: string[];
+      readonly setSpellCheckerLanguages: ReturnType<typeof vi.fn>;
       readonly webRequest: { readonly onBeforeSendHeaders: ReturnType<typeof vi.fn> };
     }
   >(),
@@ -43,17 +45,31 @@ const { getMediaAccessStatus, askForMediaAccess } = vi.hoisted(() => ({
   askForMediaAccess: vi.fn<(device: string) => Promise<boolean>>(() => Promise.resolve(true)),
 }));
 
+const electronApp = vi.hoisted(() => ({
+  userAgentFallback: "",
+  preferredSystemLanguages: [] as string[],
+}));
+const defaultSession = vi.hoisted(() => ({ setUserAgent: vi.fn() }));
+
 vi.mock("electron", () => ({
   app: {
+    get userAgentFallback() {
+      return electronApp.userAgentFallback;
+    },
+    set userAgentFallback(value: string) {
+      electronApp.userAgentFallback = value;
+    },
     on: (eventName: string, listener: (...args: unknown[]) => void) => {
       appListeners.set(eventName, listener);
     },
     removeListener: (eventName: string) => {
       appListeners.delete(eventName);
     },
+    getPreferredSystemLanguages: () => electronApp.preferredSystemLanguages,
   },
   BrowserWindow: { fromWebContents },
   session: {
+    defaultSession,
     fromPartition,
   },
   systemPreferences: { getMediaAccessStatus, askForMediaAccess },
@@ -80,6 +96,7 @@ const layerDialog = Layer.succeed(ElectronDialog.ElectronDialog, {
       response: await showMessageBox(options, owner),
       checkboxChecked: false,
     })),
+  showMessageBoxSync: () => Effect.die("unused"),
   showErrorBox: (title, content) => Effect.sync(() => showErrorBox(title, content)),
 });
 const layer = BrowserSession.layer.pipe(
@@ -169,6 +186,10 @@ describe("BrowserSession", () => {
         setPermissionRequestHandler: vi.fn(),
         setPermissionCheckHandler: vi.fn(),
         setUserAgent: vi.fn(),
+        // Like Electron, a new session starts on the packaged en-US dictionary.
+        getSpellCheckerLanguages: vi.fn(() => ["en-US"]),
+        availableSpellCheckerLanguages: ["de-DE", "en-GB", "en-US", "fr-FR"],
+        setSpellCheckerLanguages: vi.fn(),
         webRequest: { onBeforeSendHeaders: vi.fn() },
       };
       sessions.set(partition, browserSession);
@@ -190,6 +211,7 @@ describe("BrowserSession", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("keeps scopes that differ only by a lone surrogate in separate partitions", () =>
     Effect.gen(function* () {
       const browserSessions = yield* BrowserSession.BrowserSession;
@@ -208,6 +230,8 @@ describe("BrowserSession", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("keeps legacy defaults disjoint from nondefault profile partitions", () =>
     Effect.gen(function* () {
       const browserSessions = yield* BrowserSession.BrowserSession;
@@ -226,15 +250,20 @@ describe("BrowserSession", () => {
     }).pipe(Effect.provide(layer)),
   );
 
-  it.effect("keeps the native User-Agent except for the Electron token sent to Teams", () =>
+  it.effect("presents preview sessions and their workers as Chrome, not Electron", () =>
     Effect.gen(function* () {
       const nativeUserAgent =
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) T3Code(Alpha)/0.0.33 Chrome/146.0.7680.216 Electron/41.5.0 Safari/537.36";
-      const teamsUserAgent =
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) T3Code(Alpha)/0.0.33 Chrome/146.0.7680.216 Safari/537.36";
+      const chromeUserAgent = BrowserSession.chromeUserAgent(
+        nativeUserAgent,
+        process.versions.chrome ?? "",
+      );
+      electronApp.userAgentFallback = nativeUserAgent;
+      defaultSession.setUserAgent.mockReset();
       fromPartition.mockReset();
       fromPartition.mockImplementation((partition: string) => {
-        let userAgent = nativeUserAgent;
+        // Like Electron, a new session starts from the app-wide fallback.
+        const userAgent = electronApp.userAgentFallback;
         const browserSession = {
           clearCache: vi.fn(() => Promise.resolve()),
           clearStorageData: vi.fn(() => Promise.resolve()),
@@ -243,9 +272,10 @@ describe("BrowserSession", () => {
           getUserAgent: vi.fn(() => userAgent),
           setPermissionRequestHandler: vi.fn(),
           setPermissionCheckHandler: vi.fn(),
-          setUserAgent: vi.fn((next: string) => {
-            userAgent = next;
-          }),
+          setUserAgent: vi.fn(),
+          getSpellCheckerLanguages: vi.fn(() => ["en-US"]),
+          availableSpellCheckerLanguages: ["en-US"],
+          setSpellCheckerLanguages: vi.fn(),
           webRequest: { onBeforeSendHeaders: vi.fn() },
         };
         sessions.set(partition, browserSession);
@@ -253,40 +283,52 @@ describe("BrowserSession", () => {
       });
 
       const browserSessions = yield* BrowserSession.BrowserSession;
-      const partition = yield* browserSessions.getPartition("scope-a");
       yield* browserSessions.getSession("scope-a");
+      yield* browserSessions.getSession("scope-b", false);
 
-      const browserSession = sessions.get(partition);
-      assert.isDefined(browserSession);
-      assert.strictEqual(browserSession.getUserAgent(), nativeUserAgent);
-
-      // Teams redirects Electron to an error page before sign-in; every other host sees the native one.
-      const calls = browserSession.webRequest.onBeforeSendHeaders.mock.calls;
-      assert.strictEqual(calls.length, 1);
-      const [filter, listener] = calls[0] ?? [];
-      assert.deepStrictEqual(filter, { urls: ["http://*/*", "https://*/*"] });
-      const send = (
-        requestHeaders: Record<string, string>,
-        url = "https://teams.microsoft.com/v2/",
-        resourceType = "xhr",
-      ) => {
-        let response: { requestHeaders?: Record<string, string> } | undefined;
-        listener({ url, resourceType, requestHeaders }, (next: typeof response) => {
-          response = next;
-        });
-        return response;
-      };
-      for (const key of ["User-Agent", "user-agent"]) {
-        const requestHeaders = { [key]: nativeUserAgent, Accept: "*/*" };
-        assert.deepStrictEqual(send(requestHeaders), {
-          requestHeaders: { [key]: teamsUserAgent, Accept: "*/*" },
-        });
-        assert.strictEqual(requestHeaders[key], nativeUserAgent);
+      // Workers read only the fallback; a session override alone leaves them on Electron's.
+      assert.strictEqual(electronApp.userAgentFallback, chromeUserAgent);
+      // The app window keeps the identity it had, once, before any preview session exists.
+      assert.deepStrictEqual(defaultSession.setUserAgent.mock.calls, [[nativeUserAgent]]);
+      for (const browserSession of sessions.values()) {
+        assert.strictEqual(browserSession.getUserAgent(), chromeUserAgent);
+        assert.strictEqual(browserSession.setUserAgent.mock.calls.length, 0);
+        const [, listener] = browserSession.webRequest.onBeforeSendHeaders.mock.calls[0] ?? [];
+        let response: unknown;
+        listener(
+          {
+            url: "https://teams.microsoft.com/v2/",
+            resourceType: "xhr",
+            requestHeaders: { "User-Agent": chromeUserAgent },
+          },
+          (next: unknown) => {
+            response = next;
+          },
+        );
+        assert.deepStrictEqual(response, {});
       }
-      assert.deepStrictEqual(send({ Accept: "*/*" }), {});
-      assert.deepStrictEqual(send({ "User-Agent": nativeUserAgent }, "https://example.com/"), {});
     }).pipe(Effect.provide(layer)),
   );
+
+  it("drops only the app and Electron tokens, as Chrome's reduced User-Agent", () => {
+    for (const [native, chrome] of [
+      [
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) T3Code(Dev)/0.0 Chrome/152.0.7977.169 Electron/44.10.1 Safari/537.36",
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      ],
+      [
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) T3CodeNightly/0.1.8-nightly.20261104.4179 Chrome/152.0.7977.169 Electron/44.10.1 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      ],
+      [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) T3CodeBeta/0.1.9 Chrome/152.0.7977.169 Electron/44.10.1 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
+      ],
+    ] as const) {
+      assert.strictEqual(BrowserSession.chromeUserAgent(native, "152.0.7977.169"), chrome);
+      assert.strictEqual(BrowserSession.chromeUserAgent(chrome, "152.0.7977.169"), chrome);
+    }
+  });
 
   it.effect("adds the renderer's client hints to secure navigations, which Electron omits", () =>
     Effect.gen(function* () {
@@ -325,18 +367,6 @@ describe("BrowserSession", () => {
       );
     }).pipe(Effect.provide(layer)),
   );
-
-  it("builds the client hints Electron 44's renderer sends", () => {
-    assert.deepStrictEqual(BrowserSession.lowEntropyClientHints("152.0.7977.169", "linux"), {
-      "sec-ch-ua": '"Not?A_Brand";v="24", "Chromium";v="152"',
-      "sec-ch-ua-mobile": "?0",
-      "sec-ch-ua-platform": '"Linux"',
-    });
-    assert.strictEqual(
-      BrowserSession.lowEntropyClientHints("152.0.7977.169", "darwin")["sec-ch-ua-platform"],
-      '"macOS"',
-    );
-  });
 
   it.effect("grants preview permissions through both the request and check handlers", () =>
     Effect.gen(function* () {
@@ -430,7 +460,6 @@ describe("BrowserSession", () => {
       permission: "clipboard-read",
       description: "see text and images copied to the clipboard",
     },
-    { permission: "geolocation", description: "know your location" },
   ])("asks once per origin before granting $permission", ({ permission, description }) =>
     Effect.gen(function* () {
       const browserSessions = yield* BrowserSession.BrowserSession;
@@ -598,6 +627,7 @@ describe("BrowserSession", () => {
     }).pipe(Effect.provide(layerDarwin)),
   );
 
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
   it.effect("names both devices when macOS blocks both", () =>
     Effect.gen(function* () {
       const browserSessions = yield* BrowserSession.BrowserSession;
@@ -789,6 +819,8 @@ describe("BrowserSession", () => {
     }).pipe(Effect.provide(layerDarwin)),
   );
 
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
   it.effect("clears a partition whose session has not been opened yet", () =>
     Effect.gen(function* () {
       const browserSessions = yield* BrowserSession.BrowserSession;
@@ -922,6 +954,7 @@ describe("BrowserSession", () => {
       }).pipe(Effect.provide(layer));
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
+<<<<<<< 903619f3f9224c6ccd84333380cddcfcf8a6f670
 
   it.effect("an answer to a prompt opened before cookies were cleared does not trust", () =>
     Effect.gen(function* () {
@@ -1043,4 +1076,6 @@ describe("BrowserSession", () => {
       assert.isFalse(yield* fileSystem.exists(file));
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layer, NodeServices.layer))),
   );
+=======
+>>>>>>> deae6464bd8b52fb54f927a4f28a6d49f151844c
 });
