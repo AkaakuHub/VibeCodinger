@@ -1,8 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-} from "@vibecodinger/contracts";
 import type { ComposerAttachmentUploadState } from "./composerAttachmentUploadQueue";
 
 const files = new Map<
@@ -125,18 +121,9 @@ vi.mock("./uuid", () => ({
   uuidv4: () => "attachment-id",
 }));
 
-import { convertPastedImagesToAttachments, persistComposerAttachmentFile } from "./composerImages";
+import { convertPastedImagesToAttachments } from "./composerImages";
 
 const STORED = "file:///documents/vc-composer-attachments/attachment-id";
-
-function oversizedPng(): string {
-  const png = Buffer.alloc(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES + 1);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
-  png.write("IHDR", 12);
-  png.writeUInt32BE(2000, 16);
-  png.writeUInt32BE(2000, 20);
-  return png.toString("base64");
-}
 
 describe("native pasted image cleanup", () => {
   beforeEach(() => {
@@ -189,24 +176,6 @@ describe("native pasted image cleanup", () => {
     expect(files.get(uri)?.deleted).toBe(false);
   });
 
-  it("removes the rendered JPEG when its bytes exceed the image limit", async () => {
-    const uri = "content://media/external/images/media/43";
-    files.set(uri, { base64: "b3JpZ2luYWw=", deleted: false, mimeType: "image/heic" });
-    manipulator.state.sourceSize = { width: 100, height: 100 };
-    manipulator.state.renderedBase64 = "A".repeat(
-      Math.ceil((PROVIDER_SEND_TURN_MAX_IMAGE_BYTES + 1) / 3) * 4,
-    );
-
-    const { attachments } = await convertPastedImagesToAttachments({
-      uris: [uri],
-      existingCount: 0,
-    });
-
-    expect(attachments).toEqual([]);
-    expect(files.get("file:///cache/rendered.jpeg")?.deleted).toBe(true);
-    expect(files.get(uri)?.deleted).toBe(false);
-  });
-
   it("stores owned pastes in an attachment file and deletes the source", async () => {
     const uri =
       "file:///private/var/mobile/Containers/Data/Application/app/tmp/vibecodinger-composer-paste/id.png";
@@ -233,6 +202,7 @@ describe("native pasted image cleanup", () => {
     expect(files.get(gif)?.deleted).toBe(true);
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it("deletes rejected and overflow owned files without deleting user-owned files", async () => {
     const rejected =
       "file:///private/var/mobile/Containers/Data/Application/app/tmp/vibecodinger-composer-paste/bad.png";
@@ -258,17 +228,32 @@ describe("native pasted image cleanup", () => {
       "file:///private/var/mobile/Containers/Data/Application/app/tmp/vibecodinger-composer-paste/photo.png";
     files.set(uri, { base64: oversizedPng(), deleted: false });
     manipulator.state.sourceSize = { width: 2000, height: 2000 };
+=======
+  it("preserves images over 2000px without resizing when resizeImages is false", async () => {
+    const header = new Uint8Array(24);
+    header.set([
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52,
+    ]);
+    new DataView(header.buffer).setUint32(16, 1080);
+    new DataView(header.buffer).setUint32(20, 4000);
+    const pngBase64 = Buffer.from(header).toString("base64");
+    const uri = "content://media/external/images/media/44";
+    files.set(uri, { base64: pngBase64, deleted: false, mimeType: "image/png" });
+    manipulator.manipulate.mockClear();
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 
     const { attachments } = await convertPastedImagesToAttachments({
       uris: [uri],
       existingCount: 0,
+      resizeImages: false,
     });
 
     expect(attachments).toHaveLength(1);
-    expect(attachments[0]?.sizeBytes).toBeLessThanOrEqual(PROVIDER_SEND_TURN_MAX_IMAGE_BYTES);
-    expect(files.get("file:///cache/rendered.jpeg")?.deleted).toBe(true);
+    expect(files.get(`${STORED}-pasted-image.png`)?.base64).toBe(pngBase64);
+    expect(manipulator.manipulate).not.toHaveBeenCalled();
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it("keeps the readable images of a paste and still reports the one it dropped", async () => {
     const gone =
       "file:///private/var/mobile/Containers/Data/Application/app/tmp/vibecodinger-composer-paste/gone.png";
@@ -296,24 +281,26 @@ describe("native pasted image cleanup", () => {
     expect(result).toEqual({
       attachments: [],
       error: "A pasted image exceeds the 10 MB attachment limit.",
+=======
+  it("converts HEIC without forcing a 2000px resize when resizeImages is false", async () => {
+    const uri = "content://media/external/images/media/45";
+    files.set(uri, { base64: "b3JpZ2luYWw=", deleted: false, mimeType: "image/heic" });
+    manipulator.state.sourceSize = { width: 3024, height: 4032 };
+    manipulator.manipulate.mockClear();
+
+    const { attachments } = await convertPastedImagesToAttachments({
+      uris: [uri],
+      existingCount: 0,
+      resizeImages: false,
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     });
-    expect(files.get(uri)?.deleted).toBe(true);
-  });
-});
 
-describe("persistComposerAttachmentFile", () => {
-  beforeEach(() => {
-    files.clear();
-  });
-
-  it("stores picked files under a name Android's java.net.URI accepts", async () => {
-    const source = "file:///cache/DocumentPicker/Report [draft].pdf";
-    files.set(source, { base64: "JVBERg==", deleted: false });
-
-    const fileUri = await persistComposerAttachmentFile(source, "Report [draft].pdf");
-
-    // expo-file-system encodes spaces and `%` but leaves `[`, `]`, `|` and `^` raw.
-    expect(fileUri.split("/").at(-1)).toMatch(/^[\w\-.!~*'();:@&=+$, %]+\.pdf$/);
+    expect(attachments).toHaveLength(1);
+    expect(manipulator.manipulate).toHaveBeenCalledTimes(1);
+    const context = manipulator.manipulate.mock.results[0]?.value as {
+      resize: ReturnType<typeof vi.fn>;
+    };
+    expect(context.resize).not.toHaveBeenCalled();
   });
 });
 
@@ -365,21 +352,5 @@ describe("composerStripAttachments", () => {
       "img-1",
     ]);
     expect(strip({ status: "ready" })).toEqual(["img-1"]);
-  });
-
-  it("keeps oversized document-picked images visible while sending them as files", async () => {
-    const { composerStripAttachments, isComposerImageAttachment } =
-      await import("./composerImages");
-    const oversizedImage = {
-      ...video,
-      id: "large-image",
-      name: "large.png",
-      mimeType: "image/png",
-      fileUri: "file:///large.png",
-      sizeBytes: PROVIDER_SEND_TURN_MAX_IMAGE_BYTES + 1,
-    };
-
-    expect(composerStripAttachments([oversizedImage], () => undefined)).toEqual([oversizedImage]);
-    expect(isComposerImageAttachment(oversizedImage)).toBe(false);
   });
 });

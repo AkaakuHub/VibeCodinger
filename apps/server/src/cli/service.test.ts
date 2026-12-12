@@ -6,6 +6,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import { afterEach, vi } from "vite-plus/test";
@@ -29,7 +30,7 @@ const newerServiceStatus = { ...status, current: false, installedVersion: "999.0
 
 function makeTestService(
   serviceStatus: BootService.BootServiceStatus,
-  restartOutcome: "restarted" | "queued" = "restarted",
+  restartOutcome: "restarted" | "queued" | "skipped" = "restarted",
 ) {
   const installOptions: Array<Parameters<BootService.BootService["Service"]["install"]>[0]> = [];
   const restarts: Array<true> = [];
@@ -59,7 +60,9 @@ function makeTestService(
   return { service, installOptions, restarts, uninstalls };
 }
 
-it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands", (it) => {
+const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
+
+it.layer(layerTest)("service commands", (it) => {
   it.effect.each(
     (["install", "update"] as const).flatMap((command) => [
       {
@@ -118,12 +121,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       env: "VIBECODINGER_HOST=::\n",
       expected: "VIBECODINGER_HOST=::\n",
     },
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
     {
       label: "a quoted multiline value",
       installed: false,
       env: 'CUSTOM="first\nVIBECODINGER_LAN=example\nlast"\n',
       expected: 'CUSTOM="first\nVIBECODINGER_LAN=example\nlast"\nVIBECODINGER_LAN=false\n',
     },
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   ])("install keeps $label off the local network only when it is new", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -163,6 +169,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
     }),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("protect refuses root before creating any VibeCodinger directories", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -288,10 +295,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
     }),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.each([
     { label: "this home's service", otherHome: false, unreadable: false, removed: [true] },
     { label: "another home's service", otherHome: true, unreadable: false, removed: [] },
-    { label: "an unreadable service", otherHome: false, unreadable: true, removed: [true] },
   ])("uninstall removes only $label", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

@@ -16,8 +16,9 @@ export function MobileAppSettingsRow() {
   return (
     <SettingsRow
       {...searchableSetting("mobile-app")}
-      description={gt("Connect to your server from your phone or tablet.")}
+      description={gt`Connect to your server from your phone or tablet.`}
       control={
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
         <Popover>
           <PopoverTrigger render={<Button size="sm" variant="outline" />}>
             <AppleIcon />
@@ -50,6 +51,44 @@ export function MobileAppSettingsRow() {
             </div>
           </PopoverPopup>
         </Popover>
+=======
+        <div className="flex items-center gap-2">
+          {stores.map(({ label, store, url, Icon }) => (
+            <Popover key={store}>
+              <PopoverTrigger render={<Button size="sm" variant="outline" />}>
+                <Icon />
+                {m(label)}
+              </PopoverTrigger>
+              <PopoverPopup align="end">
+                <div className="flex flex-col items-center gap-3">
+                  <PopoverTitle>{store}</PopoverTitle>
+                  <p className="text-xs text-muted-foreground">
+                    <T>Scan with your phone camera.</T>
+                  </p>
+                  <div className="rounded-lg bg-white p-1.5">
+                    <QRCodeSvg
+                      value={url}
+                      size={128}
+                      level="M"
+                      marginSize={1}
+                      title={gt`${{ store }} link`}
+                    />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    render={<a href={url} target="_blank" rel="noreferrer noopener" />}
+                  >
+                    <T>
+                      Open <Var>{store}</Var>
+                    </T>
+                  </Button>
+                </div>
+              </PopoverPopup>
+            </Popover>
+          ))}
+        </div>
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       }
     />
   );

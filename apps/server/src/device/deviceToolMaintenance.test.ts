@@ -1,15 +1,11 @@
-import * as Effect from "effect/Effect";
-import * as NodePathLayer from "@effect/platform-node/NodePath";
-import * as ProcessRunner from "../processRunner.ts";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-// @effect-diagnostics nodeBuiltinImport:off - tests the same standalone script used by local and SSH hosts.
+// oxlint-disable effecttsgo/node-builtin-import -- tests the same standalone script used by local and SSH hosts.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
-import { pruneLocalDeviceTools, deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
+import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
 
@@ -53,6 +49,7 @@ describe.each([false, true])("device tool cleanup, flat=%s", (flat) => {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
   });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it("keeps every install when the process scan fails", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "vibecodinger-tool-scan-"));
@@ -163,4 +160,6 @@ it("serializes competing maintenance processes after reclaiming a stale lock", a
   } finally {
     await NodeFSP.rm(root, { recursive: true, force: true });
   }
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

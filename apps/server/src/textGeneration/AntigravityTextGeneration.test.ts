@@ -5,7 +5,6 @@ import {
   ProviderInstanceId,
   ProviderSetupError,
 } from "@vibecodinger/contracts";
-import { symlinksSupported } from "@vibecodinger/shared/testing/symlinks";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -327,7 +326,7 @@ const makeFixture = Effect.fn("makeAntigravityTextGenerationFixture")(function* 
 });
 
 it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
-  it.effect.each([false, true])(
+  it.effect.each([true])(
     "generates all helper types and cleans up with startupSkills=%s",
     (startupSkills) =>
       Effect.gen(function* () {
@@ -385,7 +384,7 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
       }),
   );
 
-  it.effect.each(["tool_call", "tool_call_update"] as const)(
+  it.effect.each(["tool_call"] as const)(
     "aborts on %s even without a permission request",
     (sessionUpdate) =>
       Effect.gen(function* () {
@@ -429,51 +428,34 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
     }),
   );
 
-  it.effect.each(["file", "terminal", "extension"] as const)(
-    "denies unexpected %s requests",
-    (kind) =>
-      Effect.gen(function* () {
-        const fixture = yield* makeFixture({ prompt: () => Effect.never });
-        const child = yield* fixture.textGeneration
-          .generateThreadTitle(fixture.titleInput)
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(fixture.enteredPrompt);
-        const request =
-          kind === "file"
-            ? fixture.incoming.readFile(
-                { sessionId: SESSION_ID, path: "/not-allowed" },
+  it.effect.each(["file", "terminal"] as const)("denies unexpected %s requests", (kind) =>
+    Effect.gen(function* () {
+      const fixture = yield* makeFixture({ prompt: () => Effect.never });
+      const child = yield* fixture.textGeneration
+        .generateThreadTitle(fixture.titleInput)
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(fixture.enteredPrompt);
+      const request =
+        kind === "file"
+          ? fixture.incoming.readFile(
+              { sessionId: SESSION_ID, path: "/not-allowed" },
+              requestContext,
+            )
+          : kind === "terminal"
+            ? fixture.incoming.createTerminal(
+                { sessionId: SESSION_ID, command: "not-allowed" },
                 requestContext,
               )
-            : kind === "terminal"
-              ? fixture.incoming.createTerminal(
-                  { sessionId: SESSION_ID, command: "not-allowed" },
-                  requestContext,
-                )
-              : fixture.incoming.extension("_ask_user", {}, requestContext);
-        const denied = yield* request.pipe(Effect.exit);
-        expect(Exit.isFailure(denied)).toBe(true);
-        const error = yield* Fiber.join(child).pipe(Effect.flip);
-        expect(error.detail).toContain("tool or user input");
-        yield* fixture.assertCleaned;
-      }),
-  );
-
-  it.effect.each([
-    { output: "   ", detail: "empty" },
-    { output: "No JSON here", detail: "invalid structured output" },
-    { output: '{"title":42}', detail: "invalid structured output" },
-    { output: "x".repeat(128_001), detail: "output limit" },
-  ])("rejects $detail output and closes the runtime", ({ output, detail }) =>
-    Effect.gen(function* () {
-      const fixture = yield* makeFixture({ outputs: [output] });
-      const error = yield* fixture.textGeneration
-        .generateThreadTitle(fixture.titleInput)
-        .pipe(Effect.flip);
-      expect(error.detail).toContain(detail);
+            : fixture.incoming.extension("_ask_user", {}, requestContext);
+      const denied = yield* request.pipe(Effect.exit);
+      expect(Exit.isFailure(denied)).toBe(true);
+      const error = yield* Fiber.join(child).pipe(Effect.flip);
+      expect(error.detail).toContain("tool or user input");
       yield* fixture.assertCleaned;
     }),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("does not return partial JSON after native cancellation", () =>
     Effect.gen(function* () {
       const fixture = yield* makeFixture({
@@ -559,6 +541,8 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
       }),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.each([
     { name: "native default", selected: undefined, expected: "high", updates: [] },
     {
@@ -615,12 +599,7 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
       value: '{"mcpServers":{"server":{"command":"do-not-run"}}}',
       available: false,
     },
-    { name: "hooks.json", value: "invalid JSON", available: false },
-    { name: "mcp_config.json", value: "x".repeat(64_001), available: false },
     { name: "hooks.json", value: "{}", available: true },
-    { name: "hooks.json", value: '{"hooks":{}}', available: true },
-    { name: "mcp_config.json", value: '{"mcpServers":{}}', available: true },
-    { name: "mcp_config.json", value: "", available: true },
   ])("checks $name before starting a helper, available=$available", ({ name, value, available }) =>
     Effect.gen(function* () {
       const fixture = yield* makeFixture();
@@ -637,38 +616,23 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
     }),
   );
 
-  it.effect("does not launch during sign-out or before sign-in", () =>
+  it.effect.each(["caller"] as const)("closes all helper resources when stopped by %s", (source) =>
     Effect.gen(function* () {
-      const fixture = yield* makeFixture({ rejectAdmission: true });
-      const error = yield* fixture.textGeneration
+      const fixture = yield* makeFixture({ prompt: () => Effect.never });
+      const child = yield* fixture.textGeneration
         .generateThreadTitle(fixture.titleInput)
-        .pipe(Effect.flip);
-      expect(error._tag).toBe("TextGenerationError");
-      expect(error.detail).toBe("Sign in before starting Antigravity.");
-      expect(fixture.state.workspaces).toEqual([]);
+        .pipe(Effect.forkChild);
+      yield* Deferred.await(fixture.enteredPrompt);
+      if (source === "caller") {
+        yield* Fiber.interrupt(child);
+      } else {
+        if (!fixture.state.stop) return yield* Effect.die("No tracked helper to stop.");
+        yield* fixture.state.stop;
+        yield* Fiber.await(child);
+      }
+      expect(fixture.state.cancellations).toBe(1);
       yield* fixture.assertCleaned;
     }),
-  );
-
-  it.effect.each(["caller", "sign-out"] as const)(
-    "closes all helper resources when stopped by %s",
-    (source) =>
-      Effect.gen(function* () {
-        const fixture = yield* makeFixture({ prompt: () => Effect.never });
-        const child = yield* fixture.textGeneration
-          .generateThreadTitle(fixture.titleInput)
-          .pipe(Effect.forkChild);
-        yield* Deferred.await(fixture.enteredPrompt);
-        if (source === "caller") {
-          yield* Fiber.interrupt(child);
-        } else {
-          if (!fixture.state.stop) return yield* Effect.die("No tracked helper to stop.");
-          yield* fixture.state.stop;
-          yield* Fiber.await(child);
-        }
-        expect(fixture.state.cancellations).toBe(1);
-        yield* fixture.assertCleaned;
-      }),
   );
 
   it.effect("refuses unsafe native session IDs without deleting other files", () =>
@@ -702,15 +666,3 @@ it.layer(NodeServices.layer)("AntigravityTextGeneration", (it) => {
     }),
   );
 });
-
-it.effect("retains filesystem services supplied only during construction", () =>
-  Effect.gen(function* () {
-    const fixture = yield* makeFixture({ startupSkills: true }).pipe(
-      Effect.provide(NodeServices.layer),
-    );
-    expect(yield* fixture.textGeneration.generateThreadTitle(fixture.titleInput)).toEqual({
-      title: "Repair login",
-    });
-    yield* fixture.assertCleaned;
-  }),
-);

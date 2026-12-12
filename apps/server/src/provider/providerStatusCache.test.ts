@@ -2,13 +2,12 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
-  ProviderInstanceId,
   type ServerProvider,
 } from "@vibecodinger/contracts";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import { assert, it } from "@effect/vitest";
 
-import { hydrateCachedProvider, isCachedProviderCorrelated } from "./providerStatusCache.ts";
+import { hydrateCachedProvider } from "./providerStatusCache.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
 const CODEX_DRIVER = ProviderDriverKind.make("codex");
@@ -92,6 +91,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       },
     );
   });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it("does not resurrect cached custom models that settings no longer declare", () => {
     const builtIn = {
@@ -208,4 +208,6 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
       fallbackCodex,
     );
   });
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

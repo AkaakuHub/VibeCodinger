@@ -25,6 +25,7 @@ import {
   type ThreadId,
 } from "@vibecodinger/contracts";
 import type { MuseSettings } from "../settings.ts";
+import { imageMimeTypeFromBytes } from "@vibecodinger/shared/image";
 import { AgentScope } from "@vibecodinger/shared/AgentScope";
 import { getModelSelectionStringOptionValue } from "@vibecodinger/shared/model";
 import { formatDuration } from "@vibecodinger/shared/orchestrationTiming";
@@ -42,6 +43,7 @@ import * as Stream from "effect/Stream";
 import * as ProviderHost from "@vibecodinger/provider-core/server/ProviderHost";
 import * as McpProviderSession from "@vibecodinger/provider-core/server/mcpSession";
 import * as McpProviderSessions from "@vibecodinger/provider-core/server/McpProviderSessions";
+import { T3_CODE_BROWSER_TOOL_INSTRUCTIONS } from "@vibecodinger/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@vibecodinger/provider-core/server/runtimeInstructions";
 import { museModelCapabilities, resolveMuseReasoningEffort } from "./modelCatalog.ts";
 import {
@@ -356,7 +358,12 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
       let relaunchable = false;
       let nativeSessionId: string | undefined;
       let thread: OrchestrationV2ProviderThread | undefined;
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       let hasVibeCodingerMcp = false;
+=======
+      let hasT3Mcp = false;
+      let hasBrowserTools = false;
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       let active: ActiveTurn | undefined;
       let lastProviderTurn: OrchestrationV2ProviderTurn | undefined;
       let latestSubscriptionUsage: MuseSubscriptionUsage | undefined;
@@ -1794,7 +1801,11 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
         const epoch = ++hostEpoch;
         const mcpSession = yield* mcpSessions.read(input.threadId);
         const environment = McpProviderSession.withAgentDeviceEnvironment(
-          options.environment,
+          {
+            ...options.environment,
+            // PortScanner.AGENT_THREAD_ENV, as a literal because this package cannot reach apps/server.
+            T3CODE_THREAD_ID: input.threadId,
+          },
           mcpSession,
         );
         const launch = yield* agentScope.wrap({
@@ -1809,6 +1820,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
         const stopScope =
           scopeUnit === undefined ? Effect.void : yield* Effect.cached(agentScope.stop(scopeUnit));
         yield* Scope.addFinalizer(scope, stopScope);
+        const runSync = Effect.runSyncWith(yield* Effect.context<never>());
         const processExited = yield* Deferred.make<ProcessExit>();
         // Observe raw exit before acquisition: inherited stdout can also block startup cleanup.
         yield* Deferred.await(processExited).pipe(Effect.andThen(stopScope), Effect.forkIn(scope));
@@ -1823,6 +1835,9 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
               onProcessExit: (exit) => {
                 Deferred.doneUnsafe(processExited, Effect.succeed(exit));
               },
+              ...(scopeUnit === undefined
+                ? {}
+                : { onProcessSpawn: (pid) => runSync(agentScope.hold(scopeUnit, pid)) }),
             },
             options.createHost,
           ).pipe(
@@ -2032,7 +2047,12 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                 createdAt,
                 updatedAt: createdAt,
               };
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
           hasVibeCodingerMcp = mcpSession !== undefined;
+=======
+          hasT3Mcp = mcpSession !== undefined;
+          hasBrowserTools = mcpSession?.capabilities?.has("preview") === true;
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
           session = {
             ...session,
             model: result.session.modelId ?? args.modelSelection.model,
@@ -2070,7 +2090,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
             parts.push({
               type: "image",
               base64Data: Buffer.from(bytes).toString("base64"),
-              mediaType: attachment.mimeType,
+              mediaType: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
             });
           }
         if (!parts.length) return yield* protocolError("Muse needs text or an image");
@@ -2210,6 +2230,7 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                 input: [
                   {
                     type: "text",
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
                     text: buildRuntimeInstructions({
                       agentFeedback: hasVibeCodingerMcp
                         ? (turnInput.agentFeedback ?? "off")
@@ -2219,6 +2240,17 @@ export const makeMuseAdapterV2 = Effect.fn("makeMuseAdapterV2")(function* (
                       reasoningEffort: effort,
                       runtimePolicy: turnInput.runtimePolicy,
                     }),
+=======
+                    text:
+                      buildRuntimeInstructions({
+                        agentFeedback: hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
+                        harness: "Muse Code",
+                        model: session.model ?? undefined,
+                        reasoningEffort: effort,
+                        runtimePolicy: turnInput.runtimePolicy,
+                      }) +
+                      (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : ""),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
                   },
                   ...parts,
                 ],

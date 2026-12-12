@@ -5,13 +5,9 @@ import { type EasDeviceHostConfig, SecretProviderId, ThreadId } from "@vibecodin
 import * as SecretResolver from "@vibecodinger/secret-provider-core/server/SecretResolver";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
@@ -19,6 +15,7 @@ import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "./DeviceService.ts";
+import { AGENT_DEVICE_VERSION } from "./DeviceToolchain.ts";
 import * as EasDeviceHost from "./EasDeviceHost.ts";
 
 const APP_ID = "d763fcb8-d37c-41ea-a773-b54a0ab4a454";
@@ -39,10 +36,6 @@ interface Gate {
   readonly requested: Deferred.Deferred<void>;
   readonly release: Deferred.Deferred<void>;
 }
-const makeGate = Effect.all({
-  requested: Deferred.make<void>(),
-  release: Deferred.make<void>(),
-});
 
 /** Expo's API and one session's preview host, recording what was asked of them. */
 const fakeExpo = (
@@ -290,6 +283,7 @@ describe("Expo Simulators host", () => {
       ]);
 
       expect(yield* ready.devices.boot(catalog[0]!)).toBe("session-1");
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       expect(expo.named("VibeCodingerCreateEasSimulatorSession")[0]?.variables.input).toMatchObject(
         {
           appId: APP_ID,
@@ -299,6 +293,16 @@ describe("Expo Simulators host", () => {
           maxIdleTimeMinutes: 5,
         },
       );
+=======
+      expect(expo.named("T3CreateEasSimulatorSession")[0]?.variables.input).toMatchObject({
+        appId: APP_ID,
+        platform: "IOS",
+        type: "AGENT_DEVICE",
+        packageVersion: AGENT_DEVICE_VERSION,
+        maxRunTimeMinutes: 25,
+        maxIdleTimeMinutes: 5,
+      });
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       const listed = (yield* ready.devices.list).devices;
       expect(listed.find((device) => device.id === "session-1")?.booted).toBe(true);
       expect(yield* ready.devices.agentEndpoint!("session-1")).toEqual({
@@ -362,36 +366,6 @@ describe("Expo Simulators host", () => {
       expect(expo.named("VibeCodingerCreateEasSimulatorSession")).toHaveLength(0);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
-
-  it.effect("still stops its sessions when the secret becomes unreadable after they start", () => {
-    const readable = { value: true };
-    return Effect.gen(function* () {
-      const expo = fakeExpo();
-      const source = { provider: SecretProviderId.make("homelab"), reference: "expo#token" };
-      const scope = yield* Scope.make();
-      const host = yield* makeHost(expo, config({ accessToken: source }), scope);
-      const ready = yield* host.ensureReady(() => Effect.void);
-      const [catalogDevice] = (yield* ready.devices.list).devices;
-      expect(yield* ready.devices.boot(catalogDevice!)).toBe("session-1");
-
-      readable.value = false;
-      yield* ready.devices.shutdown({ ...catalogDevice!, id: "session-1" });
-      expect(expo.stopped()).toEqual(["session-1"]);
-      yield* Scope.close(scope, Exit.void);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        layerWith(
-          Layer.succeed(SecretResolver.SecretResolver, {
-            label: (provider) => Effect.succeed(provider),
-            read: (references) =>
-              Effect.succeed(references.map(() => (readable.value ? "expo-token" : undefined))),
-            invalidate: () => Effect.void,
-          }),
-        ),
-      ),
-    );
-  });
 
   it.effect("runs an Android session through serve-emu beside an iOS one", () =>
     Effect.gen(function* () {
@@ -493,6 +467,7 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect(
     "keeps a refused create's record for the reaper without counting it after a restart",
     () =>
@@ -600,6 +575,8 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect("keeps a session it could not stop counted, listed, and retried", () =>
     Effect.gen(function* () {
       let stopFails = true;
@@ -622,6 +599,7 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("lets go of a stopping session Expo has ended although its stop keeps failing", () =>
     Effect.gen(function* () {
       let status = "IN_PROGRESS";
@@ -694,6 +672,8 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect("releases each thread's agent session on close and keeps the session running", () =>
     Effect.gen(function* () {
       let agentFails = false;

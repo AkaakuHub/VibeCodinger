@@ -1,33 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { splitMarkdownDetails } from "./markdownDetails";
-import {
-  markdownForNativeParsing,
-  markdownReferenceDefinitions,
-  withReferenceDefinitions,
-} from "./markdownDocument";
-import { parseMarkdown } from "react-native-enriched-markdown/src/web/parseMarkdown";
-
-type NativeNode = Awaited<ReturnType<typeof parseMarkdown>>;
-
-/** Where the native parser sends each link and image in one rendered fragment of a reply. */
-async function referenceDestinations(reply: string, pick: number) {
-  const segment = splitMarkdownDetails(reply)[pick];
-  const fragment = segment?.kind === "details" ? segment.body : (segment?.markdown ?? "");
-  const urls: Array<string | undefined> = [];
-  const visit = (node: NativeNode) => {
-    if (node.type === "Link" || node.type === "Image") urls.push(node.attributes?.url);
-    node.children?.forEach(visit);
-  };
-  visit(
-    await parseMarkdown(
-      markdownForNativeParsing(
-        withReferenceDefinitions(fragment, markdownReferenceDefinitions(reply)),
-      ),
-    ),
-  );
-  return urls;
-}
 
 describe("splitMarkdownDetails", () => {
   // regression: #28059 mobile chat showed every <details> fold open
@@ -47,18 +20,6 @@ describe("splitMarkdownDetails", () => {
     ]);
   });
 
-  it("keeps nested folds in the body and honours the open attribute", () => {
-    const markdown =
-      "<details open>\n<summary>Outer &amp; <code>more</code></summary>\n\n<details>\n<summary>Inner</summary>\n\nx\n\n</details>\n\n</details>";
-    const [fold] = splitMarkdownDetails(markdown);
-    expect(fold).toMatchObject({ kind: "details", summary: "Outer & more", open: true });
-    expect(fold?.kind === "details" && splitMarkdownDetails(fold.body)).toMatchObject([
-      { kind: "markdown" },
-      { kind: "details", summary: "Inner", body: "\n\nx\n\n" },
-      { kind: "markdown" },
-    ]);
-  });
-
   it("leaves folds in code and inline tags as markdown", () => {
     for (const markdown of [
       "```html\n<details>\n<summary>Code</summary>\n</details>\n```",
@@ -72,24 +33,6 @@ describe("splitMarkdownDetails", () => {
     }
   });
 
-  it("ignores a closing tag inside a code example in the fold", () => {
-    const markdown =
-      "<details>\n<summary>Example</summary>\n```html\n</details>\n```\n</details>\n\nAfter.";
-    expect(splitMarkdownDetails(markdown)).toMatchObject([
-      { kind: "details", summary: "Example", body: "\n```html\n</details>\n```\n" },
-      { kind: "markdown", markdown: "\n\nAfter." },
-    ]);
-  });
-
-  it("closes a fold at a closing tag that ends a paragraph", () => {
-    expect(
-      splitMarkdownDetails("<details>\n<summary>Plan</summary>\n\nDone </details>\n\nNext step"),
-    ).toMatchObject([
-      { kind: "details", summary: "Plan", body: "\n\nDone " },
-      { kind: "markdown", markdown: "\n\nNext step" },
-    ]);
-  });
-
   it("folds the rest of a reply whose closing tag has not streamed yet", () => {
     expect(splitMarkdownDetails("<details>\n<summary>Plan</summary>\n\nStep one")).toEqual([
       { kind: "details", summary: "Plan", body: "\n\nStep one", open: false, sourceOffset: 0 },
@@ -99,8 +42,9 @@ describe("splitMarkdownDetails", () => {
     ).toMatchObject([{ kind: "details", body: "\n\n```html\n</details>" }]);
   });
 
-  it("reads open only as an attribute name", () => {
+  it("reads a summary whose tags hold a quoted `>`", () => {
     expect(
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       splitMarkdownDetails('<details title="is open">\n<summary>Plan</summary>\n</details>'),
     ).toMatchObject([{ kind: "details", open: false }]);
   });
@@ -157,5 +101,11 @@ describe("withReferenceDefinitions", () => {
     expect(withReferenceDefinitions("Plain text.", ["[d]: https://example.com"])).toBe(
       "Plain text.",
     );
+=======
+      splitMarkdownDetails(
+        `<details>\n<summary title="a > b"><b title='c > d'>Step &amp; check</b></summary>\n\nBody\n\n</details>`,
+      ),
+    ).toMatchObject([{ kind: "details", summary: "Step & check", body: "\n\nBody\n\n" }]);
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   });
 });

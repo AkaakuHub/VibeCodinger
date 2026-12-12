@@ -57,15 +57,20 @@ export function OutdatedServerUpdateSection({
     const targetVersion = release?.targetVersion;
     if (busy || !release || !targetVersion) return;
     Dialog.alert(
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       gt("Update {environment}?", { environment: label }),
       gt(
         "Install {product} {version}. {product} restarts on that machine and reconnects. Running threads may be interrupted.",
         { product: "VibeCodinger", version: targetVersion },
       ),
+=======
+      gt`Update ${{ environment: label }}?`,
+      gt`Install ${{ product: "T3 Code" }} ${{ version: targetVersion }}. ${{ product: "T3 Code" }} restarts on that machine and reconnects. Running threads may be interrupted.`,
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       [
-        { text: gt("Cancel"), style: "cancel" },
+        { text: gt`Cancel`, style: "cancel" },
         {
-          text: gt("Update", { $context: "verb, install an update" }),
+          text: gt({ context: "verb, install an update" })`Update`,
           onPress: () => {
             setCheckErrorDismissed(true);
             void update({
@@ -83,24 +88,28 @@ export function OutdatedServerUpdateSection({
     <SettingsSection title="VibeCodinger">
       <View className="gap-1 p-4">
         <Text className="text-base text-foreground">
-          {release
-            ? gt("Version {version}", { version: release.fromVersion })
-            : gt("Update required")}
+          {release ? gt`Version ${{ version: release.fromVersion }}` : gt`Update required`}
         </Text>
         <Text className="text-sm text-foreground-muted">
           {state.status === "running"
             ? state.stage === "resuming"
-              ? gt("Restarting and reconnecting…")
+              ? gt`Restarting and reconnecting…`
               : state.stage === "installing"
-                ? gt("Installing update…")
-                : gt("Downloading update…")
+                ? gt`Installing update…`
+                : gt`Downloading update…`
             : release
               ? release.targetVersion
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
                 ? gt("Version {version} is available.", { version: release.targetVersion })
                 : gt("No newer version is available yet.")
               : gt("This app needs a newer version of {product} on this machine.", {
                   product: "VibeCodinger",
                 })}
+=======
+                ? gt`Version ${{ version: release.targetVersion }} is available.`
+                : gt`No newer version is available yet.`
+              : gt`This app needs a newer version of ${{ product: "T3 Code" }} on this machine.`}
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
         </Text>
         {error || state.status === "failed" ? (
           <Text selectable accessibilityRole="alert" className="text-sm text-danger-foreground">
@@ -110,7 +119,7 @@ export function OutdatedServerUpdateSection({
       </View>
       <SettingsActionRow
         icon="arrow.clockwise"
-        label={gt("Check for updates")}
+        label={gt`Check for updates`}
         disabled={busy}
         loading={checking}
         onPress={check}
@@ -120,8 +129,8 @@ export function OutdatedServerUpdateSection({
           icon="arrow.up.circle"
           label={
             state.status === "failed"
-              ? gt("Retry update")
-              : gt("Update to {version}", { version: release.targetVersion })
+              ? gt`Retry update`
+              : gt`Update to ${{ version: release.targetVersion }}`
           }
           disabled={busy}
           loading={state.status === "running"}

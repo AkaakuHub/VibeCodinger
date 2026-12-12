@@ -17,9 +17,10 @@
 
 /* ─── Typography ────────────────────────────────────────────────────── */
 @theme {
-  /* Keep these native family names aligned with app.config.ts. */
+  /* Defaults only: the font preference swaps these at runtime (src/lib/fontFamilies.ts). */
   --font-sans: "DMSans-Regular";
   --font-medium: "DMSans-Medium";
+  --t3-font-semibold: "DMSans-Bold";
   --font-bold: "DMSans-Bold";
 
   /* Keep this scale aligned with src/lib/typography.ts for native style props. */
@@ -44,8 +45,23 @@
 }
 
 /* ─── Custom utilities ──────────────────────────────────────────────── */
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 @utility font-vc-medium {
+=======
+@utility font-t3-regular {
+  font-family: var(--font-sans);
+  font-weight: 400;
+}
+
+@utility font-t3-medium {
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   font-family: var(--font-medium);
+  font-weight: 500;
+}
+
+@utility font-t3-semibold {
+  font-family: var(--t3-font-semibold);
+  font-weight: 600;
 }
 
 @utility font-vc-bold {

@@ -20,7 +20,12 @@ import { HttpClient } from "effect/http";
 import * as Headers from "effect/http/Headers";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 import { ExpoApiGraphQLGroup, type VibeCodingerEasSimulatorSession } from "./ExpoApi.graphql.ts";
+=======
+import { AGENT_DEVICE_VERSION } from "./DeviceToolchain.ts";
+import { ExpoApiGraphQLGroup, type T3EasSimulatorSession } from "./ExpoApi.graphql.ts";
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 import type { DeviceRunSessionStatus } from "../../schema/expo.graphql.ts";
 
 const EXPO_GRAPHQL_URL = "https://api.expo.dev/graphql";
@@ -318,6 +323,9 @@ export const makeExpoApi = (http: HttpClient.HttpClient, credential: ExpoCredent
             appId: input.appId,
             platform: input.platform === "ios" ? "IOS" : "ANDROID",
             type: "AGENT_DEVICE",
+            // Expo's daemon and the bundled client must speak the same RPC protocol,
+            // which agent-device can change in a patch release.
+            packageVersion: AGENT_DEVICE_VERSION,
             name: input.name,
             maxRunTimeMinutes: input.maxRunTimeMinutes,
             maxIdleTimeMinutes: input.maxIdleTimeMinutes,

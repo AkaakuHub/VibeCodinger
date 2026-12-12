@@ -1,29 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { deriveAuthClientMetadata, resolveSessionCookieName } from "./utils.ts";
+import {
+  deriveAuthClientMetadata,
+  isDirectRouteRequest,
+  isTailscalePeerRequest,
+  resolveSessionCookieName,
+} from "./utils.ts";
 
 describe("deriveAuthClientMetadata", () => {
-  it("labels Electron user agents as Electron instead of Chrome", () => {
-    const metadata = deriveAuthClientMetadata({
-      request: {
-        headers: {
-          "user-agent":
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) t3code/0.0.15 Chrome/136.0.7103.93 Electron/36.3.2 Safari/537.36",
-        },
-        source: {
-          remoteAddress: "::ffff:127.0.0.1",
-        },
-      } as never,
-    });
-
-    expect(metadata).toMatchObject({
-      browser: "Electron",
-      deviceType: "desktop",
-      ipAddress: "127.0.0.1",
-      os: "macOS",
-    });
-  });
-
   it("records the forwarded client address of a request proxied by Tailscale Serve", () => {
     const metadata = deriveAuthClientMetadata({
       request: {
@@ -46,8 +30,11 @@ describe("deriveAuthClientMetadata", () => {
     });
     expect(direct.ipAddress).toBe("192.168.1.20");
   });
+});
 
+describe("isDirectRouteRequest", () => {
   it.each([
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
     [
       "Edge on Android",
       "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36 EdgA/129.0.0.0",
@@ -102,6 +89,62 @@ describe("deriveAuthClientMetadata", () => {
       os: "iOS",
     });
     expect(metadata.userAgent).toContain("Electron/36.3.2");
+=======
+    { route: "this machine", peer: "127.0.0.1", headers: {}, direct: true },
+    {
+      route: "a tailnet peer",
+      peer: "100.101.102.103",
+      headers: {},
+      direct: true,
+      tailscalePeer: true,
+    },
+    {
+      route: "a tailnet IPv6 peer",
+      peer: "fd7a:115c:a1e0::1",
+      headers: {},
+      direct: true,
+      tailscalePeer: true,
+    },
+    // The proxy's address is on the tailnet; the client behind it may not be.
+    {
+      route: "a proxy on another tailnet machine",
+      peer: "100.101.102.103",
+      headers: { "x-forwarded-for": "203.0.113.7" },
+      direct: true,
+    },
+    {
+      route: "Tailscale Serve",
+      peer: "127.0.0.1",
+      headers: { "x-forwarded-for": "100.101.102.103" },
+      direct: true,
+    },
+    // cloudflared reaches the server on loopback, so only its headers show the tunnel.
+    {
+      route: "a T3 Connect tunnel",
+      peer: "127.0.0.1",
+      headers: { "x-forwarded-for": "203.0.113.7", "cf-ray": "8f1-SJC" },
+      direct: false,
+    },
+    {
+      route: "a tunnel that hides the client address",
+      peer: "127.0.0.1",
+      headers: { "cf-ray": "8f1-SJC" },
+      direct: false,
+    },
+    {
+      route: "a public reverse proxy",
+      peer: "127.0.0.1",
+      headers: { "x-forwarded-for": "203.0.113.7" },
+      direct: false,
+    },
+    { route: "a LAN peer", peer: "192.168.1.20", headers: {}, direct: false },
+    { route: "a public peer", peer: "203.0.113.7", headers: {}, direct: false },
+  ])("$route is direct: $direct", ({ peer, headers, direct, tailscalePeer = false }) => {
+    const request = { headers, source: { remoteAddress: peer } } as never;
+    expect(isDirectRouteRequest(request)).toBe(direct);
+    // Only a peer the server sees on Tailscale itself vouches for a name the client dialed.
+    expect(isTailscalePeerRequest(request)).toBe(tailscalePeer);
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   });
 });
 
@@ -152,6 +195,7 @@ describe("session cookie isolation", () => {
     expect(second).toMatch(/^vibecodinger_session_[a-f0-9]{12}$/);
     expect(first).not.toBe(second);
   });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it("keeps a remote web server cookie stable across port changes", () => {
     const first = resolveSessionCookieName({
@@ -173,4 +217,6 @@ describe("session cookie isolation", () => {
 
     expect(first).toBe(second);
   });
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

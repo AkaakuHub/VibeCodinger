@@ -8,6 +8,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Terminal from "effect/Terminal";
@@ -28,6 +29,46 @@ const SERVICE = {
   logPath: "/home/me/.vibecodinger/userdata/logs/boot-service.log",
 } as const;
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+it.each([
+  {
+    label: "a CLI managed link",
+    cliDesired: true,
+    cliMode: "managed",
+    managedTunnel: false,
+    revoked: false,
+    on: true,
+  },
+  {
+    label: "a link the app made",
+    cliDesired: false,
+    cliMode: "managed",
+    managedTunnel: true,
+    revoked: false,
+    on: true,
+  },
+  {
+    label: "a publish-only link with an old tunnel config",
+    cliDesired: true,
+    cliMode: "publish_only",
+    managedTunnel: true,
+    revoked: false,
+    on: false,
+  },
+  {
+    label: "a revoked link",
+    cliDesired: true,
+    cliMode: "managed",
+    managedTunnel: true,
+    revoked: true,
+    on: false,
+  },
+] as const)("T3 Connect is on for $label: $on", ({ label: _, on, ...link }) => {
+  expect(connectEnabled(link)).toBe(on);
+});
+
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 // Prompts run only when both streams are terminals.
 const asTerminal = Effect.acquireRelease(
   Effect.sync(() =>
@@ -63,6 +104,7 @@ const answering = (text: string) =>
     display: () => Effect.void,
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))(
   "vibecodinger up",
   (it) => {
@@ -267,6 +309,138 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
                     ? Effect.fail(new BootService.BootServiceCommandError({ step: "restart" }))
                     : Effect.succeed("restarted" as const),
                 ),
+=======
+it.layer(
+  Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, FetchHttpClient.layer),
+)("t3 up", (it) => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it.effect.each<{
+    readonly label: string;
+    readonly installed: boolean;
+    readonly status?: Partial<BootService.BootServiceStatus>;
+    readonly installFails?: boolean;
+    readonly restartFails?: boolean;
+    readonly fails?: boolean;
+    readonly reportStatus?: boolean;
+    /** Runs as if in a terminal, answering each question with this text. */
+    readonly answer?: string;
+    /** Lines the run prints, with `<baseDir>` standing for the test's home. */
+    readonly prints?: ReadonlyArray<string>;
+    readonly omits?: string;
+    readonly json?: object;
+    readonly env: string;
+    readonly args: ReadonlyArray<string>;
+    readonly installs: number;
+    readonly restarts: number;
+    readonly envAfter: string;
+  }>([
+    {
+      label: "nothing changed",
+      installed: true,
+      env: "T3CODE_LAN=false\n",
+      args: ["--no-lan"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "T3CODE_LAN=false\n",
+    },
+    {
+      label: "the local network opens",
+      prints: ["Run `t3 pair --base-dir <baseDir>`."],
+      installed: true,
+      env: "T3CODE_LAN=false\n",
+      args: ["--lan"],
+      installs: 0,
+      restarts: 1,
+      envAfter: "T3CODE_LAN=true\n",
+    },
+    {
+      label: "a new service starts with its settings",
+      installed: false,
+      env: "",
+      args: ["--lan"],
+      installs: 1,
+      restarts: 0,
+      envAfter: "T3CODE_LAN=true\n",
+    },
+    {
+      label: "a failed update keeps service.env matching the old service",
+      // The old service still runs, so no foreground server is offered.
+      prints: ["Fix that, then run `t3 up --base-dir <baseDir>` again."],
+      installed: true,
+      status: { current: false },
+      installFails: true,
+      env: "",
+      args: ["--no-lan"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "",
+    },
+    {
+      label: "a failed restart puts service.env back and restarts on it",
+      installed: true,
+      restartFails: true,
+      env: "T3CODE_LAN=false\n",
+      args: ["--lan"],
+      installs: 0,
+      restarts: 2,
+      envAfter: "T3CODE_LAN=false\n",
+    },
+    {
+      label: "declining an update changes nothing",
+      installed: true,
+      status: { current: false },
+      answer: "n",
+      env: "T3CODE_LAN=false\n",
+      args: ["--lan"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "T3CODE_LAN=false\n",
+    },
+    {
+      label: "no service manager still records the choice",
+      installed: false,
+      status: { supported: false },
+      env: "",
+      args: ["--lan"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "T3CODE_LAN=true\n",
+    },
+    {
+      label: "the old default is kept",
+      installed: true,
+      env: "",
+      args: ["--yes"],
+      installs: 0,
+      restarts: 0,
+      envAfter: "T3CODE_LAN=true\n",
+    },
+  ])("keeps service changes and access settings consistent: $label", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-up-test-" });
+      yield* fs.writeFileString(`${baseDir}/service.env`, input.env);
+      let installs = 0;
+      let restarts = 0;
+      const status = {
+        ...SERVICE,
+        installed: input.installed,
+        current: input.installed,
+        ...input.status,
+      };
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(
+          BootService.BootService,
+          BootService.BootService.of({
+            status: Effect.succeed(status),
+            withStopped: (operation) => operation,
+            restart: Effect.sync(() => restarts++).pipe(
+              Effect.andThen(
+                input.restartFails === true
+                  ? Effect.fail(new BootService.BootServiceCommandError({ step: "restart" }))
+                  : Effect.succeed("restarted" as const),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
               ),
               install: () =>
                 status.otherBaseDir !== undefined
@@ -274,6 +448,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
                       new BootService.BootServiceOtherBaseDirError({
                         installedBaseDir: status.otherBaseDir,
                         baseDir,
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
                       }),
                     )
                   : input.installFails === true
@@ -293,6 +468,35 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
                       }),
               uninstall: Effect.succeed(false),
             }),
+=======
+                        unitPath: status.unitPath,
+                        logPath: status.logPath,
+                      };
+                    }),
+            uninstall: Effect.succeed(false),
+          }),
+        ),
+      );
+
+      if (input.answer !== undefined) yield* asTerminal;
+      const run = input.reportStatus
+        ? Command.runWith(statusCommand, { version: packageJson.version })
+        : Command.runWith(upCommand, { version: packageJson.version });
+      const { exit, lines } = yield* run(["--base-dir", baseDir, ...input.args]).pipe(
+        Effect.provideService(HostProcess.Environment, {}),
+        input.answer === undefined
+          ? (effect) => effect
+          : Effect.provideService(Terminal.Terminal, answering(input.answer)),
+        Effect.exit,
+        Effect.zipWith(TestConsole.logLines, (exit, lines) => ({
+          exit,
+          lines: lines.map(String),
+        })),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
           ),
         );
 

@@ -41,8 +41,13 @@ export function PreviewPanel({
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <p className="max-w-sm text-sm text-muted-foreground">
             {canOperatePreview
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
               ? gt("Preview is only available in the VibeCodinger desktop app.")
               : gt("Pair this client again with preview access to control browser previews.")}
+=======
+              ? gt`Preview is only available in the T3 Code desktop app.`
+              : gt`Pair this client again with preview access to control browser previews.`}
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
           </p>
         </div>
       </PreviewPanelShell>

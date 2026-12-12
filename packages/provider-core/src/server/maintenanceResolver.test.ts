@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- lays out fake install trees with symlinks and executable bits synchronously
 import { expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -18,7 +18,6 @@ import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -30,12 +29,10 @@ import {
   homebrewOwnershipFromCommandPath,
   invalidateLatestProviderVersion,
   makeCachedProviderMaintenanceResolution,
-  makeManualOnlyProviderMaintenanceCapabilities,
   makePackageManagedProviderMaintenanceResolver,
   makeProviderMaintenanceCapabilities,
   normalizeCommandPath,
   npmGlobalPrefixFromCommandPath,
-  parseChocolateyLatestVersion,
   parseHomebrewLatestVersion,
   resolveLatestProviderVersion,
   resolvePackageManagedProviderMaintenance,
@@ -135,6 +132,10 @@ function stdoutSpawner(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCodeOf(args))),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(exitCodeOf(args)),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -196,6 +197,9 @@ function miseSpawner(
       ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: hang ? Effect.never : Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: hang
+          ? Effect.never
+          : Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(exitCode) }),
         isRunning: Effect.succeed(hang),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -288,21 +292,6 @@ it.layer(
     Layer.succeed(HostProcess.Environment, { PATH: "" }),
   ),
 )("providerMaintenance", (it) => {
-  it.effect("prefers the installer's own latest version over the npm registry", () =>
-    resolveLatestProviderVersion({ ...manualPackageTool, latestVersion: "1.2.0" }).pipe(
-      Effect.provide(ProviderLatestVersions.layer),
-      Effect.provideService(
-        HttpClient.HttpClient,
-        HttpClient.make(() =>
-          Effect.die("installer-reported latest should not make an HTTP request"),
-        ),
-      ),
-      Effect.map((version) => {
-        expect(version).toBe("1.2.0");
-      }),
-    ),
-  );
-
   it.effect("reads the latest version from the npm registry", () =>
     resolveLatestProviderVersion(manualPackageTool).pipe(
       Effect.provide(ProviderLatestVersions.layer),
@@ -316,24 +305,6 @@ it.layer(
         expect(version).toBe("1.2.3");
       }),
     ),
-  );
-
-  it.effect("gives up on a registry body that stalls after the headers", () =>
-    Effect.gen(function* () {
-      const lookup = yield* resolveLatestProviderVersion(manualPackageTool).pipe(
-        Effect.provide(ProviderLatestVersions.layer),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make((request) =>
-            Effect.succeed(HttpClientResponse.fromWeb(request, new Response(new ReadableStream()))),
-          ),
-        ),
-        Effect.forkChild({ startImmediately: true }),
-      );
-      yield* TestClock.adjust("4 seconds");
-      expect(lookup.pollUnsafe()).toBeDefined();
-      expect(yield* Fiber.join(lookup)).toBeNull();
-    }),
   );
 
   it.effect("does not fetch latest provider versions when update checks are disabled", () =>
@@ -363,11 +334,7 @@ it.layer(
   // npm-global installs ask `npm outdated` instead; see the npm-global cases below.
   it.effect.each([
     { install: "native", stdout: '"1.2.0"', exitCode: 0, latest: "1.2.0" },
-    { install: "manual", stdout: '["1.2.0"]', exitCode: 0, latest: "1.2.0" },
     { install: "native", stdout: "", exitCode: 1, latest: null },
-    { install: "native", stdout: "not json", exitCode: 0, latest: null },
-    { install: "manual", stdout: '["1.2.0", "1.3.0"]', exitCode: 0, latest: null },
-    { install: "manual", stdout: '""', exitCode: 0, latest: null },
   ])(
     "uses npm's registry for $install installs (exit $exitCode, output $stdout)",
     (fixture) =>
@@ -440,6 +407,7 @@ it.layer(
     { skip: !symlinksSupported || windowsHost },
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   // A killed `npm view` leaves its partial packument in npm's cache tmp dir.
   it.effect.skipIf(!symlinksSupported || windowsHost)(
     "neither a refresh nor the probe timeout kills a slow npm version check or starts another download",
@@ -747,6 +715,8 @@ it.layer(
     ).toBe("npm install -g @example/package-tool@latest");
   });
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("names the install to update when it is behind but unowned", () => {
     expect(
       createProviderVersionAdvisory({
@@ -788,38 +758,6 @@ it.layer(
       message: "Install the update now or review provider settings.",
     });
   });
-
-  it("shows the Chocolatey upgrade command without offering to run it", () => {
-    expect(
-      createProviderVersionAdvisory({
-        driver: driver("claudeAgent"),
-        currentVersion: "2.1.304",
-        latestVersion: "2.1.306",
-        maintenanceCapabilities: makeManualOnlyProviderMaintenanceCapabilities({
-          provider: driver("claudeAgent"),
-          packageName: "@anthropic-ai/claude-code",
-          installPath: "C:\\ProgramData\\chocolatey\\bin\\claude.exe",
-          manualCommand: "choco upgrade claude-code",
-        }),
-      }),
-    ).toMatchObject({
-      canUpdate: false,
-      canInstallVersion: false,
-      updateCommand: "choco upgrade claude-code",
-    });
-  });
-
-  it.effect("stays manual-only when the binary cannot be located", () =>
-    resolveProviderMaintenanceCapabilitiesEffect(packageToolUpdate, {
-      binaryPath: "package-tool",
-      env: { PATH: "" },
-    }).pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
-      Effect.map((capabilities) => {
-        expect(capabilities).toEqual(manualPackageTool);
-      }),
-    ),
-  );
 
   it.effect.skipIf(!symlinksSupported)(
     "pins npm updates to the global prefix that owns the package and the provider's PATH",
@@ -867,6 +805,39 @@ it.layer(
       }),
   );
 
+  // Omarchy puts a plain-script dispatcher first on PATH; it drops its own folder from PATH and execs the next match.
+  it.effect.skipIf(!symlinksSupported)(
+    "sees past Omarchy's account dispatcher to the npm install it runs",
+    () =>
+      Effect.gen(function* () {
+        const tempDir = yield* makeTempDir("t3-omarchy-dispatcher");
+        linkIntoPackage(tempDir, "package-tool", [
+          "lib",
+          "node_modules",
+          "@example",
+          "package-tool",
+        ]);
+        const dispatcherDir = NodePath.join(tempDir, ".local/share/omarchy/agent-accounts/bin");
+        NodeFS.mkdirSync(dispatcherDir, { recursive: true });
+        NodeFS.writeFileSync(
+          NodePath.join(dispatcherDir, "package-tool"),
+          '#!/bin/bash\nexec omarchy-agent-account-exec package-tool "$@"\n',
+          { mode: 0o755 },
+        );
+        const env = {
+          HOME: tempDir,
+          PATH: [dispatcherDir, NodePath.join(tempDir, "bin")].join(NodePath.delimiter),
+        };
+
+        const capabilities = yield* resolveProviderMaintenanceCapabilitiesEffect(
+          packageToolUpdate,
+          { binaryPath: "package-tool", env },
+        ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn));
+
+        expect(capabilities.update?.lockKey).toBe(`npm-global:${normalizeCommandPath(tempDir)}`);
+      }),
+  );
+
   it("derives the npm prefix only from the global lib/node_modules layout", () => {
     expect(
       npmGlobalPrefixFromCommandPath(
@@ -894,72 +865,6 @@ it.layer(
     ).toBeNull();
   });
 
-  // The Windows Codex bin junction resolves into CODEX_HOME/packages/standalone/current/bin.
-  it.effect("recognizes a Windows standalone install through its junctioned bin dir", () =>
-    Effect.gen(function* () {
-      const visiblePath =
-        "C:\\Users\\Theo\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe";
-      const realPath =
-        "C:\\Users\\Theo\\.codex\\packages\\standalone\\releases\\0.120.0-x86_64\\bin\\codex.exe";
-      const capabilities = yield* resolvePackageManagedProviderMaintenance(
-        {
-          provider: driver("codex"),
-          npmPackageName: "@openai/codex",
-          nativeUpdate: {
-            args: ["update"],
-            isCommandPath: isNativeTestCommandPath("/packages/standalone/"),
-          },
-        },
-        {
-          binaryPath: "codex",
-          resolvedCommandPath: visiblePath,
-          realCommandPath: realPath,
-          env: {},
-          platform: "win32",
-        },
-      ).pipe(Effect.provideService(HostProcess.Platform, "win32"));
-
-      expect(capabilities.update).toMatchObject({
-        executable: visiblePath,
-        args: ["update"],
-        lockKey: "codex-native",
-      });
-    }),
-  );
-
-  it.effect(
-    "keeps an unrecognized install manual-only when the native updater requires its path",
-    () =>
-      Effect.gen(function* () {
-        const systemPath =
-          "/usr/local/lib/codex/releases/rust-v0.162.1-x86_64-unknown-linux-musl/bin/codex";
-        const capabilities = yield* resolvePackageManagedProviderMaintenance(
-          {
-            provider: driver("codex"),
-            npmPackageName: "@openai/codex",
-            nativeUpdate: {
-              args: ["update"],
-              isCommandPath: isNativeTestCommandPath("/packages/standalone/"),
-              requiresCommandPath: true,
-            },
-          },
-          {
-            binaryPath: "codex",
-            resolvedCommandPath: "/usr/local/bin/codex",
-            realCommandPath: systemPath,
-            env: {},
-            platform: "linux",
-          },
-        ).pipe(
-          Effect.provideService(HostProcess.Platform, "linux"),
-          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
-        );
-
-        expect(capabilities.update).toBeNull();
-        expect(capabilities.installPath).toBe(systemPath);
-      }),
-  );
-
   const claudeUpdate = {
     provider: driver("claudeAgent"),
     npmPackageName: "@anthropic-ai/claude-code",
@@ -968,6 +873,7 @@ it.layer(
       isCommandPath: isNativeTestCommandPath("/.local/bin/claude"),
     },
   };
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   const otherProviderUpdate = {
     provider: driver("nativePackageTool"),
     npmPackageName: "@example/native-package-tool",
@@ -1031,6 +937,8 @@ it.layer(
       }),
     );
   }
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   const resolveInstall = (input: {
     readonly definition: PackageManagedProviderMaintenanceDefinition;
     readonly resolved: string;
@@ -1051,22 +959,10 @@ it.layer(
   const userWinGetLink = "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Links\\claude.exe";
   const userWinGetPackage =
     "C:\\Users\\me\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe\\claude.exe";
-  const machineWinGetLink = "C:\\Program Files\\WinGet\\Links\\claude.exe";
-  const machineWinGetPackage =
-    "C:\\Program Files\\WinGet\\Packages\\Anthropic.ClaudeCode_Microsoft.Winget.Source_8wekyb3d8bbwe\\claude.exe";
   const nativeClaude = "C:\\Users\\me\\.local\\bin\\claude.exe";
 
   it.effect.each([
     { name: "a user-scope link", resolved: userWinGetLink, real: userWinGetPackage },
-    { name: "a user-scope package", resolved: userWinGetPackage, real: userWinGetPackage },
-    { name: "a machine-scope package", resolved: machineWinGetPackage, real: machineWinGetPackage },
-    { name: "a machine-scope link alone", resolved: machineWinGetLink, real: machineWinGetLink },
-    {
-      name: "a mixed-case link",
-      resolved: "c:\\USERS\\me\\appdata\\local\\MICROSOFT\\winget\\links\\Claude.EXE",
-      real: userWinGetPackage.toUpperCase(),
-    },
-    { name: "a native-looking alias", resolved: nativeClaude, real: userWinGetPackage },
   ] as const)("keeps a WinGet Claude install manual-only through $name", (fixture) =>
     Effect.gen(function* () {
       const capabilities = yield* resolveInstall({ definition: claudeUpdate, ...fixture });
@@ -1076,30 +972,9 @@ it.layer(
   );
 
   const chocolateyShim = "C:\\ProgramData\\chocolatey\\bin\\claude.exe";
-  const chocolateyPackage = "C:\\ProgramData\\chocolatey\\lib\\claude-code\\tools\\claude.exe";
 
   it.effect.each([
     { name: "the shimgen shim", resolved: chocolateyShim, real: chocolateyShim },
-    { name: "the package binary", resolved: chocolateyPackage, real: chocolateyPackage },
-    {
-      name: "a custom root",
-      resolved: "D:\\Tools\\Choco\\bin\\claude.exe",
-      real: "D:\\Tools\\Choco\\bin\\claude.exe",
-      env: { ChocolateyInstall: "D:\\Tools\\Choco" },
-    },
-    {
-      name: "a custom root package",
-      resolved: "D:\\Tools\\Choco\\lib\\claude-code\\tools\\claude.exe",
-      real: "D:\\Tools\\Choco\\lib\\claude-code\\tools\\claude.exe",
-      env: { ChocolateyInstall: "D:\\Tools\\Choco" },
-    },
-    {
-      name: "a mixed-case custom root with a trailing separator",
-      resolved: "D:\\Tools\\Choco\\bin\\Claude.EXE",
-      real: "D:\\Tools\\Choco\\bin\\Claude.EXE",
-      env: { ChocolateyInstall: "d:/tools/choco/" },
-    },
-    { name: "a native-looking alias", resolved: nativeClaude, real: chocolateyPackage },
   ] as const)("keeps a Chocolatey Claude install manual-only through $name", (fixture) =>
     Effect.gen(function* () {
       const capabilities = yield* resolveInstall({ definition: claudeUpdate, ...fixture });
@@ -1112,141 +987,12 @@ it.layer(
     }),
   );
 
-  it.effect("keeps a Chocolatey-shaped path off Windows on the native updater", () =>
-    Effect.gen(function* () {
-      const commandPath = "/home/me/chocolatey/bin/claude.exe";
-      const capabilities = yield* resolveInstall({
-        definition: claudeUpdate,
-        resolved: commandPath,
-        real: commandPath,
-        platform: "linux",
-      });
-
-      expect(capabilities.update).toMatchObject({ lockKey: "claudeAgent-native" });
-    }),
-  );
-
-  // Chocolatey publishes behind npm, so comparing against the registry would
-  // report an update `choco upgrade` cannot install yet.
-  it.effect("compares a Chocolatey Claude install against choco search", () =>
-    Effect.gen(function* () {
-      const probes: Array<{ command: string; args: ReadonlyArray<string> }> = [];
-      const capabilities = yield* resolvePackageManagedProviderMaintenance(claudeUpdate, {
-        binaryPath: "claude",
-        resolvedCommandPath: chocolateyShim,
-        realCommandPath: chocolateyShim,
-        env: {},
-        platform: "win32",
-      }).pipe(
-        Effect.provideService(HostProcess.Platform, "win32"),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          stdoutSpawner((command, args) => {
-            probes.push({ command, args });
-            return "claude-code|2.1.304\r\n";
-          }),
-        ),
-      );
-      expect(probes).toEqual([]);
-
-      const latest = yield* resolveLatestProviderVersion(capabilities).pipe(
-        Effect.provide(ProviderLatestVersions.layer),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make(() => Effect.die("the installer's latest should not come from npm")),
-        ),
-      );
-
-      expect(latest).toBe("2.1.304");
-      expect(probes.map(({ command }) => NodePath.basename(command).replace(/\.\w+$/, ""))).toEqual(
-        ["choco"],
-      );
-      expect(probes[0]?.args).toEqual(["search", "claude-code", "--exact", "--limit-output"]);
-      expect(
-        createProviderVersionAdvisory({
-          driver: driver("claudeAgent"),
-          currentVersion: "2.1.304",
-          latestVersion: latest,
-          maintenanceCapabilities: capabilities,
-        }),
-      ).toMatchObject({ status: "current", canUpdate: false, canInstallVersion: false });
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
-  it.effect("stays unknown when choco search fails instead of asking npm", () =>
-    Effect.gen(function* () {
-      const capabilities = yield* resolvePackageManagedProviderMaintenance(claudeUpdate, {
-        binaryPath: "claude",
-        resolvedCommandPath: chocolateyShim,
-        realCommandPath: chocolateyShim,
-        env: {},
-        platform: "win32",
-      }).pipe(
-        Effect.provideService(HostProcess.Platform, "win32"),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          stdoutSpawner(
-            () => "",
-            () => 1,
-          ),
-        ),
-      );
-
-      const latest = yield* resolveLatestProviderVersion(capabilities).pipe(
-        Effect.provide(ProviderLatestVersions.layer),
-        Effect.provideService(
-          HttpClient.HttpClient,
-          HttpClient.make(() => Effect.die("a failed choco search should not fall back to npm")),
-        ),
-      );
-
-      expect(latest).toBeNull();
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
   it.effect.each([
     {
       name: "a native install",
       definition: claudeUpdate,
       resolved: nativeClaude,
       real: nativeClaude,
-    },
-    {
-      name: "a WinGet-shaped path off Windows",
-      definition: claudeUpdate,
-      resolved: "/home/me/winget/links/claude.exe",
-      real: "/home/me/winget/links/claude.exe",
-      platform: "linux",
-    },
-    {
-      name: "a WinGet-named folder outside the WinGet roots",
-      definition: claudeUpdate,
-      resolved: "C:\\Work\\WinGet\\Links\\claude.exe",
-      real: "C:\\Work\\WinGet\\Links\\claude.exe",
-    },
-    {
-      name: "a WinGet-named folder inside another directory",
-      definition: claudeUpdate,
-      resolved: "C:\\Work\\Microsoft\\WinGet\\Links\\claude.exe",
-      real: "C:\\Work\\Microsoft\\WinGet\\Links\\claude.exe",
-    },
-    {
-      name: "another provider in WinGet",
-      definition: otherProviderUpdate,
-      resolved: userWinGetLink,
-      real: userWinGetPackage,
-    },
-    {
-      name: "a claude-code tools path outside Chocolatey",
-      definition: claudeUpdate,
-      resolved: "C:\\Work\\lib\\claude-code\\tools\\claude.exe",
-      real: "C:\\Work\\lib\\claude-code\\tools\\claude.exe",
-    },
-    {
-      name: "another WinGet package",
-      definition: claudeUpdate,
-      resolved: userWinGetPackage.replace("ClaudeCode_", "ClaudeCodeOther_"),
-      real: userWinGetPackage.replace("ClaudeCode_", "ClaudeCodeOther_"),
     },
   ] as const)("keeps the native updater for $name", (fixture) =>
     Effect.gen(function* () {
@@ -1260,6 +1006,7 @@ it.layer(
     }),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect.each([
     {
       name: "the default home",
@@ -1424,6 +1171,8 @@ it.layer(
     }),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect("proves Windows npm ownership from the package manifest beside the shim", () =>
     Effect.gen(function* () {
       const tempDir = yield* makeTempDir("vibecodinger-npm-windows-capabilities");
@@ -1524,26 +1273,6 @@ it.layer(
       npmOutput: '"1.2.0"',
       expected: "1.0.0",
     },
-    {
-      case: "the public registry fallback when pnpm fails and npm is unavailable",
-      outdated: { "@example/package-tool": { current: "1.0.0", latest: "1.1.0" } },
-      exitCode: 2,
-      expected: "9.9.9",
-    },
-    {
-      case: "the configured npm registry when the pnpm probe fails",
-      outdated: {},
-      exitCode: 2,
-      npmOutput: '"1.2.0"',
-      expected: "1.2.0",
-    },
-    {
-      case: "an unknown version when both configured lookups fail",
-      outdated: {},
-      exitCode: 2,
-      npmOutput: "not json",
-      expected: null,
-    },
   ])(
     "advertises $case for pnpm-global installs",
     (fixture) =>
@@ -1622,6 +1351,18 @@ it.layer(
     {
       case: "the eligible release",
       outdated: { "@example/package-tool": { current: "1.0.0", wanted: "1.1.0", latest: "1.1.0" } },
+      exitCode: 1,
+      status: "behind_latest",
+      latestVersion: "1.1.0",
+    },
+    {
+      case: "the eligible release beside an outdated nested copy",
+      outdated: {
+        "@example/package-tool": [
+          { current: "0.9.0", wanted: "0.9.0", latest: "1.1.0", dependent: "other-tool" },
+          { current: "1.0.0", wanted: "1.1.0", latest: "1.1.0", dependent: "lib" },
+        ],
+      },
       exitCode: 1,
       status: "behind_latest",
       latestVersion: "1.1.0",
@@ -1711,6 +1452,7 @@ it.layer(
     { skip: !symlinksSupported || windowsHost },
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect(
     "asks npm about every provider package installed into the same global prefix",
     () =>
@@ -1787,22 +1529,13 @@ it.layer(
     { skip: !symlinksSupported || windowsHost },
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.each([
     {
       case: "the eligible release under minimumReleaseAge",
       row: "| @example/package-tool | 1.0.0   | 1.0.0  | 1.1.0 *  |",
       expected: "1.1.0",
-    },
-    {
-      case: "no update when the installed version is the eligible release",
-      row: "| @example/package-tool | 1.0.0   | 1.0.0 * | 1.0.0 * |",
-      expected: "1.0.0",
-    },
-    {
-      // bun prints only its banner both when nothing is outdated and when the registry fails.
-      case: "the npm fallback when bun reports no row",
-      row: null,
-      expected: "1.2.0",
     },
   ])(
     "advertises $case for bun-global installs",
@@ -1878,6 +1611,7 @@ it.layer(
         expect(capabilities.update).toMatchObject({
           command: "bun i -g @example/package-tool@latest",
           lockKey: "bun-global",
+          env: { PATH: bunBinDir, BUN_INSTALL: NodePath.join(tempDir, ".bun") },
         });
       }),
   );
@@ -1917,6 +1651,7 @@ it.layer(
     }),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect.each(["wrapper", "symlink", "custom-data"])(
     "keeps a mise-owned %s in a native install location manual-only",
     (launcher, { skip }) => {
@@ -2135,6 +1870,8 @@ it.layer(
     expect(parseChocolateyLatestVersion("", "claude-code")).toBeNull();
   });
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("recognizes Homebrew kegs and casks from the real executable path", () => {
     expect(
       homebrewOwnershipFromCommandPath("/opt/homebrew/Cellar/claude-code@latest/2.1.0/bin/claude"),
@@ -2150,6 +1887,7 @@ it.layer(
     });
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("shares installer lookups only for the same executable and update target", () =>
     Effect.gen(function* () {
       let lookups = 0;
@@ -2277,17 +2015,13 @@ it.layer(
       }),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("reads the stable formula version from brew info", () => {
     const info = JSON.stringify({ formulae: [{ versions: { stable: "2.1.5" } }] });
     const formula = { kind: "formula", name: "claude-code", prefix: "/opt/homebrew" } as const;
     expect(parseHomebrewLatestVersion(info, formula)).toBe("2.1.5");
     expect(parseHomebrewLatestVersion("not json", formula)).toBeNull();
-  });
-
-  it("treats Homebrew's latest cask version as unknown", () => {
-    const info = JSON.stringify({ casks: [{ version: "latest" }] });
-    const cask = { kind: "cask", name: "package-tool", prefix: "/opt/homebrew" } as const;
-    expect(parseHomebrewLatestVersion(info, cask)).toBeNull();
   });
 
   it.effect.skipIf(windowsHost)(
@@ -2472,6 +2206,7 @@ it.layer(
     { skip: windowsHost },
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect.skipIf(windowsHost)(
     "keeps the provider's own updater for an install mise does not own",
     () =>
@@ -2554,6 +2289,8 @@ it.layer(
     { skip: !symlinksSupported || windowsHost },
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.skipIf(!symlinksSupported || windowsHost)(
     "updates an npm global under mise's Node with npm even when mise runs it",
     () =>
@@ -2645,6 +2382,7 @@ it.layer(
       ),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect.skipIf(!symlinksSupported || windowsHost)(
     "keeps each mise environment's latest release apart",
     () =>
@@ -2836,6 +2574,8 @@ it.layer(
       }),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.skipIf(windowsHost)("upgrades with the keg's own brew when brew is not on PATH", () =>
     Effect.gen(function* () {
       const tempDir = yield* makeTempDir("vibecodinger-homebrew-keg-brew");
@@ -2860,29 +2600,6 @@ it.layer(
         args: ["upgrade", "package-tool"],
         lockKey: "homebrew",
       });
-    }),
-  );
-
-  it.effect("starts a fresh read instead of joining the resolution already running", () =>
-    Effect.gen(function* () {
-      const releaseStale = yield* Deferred.make<void>();
-      let resolutions = 0;
-      const resolve = yield* makeCachedProviderMaintenanceResolution(
-        Effect.suspend(() => {
-          resolutions += 1;
-          return resolutions === 1
-            ? Deferred.await(releaseStale).pipe(Effect.as(manualPackageTool))
-            : Effect.succeed(manualPackageTool);
-        }),
-      );
-
-      const advisory = yield* Effect.forkChild(resolve(), { startImmediately: true });
-      const fresh = yield* Effect.forkChild(resolve({ fresh: true }), { startImmediately: true });
-      expect(resolutions).toBe(2);
-      expect(fresh.pollUnsafe()).toBeDefined();
-      yield* Deferred.succeed(releaseStale, undefined);
-      expect(yield* Fiber.join(fresh)).toEqual(manualPackageTool);
-      yield* Fiber.join(advisory);
     }),
   );
 

@@ -1,16 +1,11 @@
 import { assert, describe, it } from "@effect/vitest";
-import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
-import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Path from "effect/Path";
-import * as SqlClient from "effect/sql/SqlClient";
 import { SqlError, classifySqliteError } from "effect/sql/SqlError";
 
 import { toPersistenceSqlError } from "../persistence/Errors.ts";
 import { userFacingDispatchErrorMessage } from "./UserFacingErrors.ts";
 
 describe("userFacingDispatchErrorMessage", () => {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("explains a real database open failure through dispatch and persistence wrappers", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -71,6 +66,8 @@ describe("userFacingDispatchErrorMessage", () => {
     }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("keeps unknown SQL failures contextual without exposing driver text or parameters", () => {
     const cause = Object.assign(new Error("private-query-data"), { errcode: 1 });
     const error = new SqlError({ reason: classifySqliteError(cause) });

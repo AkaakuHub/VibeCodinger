@@ -76,11 +76,26 @@ export function deniedBy(
   return policy.document?.limits?.[capability] === false ? policy.document.organization : undefined;
 }
 
+/** Links were once a setting; a policy that locked it off still switches them off. */
+const withRetiredLinksSetting = (document: ManagedPolicyDocument): ManagedPolicyDocument => {
+  const retired = document.settings?.linkedEnvironmentsEnabled;
+  if (retired === undefined) return document;
+  const { linkedEnvironmentsEnabled: _retired, ...settings } = document.settings ?? {};
+  return {
+    ...document,
+    settings,
+    ...(retired.locked && retired.value === false
+      ? { limits: { linkedEnvironments: false, ...document.limits } }
+      : {}),
+  };
+};
+
 /** Build the service from a decoded document; fails when the document cannot be enforced. */
 export const fromDocument = Effect.fn("ManagedPolicy.fromDocument")(function* (
   path: string,
-  document: ManagedPolicyDocument | undefined,
+  input: ManagedPolicyDocument | undefined,
 ) {
+  const document = input === undefined ? undefined : withRetiredLinksSetting(input);
   if (document === undefined) {
     return ManagedPolicy.of({
       path,
@@ -136,6 +151,11 @@ function summarizeLimits(
     webhookTasks,
     browserCookieImport,
     previewTunnel,
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+    worktreeLayoutCommands,
+    linkedEnvironments,
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     providers,
     updates,
   } = document.limits ?? {};
@@ -147,6 +167,11 @@ function summarizeLimits(
     ...(webhookTasks === undefined ? {} : { webhookTasks }),
     ...(browserCookieImport === undefined ? {} : { browserCookieImport }),
     ...(previewTunnel === undefined ? {} : { previewTunnel }),
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+    ...(worktreeLayoutCommands === undefined ? {} : { worktreeLayoutCommands }),
+    ...(linkedEnvironments === undefined ? {} : { linkedEnvironments }),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     ...(providers?.allowedDrivers === undefined && Object.keys(lockedInstanceFields).length === 0
       ? {}
       : {
@@ -185,10 +210,10 @@ const make = Effect.gen(function* () {
   const policy = yield* Option.match(devPath, {
     onSome: load,
     onNone: () =>
-      readManagedPolicy(
-        platform,
-        ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
-      ).pipe(
+      readManagedPolicy(platform, [
+        ...ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
+        "grok",
+      ]).pipe(
         Effect.flatMap((found) =>
           fromDocument(found?.source ?? managedPolicyPath(platform), found?.document),
         ),

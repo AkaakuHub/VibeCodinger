@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises Node HTTP and filesystem boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises Node HTTP and filesystem boundaries.
 import * as NodeHttp from "node:http";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -22,7 +22,7 @@ import { FetchHttpClient } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command, CliError } from "effect/cli";
+import { Command } from "effect/cli";
 
 import { cli } from "../binCli.ts";
 import {
@@ -38,17 +38,17 @@ import {
   type PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
-import {
-  DevServerNotProxiableError,
-  resolveTailscaleLocalTarget,
-  ServePortOccupiedError,
-  TailscaleServeTargetRefusedError,
-} from "./pair.ts";
+import { ServePortOccupiedError } from "./pair.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { buildPairingAppLink } from "@vibecodinger/shared/remote";
 
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
+const layerCliRuntime = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+);
 
 const baseState = {
   version: 1,
@@ -57,27 +57,6 @@ const baseState = {
   origin: "http://127.0.0.1:3773",
   startedAt: "2026-06-20T00:00:00.000Z",
 } as const satisfies PersistedServerRuntimeState;
-
-describe("pair tailscale local target", () => {
-  it("proxies the dev web port for dev servers", () => {
-    expect(resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://localhost:5733/" })).toEqual(
-      { localPort: 5_733 },
-    );
-    // tailscale serve defaults to loopback, so non-loopback dev servers need an explicit target.
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://192.168.1.10:5733/" }),
-    ).toEqual({ localPort: 5_733, localHost: "192.168.1.10" });
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://[fd7a:115c::1]:5733/" }),
-    ).toEqual({ localPort: 5_733, localHost: "[fd7a:115c::1]" });
-  });
-
-  it("rejects HTTPS dev URLs, which tailscale serve cannot proxy", () => {
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "https://localhost:5733/" }),
-    ).toBeInstanceOf(DevServerNotProxiableError);
-  });
-});
 
 const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
 
@@ -155,6 +134,10 @@ describe("vibecodinger pair", () => {
               return ChildProcessSpawner.makeHandle({
                 pid: ChildProcessSpawner.ProcessId(1),
                 exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                exitStatus: Effect.succeed({
+                  _tag: "Exited",
+                  code: ChildProcessSpawner.ExitCode(0),
+                }),
                 isRunning: Effect.succeed(false),
                 kill: () => Effect.void,
                 unref: Effect.succeed(Effect.void),
@@ -240,6 +223,12 @@ describe("vibecodinger pair", () => {
                       args[0] === "serve" && args[1] !== "status" ? 1 : 0,
                     ),
                   ),
+                  exitStatus: Effect.succeed({
+                    _tag: "Exited",
+                    code: ChildProcessSpawner.ExitCode(
+                      args[0] === "serve" && args[1] !== "status" ? 1 : 0,
+                    ),
+                  }),
                   isRunning: Effect.succeed(false),
                   kill: () => Effect.void,
                   unref: Effect.succeed(Effect.void),
@@ -343,6 +332,7 @@ describe("vibecodinger pair", () => {
     ),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect("pairs through the recorded dev web URL for dev servers", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
@@ -366,6 +356,8 @@ describe("vibecodinger pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect("refuses --tailscale before turning on Serve when the policy keeps clients local", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
@@ -552,6 +544,10 @@ describe("vibecodinger pair", () => {
             ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(1),
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1)),
+              exitStatus: Effect.succeed({
+                _tag: "Exited",
+                code: ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1),
+              }),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               unref: Effect.succeed(Effect.void),
@@ -578,6 +574,7 @@ describe("vibecodinger pair", () => {
       }),
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   // regression: #35517 - the macOS Tailscale apps refuse Serve targets other than
   // localhost, 127.0.0.1 and ::1, so a specific bind needs an explanation.
@@ -720,6 +717,8 @@ describe("vibecodinger pair", () => {
       assert.notInclude(String(error), "by hand to see why");
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });
 
 describe("auth session revoke", () => {
@@ -906,6 +905,7 @@ describe("auth scope options", () => {
         assert.deepEqual(listed[0]?.scopes, issued.scopes);
       }),
   );
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it.effect.each(
     [["pair"], ["auth", "pairing", "create"], ["auth", "session", "issue"]].map((command) => ({
@@ -945,6 +945,16 @@ describe("auth pairing create --base-url", () => {
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-cli-base-url-test-"),
         );
         const error = yield* runCli([
+=======
+});
+
+describe("auth pairing create --base-url", () => {
+  it.effect.each(["http://192.168.1.5:3773"])("prints a pair URL for %s", (baseUrl) =>
+    Effect.gen(function* () {
+      const baseDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-cli-base-url-test-"));
+      const output = yield* captureStdout(
+        runCli([
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
           "auth",
           "pairing",
           "create",
@@ -952,6 +962,7 @@ describe("auth pairing create --base-url", () => {
           baseDir,
           "--base-url",
           baseUrl,
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
         ]).pipe(Effect.provide(layerCliRuntime), Effect.flip);
 
         if (!CliError.isCliError(error) || error._tag !== "ShowHelp") {
@@ -1027,16 +1038,17 @@ describe("scripted auth output", () => {
           yield* runCli([...command, "--base-dir", baseDir]);
           return yield* TestConsole.logLines;
         }),
+=======
+          "--json",
+        ]),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       );
+      const issued = JSON.parse(output) as {
+        readonly credential: string;
+        readonly pairUrl: string;
+      };
 
-      assert.isFalse(NodeFS.existsSync(abandoned));
-      assert.lengthOf(lines, 1);
-      const output = String(lines[0]);
-      if (command.includes("--json")) {
-        assert.deepEqual(JSON.parse(output), []);
-      } else {
-        assert.match(output.trim(), /^[\w-]+\.[\w-]+/);
-      }
+      assert.equal(issued.pairUrl, `${new URL(baseUrl).origin}/pair#token=${issued.credential}`);
     }),
   );
 });

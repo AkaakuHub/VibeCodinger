@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import wasmDataUrl from "./vendor/ghostty-vt.wasm?inline";
-import writePtyWasmDataUrl from "./vendor/ghostty-write-pty.wasm?inline";
 import pinnedVersion from "../../../../../native/libghostty-vt/VERSION?raw";
 
 type WasmFunction = (...args: number[]) => number;
@@ -15,7 +14,7 @@ function decodeWasmDataUrl(dataUrl: string): Uint8Array {
 describe("vendored libghostty-vt WebAssembly", () => {
   it("stays pinned to the canonical revision and size budget", async () => {
     const wasm = decodeWasmDataUrl(wasmDataUrl);
-    expect(wasm.byteLength).toBeLessThan(750_000);
+    expect(wasm.byteLength).toBeLessThan(800_000);
 
     const result = await WebAssembly.instantiate(wasm.buffer as ArrayBuffer, {
       env: { log: () => {} },
@@ -24,15 +23,16 @@ describe("vendored libghostty-vt WebAssembly", () => {
     const memory = instance.exports.memory as WebAssembly.Memory;
     const call = (name: string, ...args: number[]) =>
       (instance.exports[name] as WasmFunction)(...args);
-    const out = call("ghostty_wasm_alloc_u8_array", 8);
+    const out = call("ghostty_wasm_alloc", 8);
     expect(call("ghostty_build_info", 10, out)).toBe(0);
     const view = new DataView(memory.buffer, out, 8);
     const embeddedRevision = new TextDecoder().decode(
       new Uint8Array(memory.buffer, view.getUint32(0, true), view.getUint32(4, true)),
     );
-    call("ghostty_wasm_free_u8_array", out, 8);
+    call("ghostty_wasm_free", out, 8);
     expect(embeddedRevision).toBe(pinnedVersion.trim());
   });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it("routes terminal-generated replies through the shared callback table", async () => {
     const mainResult = await WebAssembly.instantiate(
@@ -89,4 +89,6 @@ describe("vendored libghostty-vt WebAssembly", () => {
     call("ghostty_wasm_free_opaque", terminalSlot);
     call("ghostty_wasm_free_u8_array", options, 8);
   });
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

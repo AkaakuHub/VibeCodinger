@@ -2,10 +2,18 @@ import { doctorCommand } from "./cli/doctor.ts";
 import { policyCommand } from "./cli/policy.ts";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 import { Command } from "effect/cli";
+=======
+import * as References from "effect/References";
+import * as Runtime from "effect/Runtime";
+import { Argument, Command } from "effect/cli";
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 import * as CliError from "effect/cli/CliError";
 
 import * as NetService from "@vibecodinger/shared/Net";
@@ -42,7 +50,12 @@ import { traceCommand } from "./cli/trace.ts";
 import { triageCommand } from "./cli/triage.ts";
 import { statusCommand, upCommand } from "./cli/up.ts";
 
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
+const layerCliRuntime = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+);
 
 export const makeCli = () =>
   Command.make("vibecodinger", { ...sharedServerCommandFlags }).pipe(
@@ -118,6 +131,12 @@ export function runCli() {
     ),
     Effect.scoped,
     Effect.provide(layerCliRuntime),
-    NodeRuntime.runMain,
+    // runMain reports a fatal error with console.log, which corrupts `--json` output on stdout.
+    Effect.tapCause((cause) =>
+      Cause.hasInterruptsOnly(cause) || !Runtime.getErrorReported(Cause.squash(cause))
+        ? Effect.void
+        : Effect.logError(cause).pipe(Effect.provideService(References.LogToStderr, true)),
+    ),
+    NodeRuntime.runMain({ disableErrorReporting: true }),
   );
 }

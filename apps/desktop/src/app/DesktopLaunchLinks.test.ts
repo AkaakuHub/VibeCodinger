@@ -1,4 +1,9 @@
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/desktop/src/app/DesktopLaunchLinks.test.ts
 // @effect-diagnostics nodeBuiltinImport:off globalFetchInEffect:off - Hosted handoff test uses a real localhost listener without an OpenAI account.
+=======
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Hosted handoff test uses a real localhost listener without an OpenAI account.
+import * as NodeFS from "node:fs";
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/desktop/src/app/DesktopClerk.test.ts
 import * as NodeHttp from "node:http";
 import * as NodePathLayer from "@effect/platform-node/NodePath";
 import { codexAuthHandoffUrl, readCodexAuthDelivery } from "@vibecodinger/shared/codexAuthHandoff";
@@ -36,6 +41,7 @@ const layerDesktopLaunchLinks = (
     openExternal: () => Effect.succeed(true),
     openSystemSettings: () => Effect.succeed(false),
     copyText: () => Effect.void,
+    showItemInFolder: () => Effect.void,
   },
   listeners = new Map<string, (...args: unknown[]) => void>(),
 ) => {
@@ -96,12 +102,15 @@ describe("DesktopLaunchLinks", () => {
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/desktop/src/app/DesktopClerk.test.ts
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
@@ -220,8 +229,13 @@ describe("DesktopLaunchLinks", () => {
     );
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/desktop/src/app/DesktopLaunchLinks.test.ts
   it.effect.each(["darwin", "win32", "linux"] as const)(
     "quits a second launch before initializing the application runtime on %s",
+=======
+  it.effect.each(["darwin"] as const)(
+    "quits a second launch before initializing Clerk or the application runtime on %s",
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/desktop/src/app/DesktopClerk.test.ts
     (platform) =>
       Effect.gen(function* () {
         requestSingleInstanceLockMock.mockReturnValueOnce(false);
@@ -338,6 +352,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
           }),
         openSystemSettings: () => Effect.succeed(false),
         copyText: () => Effect.void,
+        showItemInFolder: () => Effect.void,
       });
       const listeners = new Map<string, (...args: unknown[]) => void>();
       const electronApp = {

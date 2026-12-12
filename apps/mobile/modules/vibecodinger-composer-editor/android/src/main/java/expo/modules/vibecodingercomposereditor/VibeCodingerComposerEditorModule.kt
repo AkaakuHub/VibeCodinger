@@ -16,20 +16,33 @@ internal object VibeCodingerComposerClipboard {
   // Clipboard bridges can echo our text back without its HTML context metadata.
   private var copiedContext: Pair<String, String>? = null
 
-  @Synchronized
-  fun write(context: Context, text: String, fragment: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+  private val htmlOpenTagRegex = Regex("<html(?=[\\s>])", RegexOption.IGNORE_CASE)
+  private val htmlFragmentAttrRegex =
+    Regex(
+      """^(?:\s*<!DOCTYPE[^>]*>)?\s*<(?:html|div|pre)\b[^>]*""" +
+        """\bdata-t3-context-fragment=(?:"[^"]+"|'[^']+')""",
+      RegexOption.IGNORE_CASE
+    )
+
+  private fun hasContextFragmentAttribute(html: String): Boolean =
+    htmlFragmentAttrRegex.containsMatchIn(html)
+
+  private fun filterFragment(text: String, fragment: String): Pair<String, String>? {
     val payload = try {
       JSONObject(fragment)
     } catch (_: Exception) {
       null
     }
     val records = payload?.optJSONArray("records")
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerComposerEditorModule.kt
     if (payload == null || records == null) {
       copiedContext = null
       clipboard.setPrimaryClip(ClipData.newPlainText("VibeCodinger", text))
       return
     }
+=======
+    if (payload == null || records == null) return null
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt
     val all = (0 until records.length()).map { records.getJSONObject(it) }
     val selected = all.filter { text.contains("/${it.optString("contextId")})") }.toMutableList()
     val screenshots = selected.map { it.optString("screenshotContextId") }.toSet()
@@ -39,6 +52,7 @@ internal object VibeCodingerComposerClipboard {
           !selected.contains(it)
       }
     )
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerComposerEditorModule.kt
     payload.put("records", JSONArray(selected))
     val serialized = payload.toString()
     val encoded = java.net.URLEncoder.encode(serialized, "UTF-8").replace("+", "%20")
@@ -56,7 +70,73 @@ internal object VibeCodingerComposerClipboard {
           text,
           "<pre data-vibecodinger-context-fragment=\"$encoded\">$escaped</pre>"
         )
+=======
+    return if (selected.isEmpty()) {
+      null
+    } else {
+      payload.put("records", JSONArray(selected))
+      val serialized = payload.toString()
+      val encoded = java.net.URLEncoder.encode(serialized, "UTF-8").replace("+", "%20")
+      serialized to encoded
+    }
+  }
+
+  private fun htmlWithFragment(existingHtml: String?, text: String, encoded: String): String =
+    when {
+      existingHtml.isNullOrEmpty() -> {
+        val escaped = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        "<pre data-t3-context-fragment=\"$encoded\">$escaped</pre>"
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt
       }
+      hasContextFragmentAttribute(existingHtml) -> existingHtml
+      else -> {
+        val match = htmlOpenTagRegex.find(existingHtml)
+        if (match != null) {
+          existingHtml.replaceRange(
+            match.range,
+            "${match.value} data-t3-context-fragment=\"$encoded\""
+          )
+        } else {
+          "<div data-t3-context-fragment=\"$encoded\">$existingHtml</div>"
+        }
+      }
+    }
+
+  @Synchronized
+  fun write(context: Context, text: String, fragment: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val filtered = filterFragment(text, fragment)
+    if (filtered == null) {
+      copiedContext = null
+      clipboard.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
+      return
+    }
+    val (serialized, encoded) = filtered
+    copiedContext = text to serialized
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "T3 Code",
+        text,
+        htmlWithFragment(null, text, encoded)
+      )
+    )
+  }
+
+  @Synchronized
+  fun attach(context: Context, text: String, fragment: String, expectedText: String? = null) {
+    val filtered = filterFragment(text, fragment) ?: return
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    val clip = clipboard.primaryClip
+    val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
+    if (item?.text?.toString() != (expectedText ?: text)) return
+    val (serialized, encoded) = filtered
+    copiedContext = text to serialized
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "T3 Code",
+        text,
+        htmlWithFragment(item.htmlText, text, encoded)
+      )
     )
   }
 
@@ -75,7 +155,7 @@ internal object VibeCodingerComposerClipboard {
       "text" to text,
       "html" to html,
       "fragment" to
-        if (!html.contains("data-t3-context-fragment=")) copied?.second.orEmpty() else ""
+        if (!hasContextFragmentAttribute(html)) copied?.second.orEmpty() else ""
     )
   }
 }
@@ -89,8 +169,26 @@ class VibeCodingerComposerEditorModule : Module() {
       VibeCodingerComposerClipboard.write(requireNotNull(appContext.reactContext), text, fragment)
     }
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerComposerEditorModule.kt
     View(VibeCodingerComposerEditorView::class) {
       Prop("controlledDocumentJson") { view: VibeCodingerComposerEditorView, documentJson: String ->
+=======
+    AsyncFunction("attachContextClipboard") {
+        text: String,
+        fragment: String,
+        expectedText: String?
+      ->
+      T3ComposerClipboard.attach(
+        requireNotNull(appContext.reactContext),
+        text,
+        fragment,
+        expectedText
+      )
+    }
+
+    View(T3ComposerEditorView::class) {
+      Prop("controlledDocumentJson") { view: T3ComposerEditorView, documentJson: String ->
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt
         view.setControlledDocumentJson(documentJson)
       }
       Prop("themeJson") { view: VibeCodingerComposerEditorView, themeJson: String ->
@@ -102,7 +200,14 @@ class VibeCodingerComposerEditorModule : Module() {
       Prop("placeholder") { view: VibeCodingerComposerEditorView, placeholder: String ->
         view.setPlaceholder(placeholder)
       }
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerComposerEditorModule.kt
       Prop("fontFamily") { view: VibeCodingerComposerEditorView, fontFamily: String ->
+=======
+      Prop("placeholderHint") { view: T3ComposerEditorView, placeholderHint: String ->
+        view.setPlaceholderHint(placeholderHint)
+      }
+      Prop("fontFamily") { view: T3ComposerEditorView, fontFamily: String ->
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ComposerEditorModule.kt
         view.setFontFamily(fontFamily)
       }
       Prop("fontSize") { view: VibeCodingerComposerEditorView, fontSize: Double ->

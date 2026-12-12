@@ -1,11 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- this test substitutes real stalled children for selected probes.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@vibecodinger/contracts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import type { PtyExitEvent, PtyProcess } from "@vibecodinger/shared/PtyAdapter";
+import { type PtyExitEvent, type PtyProcess } from "@vibecodinger/shared/PtyAdapter";
 import { SpawnExecutableResolution } from "@vibecodinger/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -41,6 +39,7 @@ function fakePtyProcess(): PtyProcess {
 }
 
 it.layer(services, { excludeTestServices: true })("terminal startup deadlines", (it) => {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "starts local fallbacks while concurrent shell probes time out",
     () =>
@@ -99,6 +98,8 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it.effect.each([
     { name: "reports a timeout when no shell resolves", stalled: "lookup", fallback: false },
     { name: "starts a fallback shell after a lookup stalls", stalled: "lookup", fallback: true },

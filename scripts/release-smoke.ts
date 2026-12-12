@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- copies the repo to a temp dir and runs release commands with execFileSync
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -18,12 +18,30 @@ const workspaceFiles = [
   "apps/desktop/package.json",
   "apps/web/package.json",
   "apps/mobile/package.json",
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   "apps/mobile/modules/vibecodinger-highlights/package.json",
   "apps/mobile/modules/vibecodinger-source-text/package.json",
   "apps/mobile/modules/vibecodinger-review-diff/package.json",
   "apps/mobile/modules/vibecodinger-terminal/package.json",
+=======
+  "apps/mobile/modules/t3-highlights/package.json",
+  "apps/mobile/modules/t3-source-text/package.json",
+  "apps/mobile/modules/t3-review-diff/package.json",
+  "apps/mobile/modules/t3-terminal/package.json",
+  "apps/mobile-nitro/package.json",
+  "apps/mobile-nitro/Modules/T3Clerk/package.json",
+  "apps/mobile-nitro/Modules/T3Highlights/package.json",
+  "apps/mobile-nitro/Modules/T3Markdown/package.json",
+  "apps/mobile-nitro/Modules/T3Platform/package.json",
+  "apps/mobile-nitro/Modules/T3ReviewDiff/package.json",
+  "apps/mobile-nitro/Modules/T3Terminal/package.json",
+  "apps/mobile-nitro/Modules/T3UIKit/package.json",
+  "apps/mobile-nitro/Modules/T3Voice/package.json",
+  "apps/docs/package.json",
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   "apps/marketing/package.json",
   "oxlint-plugin-vibecodinger/package.json",
+  "packages/audio-cpp/package.json",
   "packages/client-runtime/package.json",
   "packages/contracts/package.json",
   "packages/shared/package.json",
@@ -36,10 +54,10 @@ const workspaceFiles = [
   "packages/provider-acp-registry/package.json",
   "packages/provider-cursor/package.json",
   "packages/provider-fx/package.json",
-  "packages/provider-grok/package.json",
   "packages/provider-kiro/package.json",
   "packages/provider-muse/package.json",
   "packages/provider-opencode/package.json",
+  "packages/issue-tracker-jira/package.json",
   "packages/issue-tracker-linear/package.json",
   "packages/secret-provider-core/package.json",
   "packages/secret-provider-definitions/package.json",

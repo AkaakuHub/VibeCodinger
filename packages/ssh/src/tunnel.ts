@@ -4,16 +4,19 @@ import {
 } from "@vibecodinger/contracts";
 import type {
   DesktopSshEnvironmentBootstrap,
+  DesktopSshEnvironmentEnsureOptions,
   DesktopSshEnvironmentTarget,
 } from "@vibecodinger/contracts";
 import { waitForHttpReady as waitForHttpReadyShared } from "@vibecodinger/shared/httpReadiness";
 import { cliReleaseDownloadBaseUrl } from "@vibecodinger/shared/cliRelease";
+import { redactConfiguredUrl } from "@vibecodinger/shared/httpObservability";
 import * as KeyedLock from "@vibecodinger/shared/KeyedLock";
 import * as NetService from "@vibecodinger/shared/Net";
 import { extractJsonObject, fromLenientJson } from "@vibecodinger/shared/schemaJson";
 import { satisfiesSemverRange } from "@vibecodinger/shared/semver";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -88,13 +91,13 @@ const REMOTE_UPDATE_WAIT_MS =
 // last poll adds a reuse probe.
 const REMOTE_OWNER_WAIT_MS =
   REMOTE_READY_TIMEOUT_MS + REMOTE_REUSE_READY_TIMEOUT_MS + SSH_READY_PROBE_TIMEOUT_MS;
-// A launch holds the home lock through up to two reuse probes, readiness, two
+// A launch holds the home lock through up to two reuse probes, readiness, three
 // server exit waits, the runtime record wait, the update wait, and the owner
 // wait; each probe may overrun its deadline by one request.
 const REMOTE_LAUNCH_LOCK_WAIT_SECONDS = Math.ceil(
   (REMOTE_READY_TIMEOUT_MS +
     2 * REMOTE_REUSE_READY_TIMEOUT_MS +
-    2 * REMOTE_PID_EXIT_WAIT_MS +
+    3 * REMOTE_PID_EXIT_WAIT_MS +
     REMOTE_RUNTIME_RECORD_WAIT_SECONDS * 1000 +
     4 * SSH_READY_PROBE_TIMEOUT_MS +
     REMOTE_UPDATE_WAIT_MS +
@@ -135,6 +138,7 @@ interface SshTunnelEntry {
 type SshEnvironmentEffectContext =
   | ChildProcessSpawner.ChildProcessSpawner
   | Digest.Digest
+  | SecureRandom.SecureRandom
   | FileSystem.FileSystem
   | Path.Path
   | HttpClient.HttpClient
@@ -180,21 +184,28 @@ interface SshAuthAttemptInput<T> extends SshAuthOperationInput<T> {
 export interface SshEnvironmentManagerShape {
   readonly ensureEnvironment: (
     target: DesktopSshEnvironmentTarget,
-    options?: { readonly issuePairingToken?: boolean },
+    options?: DesktopSshEnvironmentEnsureOptions,
   ) => Effect.Effect<
     DesktopSshEnvironmentBootstrap,
     SshEnvironmentEffectError,
     SshEnvironmentEffectContext
   >;
+  readonly finishTunnelClaim: (claim: string, retain: boolean) => Effect.Effect<void>;
   readonly disconnectEnvironment: (
     target: DesktopSshEnvironmentTarget,
   ) => Effect.Effect<void, SshEnvironmentEffectError, SshEnvironmentEffectContext>;
   /** Closes every tunnel, as the manager's scope finalizer does. */
   readonly closeAllTunnels: Effect.Effect<void>;
+  /**
+   * After a system sleep, an open tunnel's ssh may hold a dead connection it has not noticed
+   * yet. Until each open tunnel answers a probe again, one that does not is replaced.
+   */
+  readonly markTunnelsUnverified: Effect.Effect<void>;
 }
 
 const RemoteLaunchResult = Schema.Struct({
   remotePort: Schema.Number,
+  remoteHost: Schema.optional(Schema.Literals(["127.0.0.1", "::1"])),
   serverKind: Schema.optional(Schema.Literals(["external", "managed"])),
 });
 
@@ -325,6 +336,7 @@ const REMOTE_WAIT_READY_SCRIPT = `const http = require("node:http");
 const port = Number.parseInt(process.argv[2] ?? "", 10);
 const timeoutMs = Number.parseInt(process.argv[3] ?? "", 10);
 const probeTimeoutMs = Number.parseInt(process.argv[4] ?? "", 10);
+const host = process.argv[5] || "127.0.0.1";
 if (!Number.isInteger(port) || !Number.isInteger(timeoutMs) || !Number.isInteger(probeTimeoutMs)) {
   process.exit(1);
 }
@@ -338,7 +350,7 @@ function probe() {
   return new Promise((resolve) => {
     const request = http.get(
       {
-        hostname: "127.0.0.1",
+        hostname: host,
         port,
         path: "/",
         timeout: probeTimeoutMs,
@@ -492,11 +504,20 @@ if [ -n "$VIBECODINGER_SYSTEM_EXECUTABLE" ] && VIBECODINGER_SYSTEM_VERSION="$("$
   exec "$VIBECODINGER_SYSTEM_EXECUTABLE" "$@"
 fi
 # Self-contained release archive: no Node, npm, or compiler on the remote.
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 # Unpacked into the pinned-runtime layout so \`vibecodinger service install\` reuses it.
 VIBECODINGER_RELEASE_BASE_URL=@@VIBECODINGER_RELEASE_BASE_URL@@
 VIBECODINGER_RUNTIME_DIR="$HOME/.vibecodinger/runtime/versions/$VIBECODINGER_ARCHIVE_VERSION"
 vc_runtime_ready() {
   [ -x "$VIBECODINGER_RUNTIME_DIR/vibecodinger" ] && [ "$(cat "$VIBECODINGER_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$VIBECODINGER_ARCHIVE_VERSION" ]
+=======
+# Unpacked into the pinned-runtime layout so \`t3 service install\` reuses it.
+T3_RELEASE_BASE_URL=@@T3_RELEASE_BASE_URL@@
+T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
+T3_RUNTIME_DIR="$HOME/.t3/runtime/versions/$T3_ARCHIVE_VERSION"
+t3_runtime_ready() {
+  [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 }
 if ! vc_runtime_ready; then
   mkdir -p "$HOME/.vibecodinger/runtime/versions"
@@ -549,7 +570,11 @@ if ! vc_runtime_ready; then
     elif command -v wget >/dev/null 2>&1; then wget -q --timeout=30 --tries=1 "$1" -O "$2"
     else printf 'Remote host needs curl or wget to download %s.\\n' "$VIBECODINGER_ARCHIVE" >&2; exit 1
     fi || {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       printf 'Could not download vibecodinger %s from %s. If this host cannot reach it, install vibecodinger %s on it with https://raw.githubusercontent.com/AkaakuHub/VibeCodinger/main/scripts/install.sh (VIBECODINGER_VERSION=%s; VIBECODINGER_RELEASE_BASE_URL selects a mirror).\\n' "$VIBECODINGER_ARCHIVE_VERSION" "$1" "$VIBECODINGER_ARCHIVE_VERSION" "$VIBECODINGER_ARCHIVE_VERSION" >&2
+=======
+      printf 'Could not download t3 %s from %s. If this host cannot reach it, install t3 %s on it with https://t3.codes/install.sh (T3CODE_VERSION=%s; T3CODE_RELEASE_BASE_URL selects a mirror).\\n' "$T3_ARCHIVE_VERSION" "$T3_RELEASE_BASE_URL_SHOWN" "$T3_ARCHIVE_VERSION" "$T3_ARCHIVE_VERSION" >&2
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       exit 1
     }
   }
@@ -588,11 +613,33 @@ fi
 exec "$VIBECODINGER_RUNTIME_DIR/vibecodinger" "$@"
 `;
 
-// kill -0 also passes for a zombie, a reused PID and, on Linux, a thread ID,
-// which ps does not list. Only the serve command the launcher started counts;
-// where ps cannot look up a PID at all, trust kill -0.
-const REMOTE_MANAGED_SERVER_RUNNING_SCRIPT = `managed_server_running() {
+// kill -0 also passes for a zombie, a thread ID, and for root any account's process, so a PID
+// counts only while both its real and effective uid are this account's: ps, else /proc
+// (BusyBox ps has no -p), else not at all. A managed server must also run the serve command.
+const REMOTE_MANAGED_SERVER_RUNNING_SCRIPT = `pid_ours() {
   [ -n "$1" ] && kill -0 "$1" 2>/dev/null || return 1
+  OWN_UID="$(id -u 2>/dev/null || true)"
+  [ -n "$OWN_UID" ] || return 1
+  if OWNER_STAT="$(ps -o stat= -p "$1" 2>/dev/null)" &&
+    OWNER_UID="$(ps -o ruid= -o uid= -p "$1" 2>/dev/null)"; then
+    case "$OWNER_STAT" in
+      "" | *Z*) return 1 ;;
+    esac
+  elif [ -r "/proc/$1/status" ]; then
+    OWNER_STAT="$(sed -n 's/^State:[[:space:]]*\\([A-Za-z]\\).*/\\1/p' "/proc/$1/status" 2>/dev/null || true)"
+    OWNER_UID="$(sed -n 's/^Uid:[[:space:]]*\\([0-9]*\\)[[:space:]]*\\([0-9]*\\).*/\\1 \\2/p' "/proc/$1/status" 2>/dev/null || true)"
+    # A thread has a status file too, under its process's Tgid.
+    [ "$(sed -n 's/^Tgid:[[:space:]]*//p' "/proc/$1/status" 2>/dev/null || true)" = "$1" ] || return 1
+    case "$OWNER_STAT" in
+      "" | Z | X) return 1 ;;
+    esac
+  else
+    return 1
+  fi
+  [ "$(printf '%s' "$OWNER_UID" | tr -s '[:space:]' ' ' | sed 's/^ //; s/ $//')" = "$OWN_UID $OWN_UID" ]
+}
+managed_server_running() {
+  pid_ours "$1" || return 1
   if MANAGED_ARGS="$(ps -ww -o args= -p "$1" 2>/dev/null)"; then
     case "$MANAGED_ARGS" in
       *" serve --host 127.0.0.1 --port "[0-9]*) return 0 ;;
@@ -608,6 +655,7 @@ const REMOTE_ENSURE_APP_DATA_HOME_SCRIPT = `if [ -L "$HOME/.vibecodinger" ] && [
   (cd "$HOME" && mkdir -p "$(readlink .vibecodinger)")
 fi`;
 
+// The desktop app on the host also takes .launch.lock while it takes the home back from a managed server (DesktopHomeOwner.ts).
 const REMOTE_LAUNCH_SCRIPT = `set -eu
 @@VIBECODINGER_NODE_ENV_SCRIPT@@
 STATE_KEY="$1"
@@ -655,40 +703,74 @@ elif ! ensure_remote_node_path; then
   fi
   exit 1
 fi
+# Writing the owner runs only once noclobber has created the file, so a failed
+# write (a full disk) removes this launch's own empty lock and never another's.
+claim_launch_lock() {
+  (set -C; { printf '%s\\n' "$$" || { rm -f "$1"; exit 1; }; } >"$1") 2>/dev/null
+}
 # Recovery runs under its own lock and re-reads the owner there, so a waiter
 # that judged an earlier lock stale cannot remove its successor's lock. No
 # launch removes another's recovery lock: only SIGKILL inside these lines
 # leaves one behind, and the wait below then fails naming it.
 discard_stale_launch_lock() {
-  (set -C; printf '%s\\n' "$$" >"$LAUNCH_BREAK_LOCK") 2>/dev/null || return 1
+  claim_launch_lock "$LAUNCH_BREAK_LOCK" || return 1
   if [ "$(cat "$LAUNCH_LOCK" 2>/dev/null || true)" = "$1" ]; then
     rm -f "$LAUNCH_LOCK"
   fi
   rm -f "$LAUNCH_BREAK_LOCK"
 }
+launch_pid_alive() {
+  case "$1" in "" | 0* | *[!0-9]*) return 1 ;; esac
+  kill -0 "$1" 2>/dev/null
+}
 # Concurrent launches share this home's owner lock and may share this record.
 # Hold the lock from comparing the runner until the server is recorded and
 # ready, so a waiting launch reuses that server instead of starting or
 # replacing one.
+LAUNCH_BREAK_UNOWNED=0
 LAUNCH_LOCK_WAITED=0
 LAUNCH_LOCK_UNOWNED=0
-while ! (set -C; printf '%s\\n' "$$" >"$LAUNCH_LOCK") 2>/dev/null; do
+while ! claim_launch_lock "$LAUNCH_LOCK"; do
   LAUNCH_LOCK_OWNER="$(cat "$LAUNCH_LOCK" 2>/dev/null || true)"
   if [ -n "$LAUNCH_LOCK_OWNER" ]; then
     LAUNCH_LOCK_UNOWNED=0
-    if ! kill -0 "$LAUNCH_LOCK_OWNER" 2>/dev/null && discard_stale_launch_lock "$LAUNCH_LOCK_OWNER"; then
-      continue
-    fi
   else
     LAUNCH_LOCK_UNOWNED=$((LAUNCH_LOCK_UNOWNED + 1))
-    if [ "$LAUNCH_LOCK_UNOWNED" -ge 5 ] && discard_stale_launch_lock ""; then
+  fi
+  LAUNCH_BREAK_ABANDONED=0
+  if { [ -n "$LAUNCH_LOCK_OWNER" ] && ! launch_pid_alive "$LAUNCH_LOCK_OWNER"; } || [ "$LAUNCH_LOCK_UNOWNED" -ge 5 ]; then
+    if discard_stale_launch_lock "$LAUNCH_LOCK_OWNER"; then
       LAUNCH_LOCK_UNOWNED=0
+      LAUNCH_BREAK_UNOWNED=0
       continue
     fi
+    if LAUNCH_BREAK_OWNER="$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null)"; then
+      if [ -n "$LAUNCH_BREAK_OWNER" ]; then
+        LAUNCH_BREAK_UNOWNED=0
+        if ! launch_pid_alive "$LAUNCH_BREAK_OWNER" && [ "$(cat "$LAUNCH_BREAK_LOCK" 2>/dev/null || true)" = "$LAUNCH_BREAK_OWNER" ]; then
+          LAUNCH_BREAK_ABANDONED=1
+        fi
+      else
+        LAUNCH_BREAK_UNOWNED=$((LAUNCH_BREAK_UNOWNED + 1))
+        if [ "$LAUNCH_BREAK_UNOWNED" -ge 5 ]; then
+          LAUNCH_BREAK_ABANDONED=1
+        fi
+      fi
+    else
+      LAUNCH_BREAK_UNOWNED=0
+    fi
+  else
+    LAUNCH_BREAK_UNOWNED=0
   fi
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   if [ "$LAUNCH_LOCK_WAITED" -ge @@VIBECODINGER_LAUNCH_LOCK_WAIT_SECONDS@@ ]; then
     if [ -e "$LAUNCH_BREAK_LOCK" ]; then
       printf 'A VibeCodinger server launch stopped while recovering %s. If no launch is running, delete %s.\\n' "$LAUNCH_LOCK" "$LAUNCH_BREAK_LOCK" >&2
+=======
+  if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ "$LAUNCH_LOCK_WAITED" -ge @@T3_LAUNCH_LOCK_WAIT_SECONDS@@ ]; then
+    if [ "$LAUNCH_BREAK_ABANDONED" = "1" ] || [ -e "$LAUNCH_BREAK_LOCK" ]; then
+      printf 'A T3 server launch stopped while recovering %s. If no launch is running, delete %s.\\n' "$LAUNCH_LOCK" "$LAUNCH_BREAK_LOCK" >&2
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     else
       printf 'Another VibeCodinger server launch has held %s for too long.\\n' "$LAUNCH_LOCK" >&2
     fi
@@ -722,12 +804,21 @@ pick_port() {
 NODE
 }
 wait_ready() {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   if [ "$VIBECODINGER_ARCHIVE_MODE" = "1" ]; then
     "$RUNNER_FILE" __ssh-helper wait-ready "$REMOTE_PORT" "$1" "@@VIBECODINGER_READY_PROBE_TIMEOUT_MS@@"
     return
   fi
   node - "$REMOTE_PORT" "$1" "@@VIBECODINGER_READY_PROBE_TIMEOUT_MS@@" <<'NODE'
 @@VIBECODINGER_WAIT_READY_SCRIPT@@
+=======
+  if [ "$T3_ARCHIVE_MODE" = "1" ]; then
+    "$RUNNER_FILE" __ssh-helper wait-ready "$REMOTE_PORT" "$1" "@@T3_READY_PROBE_TIMEOUT_MS@@" "$REMOTE_HOST"
+    return
+  fi
+  node - "$REMOTE_PORT" "$1" "@@T3_READY_PROBE_TIMEOUT_MS@@" "$REMOTE_HOST" <<'NODE'
+@@T3_WAIT_READY_SCRIPT@@
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 NODE
 }
 wait_for_pid_exit() {
@@ -810,11 +901,17 @@ try {
 	    process.exit(1);
 	  }
   const origin = new URL(String(runtime.origin ?? ""));
-  if (origin.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(origin.hostname)) {
+  const host =
+    origin.hostname === "[::1]"
+      ? "::1"
+      : ["127.0.0.1", "localhost"].includes(origin.hostname)
+        ? "127.0.0.1"
+        : "";
+  if (origin.protocol !== "http:" || !host) {
     process.exit(1);
   }
   process.kill(pid, 0);
-  process.stdout.write(\`\${pid} \${port}\`);
+  process.stdout.write(\`\${pid} \${port} \${host}\`);
 } catch {
   process.exit(1);
 }
@@ -842,14 +939,28 @@ NODE
 REMOTE_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
 REMOTE_PORT="$(cat "$PORT_FILE" 2>/dev/null || true)"
 REMOTE_MANAGED="$(cat "$MANAGED_FILE" 2>/dev/null || true)"
+# The loopback address the server listens on: 127.0.0.1, or ::1 for an adopted server.
+REMOTE_HOST="127.0.0.1"
 adopt_default_server() {
 DEFAULT_RUNTIME_INFO="$(resolve_default_runtime_port 2>/dev/null || true)"
 DEFAULT_RUNTIME_PID=""
 DEFAULT_REMOTE_PORT=""
+DEFAULT_REMOTE_HOST="127.0.0.1"
 ADOPTED_PID=""
-if [ -n "$DEFAULT_RUNTIME_INFO" ]; then
+REMOTE_HOST="127.0.0.1"
+if [ -n "$DEFAULT_RUNTIME_INFO" ] && pid_ours "\${DEFAULT_RUNTIME_INFO%% *}"; then
   DEFAULT_RUNTIME_PID="\${DEFAULT_RUNTIME_INFO%% *}"
   DEFAULT_REMOTE_PORT="\${DEFAULT_RUNTIME_INFO#* }"
+  case "$DEFAULT_REMOTE_PORT" in
+    *" "*)
+      DEFAULT_REMOTE_HOST="\${DEFAULT_REMOTE_PORT#* }"
+      DEFAULT_REMOTE_PORT="\${DEFAULT_REMOTE_PORT%% *}"
+      ;;
+  esac
+  REMOTE_HOST="$DEFAULT_REMOTE_HOST"
+else
+  # Once its server is gone, another OS account can listen on the recorded port.
+  DEFAULT_RUNTIME_INFO=""
 fi
 # The managed server runs on the default home, so it writes the default
 # runtime file too. When that file names the PID this launcher recorded as
@@ -884,6 +995,7 @@ elif [ -n "$DEFAULT_REMOTE_PORT" ]; then
     REMOTE_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
     REMOTE_PORT="$(cat "$PORT_FILE" 2>/dev/null || true)"
     REMOTE_MANAGED="$(cat "$MANAGED_FILE" 2>/dev/null || true)"
+    REMOTE_HOST="127.0.0.1"
   fi
 fi
 return 1
@@ -918,7 +1030,13 @@ if [ "$REMOTE_MANAGED" = "external" ]; then
   # it again could catch a momentary stall and launch a second server beside it.
   if server_running "$ADOPTED_PID"; then
     :
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   elif [ -z "$REMOTE_PORT" ] || ! wait_ready "@@VIBECODINGER_REUSE_READY_TIMEOUT_MS@@"; then
+=======
+  else
+    # Only a live runtime record, adopted above, shows this account's server still owns the
+    # recorded port. Once that server is gone, another OS account can listen there.
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     REMOTE_PID=""
     REMOTE_PORT=""
     REMOTE_MANAGED=""
@@ -934,6 +1052,11 @@ elif [ -n "$REMOTE_PORT" ] && managed_server_running "$REMOTE_PID"; then
     REMOTE_MANAGED=""
   elif managed_server_stopping; then
     wait_for_pid_exit "$REMOTE_PID"
+    # A server already in its teardown ignores another SIGTERM and has no exit deadline.
+    if managed_server_running "$REMOTE_PID"; then
+      kill -9 "$REMOTE_PID" 2>/dev/null || true
+      wait_for_pid_exit "$REMOTE_PID"
+    fi
     if managed_server_running "$REMOTE_PID"; then
       printf 'The previous remote VibeCodinger server (PID %s) is still shutting down. Retry once it has exited.\\n' "$REMOTE_PID" >&2
       exit 1
@@ -960,7 +1083,12 @@ if [ -z "$REMOTE_PORT" ] && [ -z "$DEFAULT_RUNTIME_INFO" ]; then
     [ "$SIBLING_DIR" != "$STATE_DIR" ] && [ "$(cat "$SIBLING_DIR/managed" 2>/dev/null || true)" = "managed" ] || continue
     managed_server_running "$(cat "$SIBLING_DIR/pid" 2>/dev/null || true)" || continue
     REMOTE_PORT="$(cat "$SIBLING_DIR/port" 2>/dev/null || true)"
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
     if [ -n "$REMOTE_PORT" ] && wait_ready "@@VIBECODINGER_REUSE_READY_TIMEOUT_MS@@"; then
+=======
+    REMOTE_HOST="127.0.0.1"
+    if [ -n "$REMOTE_PORT" ] && wait_ready "@@T3_REUSE_READY_TIMEOUT_MS@@"; then
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       REMOTE_MANAGED="external"
       rm -f "$PID_FILE"
       printf '%s\\n' "$REMOTE_PORT" >"$PORT_FILE"
@@ -1015,6 +1143,7 @@ while [ -z "$REMOTE_PORT" ] && ! managed_server_running "$(cat "$PID_FILE" 2>/de
   OWNER_WAITED=$((OWNER_WAITED + 1))
 done
 if [ -z "$REMOTE_PORT" ]; then
+  REMOTE_HOST="127.0.0.1"
   REMOTE_PORT="$(pick_port)" || true
   if [ -z "$REMOTE_PORT" ]; then
     if [ "$VIBECODINGER_ARCHIVE_MODE" = "1" ]; then
@@ -1059,7 +1188,8 @@ if [ -z "$REMOTE_PORT" ]; then
     [ "\${DEFAULT_RUNTIME_INFO%% *}" = "$REMOTE_PID" ] && break
     # A host wrapper can spawn the server instead of replacing itself.
     RUNTIME_PID="\${DEFAULT_RUNTIME_INFO%% *}"
-    if [ "\${DEFAULT_RUNTIME_INFO#* }" = "$REMOTE_PORT" ] && managed_server_running "$RUNTIME_PID"; then
+    RUNTIME_PORT="\${DEFAULT_RUNTIME_INFO#* }"
+    if [ "\${RUNTIME_PORT%% *}" = "$REMOTE_PORT" ] && managed_server_running "$RUNTIME_PID"; then
       RUNTIME_ANCESTOR="$RUNTIME_PID"
       while [ -n "$RUNTIME_ANCESTOR" ] && [ "$RUNTIME_ANCESTOR" != "1" ] && [ "$RUNTIME_ANCESTOR" != "$REMOTE_PID" ]; do
         RUNTIME_ANCESTOR="$(ps -o ppid= -p "$RUNTIME_ANCESTOR" 2>/dev/null | tr -d '[:space:]')"
@@ -1073,7 +1203,11 @@ if [ -z "$REMOTE_PORT" ]; then
     sleep 0.1
   done
 fi
-printf '{"remotePort":%s,"serverKind":"%s"}\\n' "$REMOTE_PORT" "\${REMOTE_MANAGED:-managed}"
+REMOTE_HOST_FIELD=""
+if [ "$REMOTE_HOST" = "::1" ]; then
+  REMOTE_HOST_FIELD='"remoteHost":"::1",'
+fi
+printf '{"remotePort":%s,%s"serverKind":"%s"}\\n' "$REMOTE_PORT" "$REMOTE_HOST_FIELD" "\${REMOTE_MANAGED:-managed}"
 `;
 
 const REMOTE_PAIRING_SCRIPT = `set -eu
@@ -1108,12 +1242,18 @@ REMOTE_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
 if [ "$REMOTE_MANAGED" != "external" ] && managed_server_running "$REMOTE_PID"; then
   kill "$REMOTE_PID" 2>/dev/null || true
   WAIT_COUNT=0
-  while kill -0 "$REMOTE_PID" 2>/dev/null && [ "$WAIT_COUNT" -lt 20 ]; do
+  # An exited server that nobody reaps still passes kill -0.
+  while managed_server_running "$REMOTE_PID" && [ "$WAIT_COUNT" -lt 20 ]; do
     WAIT_COUNT=$((WAIT_COUNT + 1))
     sleep 0.1
   done
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   if kill -0 "$REMOTE_PID" 2>/dev/null; then
     printf 'Remote VibeCodinger server with PID %s did not stop within 2 seconds. Its ownership files were kept.\\n' "$REMOTE_PID" >&2
+=======
+  if managed_server_running "$REMOTE_PID"; then
+    printf 'Remote T3 server with PID %s did not stop within 2 seconds. Its ownership files were kept.\\n' "$REMOTE_PID" >&2
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     exit 1
   fi
 fi
@@ -1170,6 +1310,7 @@ export function buildRemoteVibeCodingerRunnerScript(
   );
   return stripTrailingNewlines(
     applyScriptPlaceholders(REMOTE_RUNNER_SCRIPT, {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
       VIBECODINGER_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
       VIBECODINGER_ARCHIVE_VERSION: shellSingleQuote(archiveVersion),
       VIBECODINGER_RELEASE_BASE_URL: shellSingleQuote(releaseBaseUrl),
@@ -1177,6 +1318,18 @@ export function buildRemoteVibeCodingerRunnerScript(
       VIBECODINGER_ARCHIVE_DOWNLOAD_SECONDS: String(REMOTE_ARCHIVE_DOWNLOAD_SECONDS),
       VIBECODINGER_ARCHIVE_CHECKSUMS_SECONDS: String(REMOTE_ARCHIVE_CHECKSUMS_SECONDS),
       VIBECODINGER_NODE_ENV_SCRIPT: buildRemoteNodeEnvScript(input),
+=======
+      T3_NODE_SCRIPT_PATH: shellSingleQuote(nodeScriptPath),
+      T3_ARCHIVE_VERSION: shellSingleQuote(archiveVersion),
+      T3_RELEASE_BASE_URL: shellSingleQuote(releaseBaseUrl),
+      // The download error reaches the desktop's error and trace, so it names the mirror
+      // without its credentials.
+      T3_RELEASE_BASE_URL_SHOWN: shellSingleQuote(redactConfiguredUrl(releaseBaseUrl)),
+      T3_ARCHIVE_LOCK_WAIT_SECONDS: String(REMOTE_ARCHIVE_LOCK_WAIT_SECONDS),
+      T3_ARCHIVE_DOWNLOAD_SECONDS: String(REMOTE_ARCHIVE_DOWNLOAD_SECONDS),
+      T3_ARCHIVE_CHECKSUMS_SECONDS: String(REMOTE_ARCHIVE_CHECKSUMS_SECONDS),
+      T3_NODE_ENV_SCRIPT: buildRemoteNodeEnvScript(input),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
     }),
   );
 }
@@ -1262,7 +1415,11 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
     runner?: RemoteVibeCodingerRunnerOptions,
     launcherId?: string | null,
   ): Effect.fn.Return<
-    { readonly remotePort: number; readonly remoteServerKind: "external" | "managed" | null },
+    {
+      readonly remotePort: number;
+      readonly remoteHost: "127.0.0.1" | "::1";
+      readonly remoteServerKind: "external" | "managed" | null;
+    },
     SshCommandError | SshInvalidTargetError | SshLaunchError,
     ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
   > {
@@ -1314,6 +1471,7 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
     });
     return {
       remotePort: parsed.remotePort,
+      remoteHost: parsed.remoteHost ?? "127.0.0.1",
       remoteServerKind: parsed.serverKind ?? null,
     };
   },
@@ -1491,8 +1649,16 @@ export const resolveLoopbackSshHttpBaseUrl = Effect.fn("ssh/tunnel.resolveLoopba
   },
 );
 
-const reserveLocalTunnelPort = Effect.fn("ssh/tunnel.reserveLocalTunnelPort")(function* () {
+const reserveLocalTunnelPort = Effect.fn("ssh/tunnel.reserveLocalTunnelPort")(function* (
+  preferred?: number,
+) {
   const net = yield* NetService.NetService;
+  if (
+    preferred !== undefined &&
+    (yield* net.canListenOnHost(preferred, "127.0.0.1").pipe(Effect.orElseSucceed(() => false)))
+  ) {
+    return preferred;
+  }
   return yield* net.reserveLoopbackPort();
 });
 
@@ -1523,6 +1689,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   readonly key: string;
   readonly resolvedTarget: DesktopSshEnvironmentTarget;
   readonly remotePort: number;
+  readonly remoteHost: "127.0.0.1" | "::1";
   readonly localPort: number;
   readonly httpBaseUrl: string;
   readonly wsBaseUrl: string;
@@ -1561,6 +1728,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
         }),
     ),
   );
+  const remoteForwardTarget = `${input.remoteHost === "::1" ? "[::1]" : input.remoteHost}:${input.remotePort}`;
   const directArgs = [
     ...baseSshArgs(input.resolvedTarget, {
       batchMode: input.authOptions.batchMode ?? "no",
@@ -1580,13 +1748,13 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
     "-n",
     "-N",
     "-L",
-    `${input.localPort}:127.0.0.1:${input.remotePort}`,
+    `${input.localPort}:${remoteForwardTarget}`,
     "--",
     hostSpec,
   ];
   const { controlPath, scope } = input;
   // The master's own GatewayPorts would otherwise decide the bind address.
-  const controlMasterForward = `127.0.0.1:${input.localPort}:127.0.0.1:${input.remotePort}`;
+  const controlMasterForward = `127.0.0.1:${input.localPort}:${remoteForwardTarget}`;
   const { args, stdin } =
     controlPath === null
       ? { args: directArgs, stdin: { stream: Stream.empty, endOnDone: true } }
@@ -1799,15 +1967,13 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
         });
       }),
     ),
-    Effect.onExit((exit) =>
-      Exit.isSuccess(exit)
-        ? Effect.void
-        : child
-            .kill({
-              killSignal: "SIGTERM",
-              forceKillAfter: TUNNEL_SHUTDOWN_TIMEOUT_MS,
-            })
-            .pipe(Effect.ignore),
+    Effect.onError(() =>
+      child
+        .kill({
+          killSignal: "SIGTERM",
+          forceKillAfter: TUNNEL_SHUTDOWN_TIMEOUT_MS,
+        })
+        .pipe(Effect.ignore),
     ),
   );
   return tunnelEntry;
@@ -1818,6 +1984,9 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
 ): Effect.fn.Return<SshEnvironmentManagerShape, never, Scope.Scope> {
   const managerScope = yield* Scope.Scope;
   const tunnels = new Map<string, SshTunnelEntry>();
+  const preferredPorts = new Map<string, number>();
+  const tunnelClaims = new Map<string, SshTunnelEntry>();
+  const pendingClaims = new Map<SshTunnelEntry, { claims: Set<string>; retained: boolean }>();
   const targetLocks = yield* KeyedLock.make<string>();
   const authSecrets = new Map<string, string>();
   const resolveLauncherId = options.resolveLauncherId ?? Effect.succeed(null);
@@ -1848,6 +2017,37 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     });
   });
 
+  const settleTunnelClaim = Effect.fn("ssh/tunnel.settleTunnelClaim")(function* (
+    entry: SshTunnelEntry,
+    claim: string,
+    retain: boolean,
+  ) {
+    const pending = pendingClaims.get(entry);
+    if (!pending?.claims.delete(claim)) return;
+    tunnelClaims.delete(claim);
+    pending.retained ||= retain;
+    if (pending.claims.size > 0) return;
+    pendingClaims.delete(entry);
+    if (!pending.retained && tunnels.get(entry.key) === entry) {
+      // An alias can move during onboarding. Close this forward without dialing the alias again.
+      tunnels.delete(entry.key);
+      preferredPorts.delete(entry.key);
+      yield* closeTunnelEntry(entry);
+    }
+  });
+
+  const finishTunnelClaim = Effect.fn("ssh/tunnel.finishTunnelClaim")(function* (
+    claim: string,
+    retain: boolean,
+  ) {
+    const entry = tunnelClaims.get(claim);
+    if (entry === undefined) return;
+    yield* withTargetLock(
+      entry.key,
+      settleTunnelClaim(entry, claim, retain).pipe(Effect.uninterruptible),
+    );
+  });
+
   const closeAllTunnels = Effect.sync(() => [...tunnels.values()]).pipe(
     Effect.flatMap((entries) =>
       Effect.forEach(entries, closeTunnelEntry, { concurrency: "unbounded" }),
@@ -1856,6 +2056,11 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
   );
 
   yield* Scope.addFinalizer(managerScope, closeAllTunnels);
+
+  const unverifiedTunnels = new WeakSet<SshTunnelEntry>();
+  const markTunnelsUnverified = Effect.sync(() => {
+    for (const entry of tunnels.values()) unverifiedTunnels.add(entry);
+  });
 
   const promptForPassword = Effect.fn("ssh/tunnel.promptForPassword")(function* (
     target: DesktopSshEnvironmentTarget,
@@ -1996,7 +2201,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
       remotePort,
       remoteServerKind: remoteLaunch.remoteServerKind,
     });
-    const localPort = yield* reserveLocalTunnelPort();
+    const localPort = yield* reserveLocalTunnelPort(preferredPorts.get(input.key));
     const httpBaseUrl = `http://127.0.0.1:${localPort}/`;
     const wsBaseUrl = `ws://127.0.0.1:${localPort}/`;
     yield* Effect.logDebug("ssh.environment.localPort.reserved", {
@@ -2015,6 +2220,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
             key: input.key,
             resolvedTarget: input.resolvedTarget,
             remotePort,
+            remoteHost: remoteLaunch.remoteHost,
             localPort,
             httpBaseUrl,
             wsBaseUrl,
@@ -2035,12 +2241,9 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
           ),
         );
       },
-    }).pipe(
-      Effect.onExit((exit) =>
-        Exit.isSuccess(exit) ? Effect.void : Scope.close(entryScope, Exit.void).pipe(Effect.ignore),
-      ),
-    );
+    }).pipe(Effect.onError(() => Scope.close(entryScope, Exit.void).pipe(Effect.ignore)));
     tunnels.set(input.key, tunnelEntry);
+    preferredPorts.set(input.key, localPort);
     const spawnerService = yield* ChildProcessSpawner.ChildProcessSpawner;
     const digestService = yield* Digest.Digest;
     const fileSystemService = yield* FileSystem.FileSystem;
@@ -2048,6 +2251,11 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     yield* Scope.addFinalizer(
       entryScope,
       Effect.gen(function* () {
+        const pending = pendingClaims.get(tunnelEntry);
+        if (pending !== undefined) {
+          for (const claim of pending.claims) tunnelClaims.delete(claim);
+          pendingClaims.delete(tunnelEntry);
+        }
         const stopRemote = tunnels.get(tunnelEntry.key) === tunnelEntry;
         if (stopRemote) {
           tunnels.delete(tunnelEntry.key);
@@ -2124,30 +2332,36 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
         answered = true;
       });
       const client = yield* HttpClient.HttpClient;
-      const readinessExit = yield* Effect.exit(
-        waitForHttpReady({
-          baseUrl: entry.httpBaseUrl,
-          timeoutMs: SSH_TUNNEL_READY_PROBE_TIMEOUT_MS,
-        }).pipe(
-          Effect.provideService(
-            HttpClient.HttpClient,
-            client.pipe(
-              HttpClient.transform((request) =>
-                request.pipe(
-                  Effect.tap(() => markAnswered),
-                  Effect.tapError(() => markAnswered),
+      // Once ssh exits, its local port is free and another OS account may listen there, so
+      // whatever answers on a forward whose ssh is gone is never probed or reused.
+      const sshRunning = yield* entry.process.isRunning.pipe(Effect.orElseSucceed(() => false));
+      const readinessExit = sshRunning
+        ? yield* Effect.exit(
+            waitForHttpReady({
+              baseUrl: entry.httpBaseUrl,
+              timeoutMs: SSH_TUNNEL_READY_PROBE_TIMEOUT_MS,
+            }).pipe(
+              Effect.provideService(
+                HttpClient.HttpClient,
+                client.pipe(
+                  HttpClient.transform((request) =>
+                    request.pipe(
+                      Effect.tap(() => markAnswered),
+                      Effect.tapError(() => markAnswered),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      );
+          )
+        : Exit.fail(new SshReadinessError({ message: "The SSH tunnel process exited." }));
       // ssh closes the channel when nothing listens remotely, so a forward that
       // is up but got no answer leads to a live server that is only slow.
       const keepSlowForward =
         Exit.isFailure(readinessExit) &&
         !answered &&
-        (yield* entry.process.isRunning.pipe(Effect.orElseSucceed(() => false))) &&
+        sshRunning &&
+        !unverifiedTunnels.has(entry) &&
         (yield* (yield* NetService.NetService).hasListenerOnHost(entry.localPort, "127.0.0.1"));
       if (keepSlowForward) {
         yield* Effect.logWarning("ssh.environment.tunnel.existing.slow", {
@@ -2159,6 +2373,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
         return entry;
       }
       if (Exit.isSuccess(readinessExit)) {
+        unverifiedTunnels.delete(entry);
         yield* Effect.logDebug("ssh.environment.tunnel.reused", {
           ...sshTargetLogFields(resolvedTarget),
           key,
@@ -2196,7 +2411,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
 
   const ensureEnvironment = Effect.fn("ssh/tunnel.ensureEnvironment")(function* (
     target: DesktopSshEnvironmentTarget,
-    requestOptions?: { readonly issuePairingToken?: boolean },
+    requestOptions?: DesktopSshEnvironmentEnsureOptions,
   ): Effect.fn.Return<
     DesktopSshEnvironmentBootstrap,
     SshEnvironmentEffectError,
@@ -2227,7 +2442,23 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     return yield* withTargetLock(
       key,
       Effect.gen(function* () {
+        const claim =
+          requestOptions?.claimTunnel === true
+            ? yield* (yield* SecureRandom.SecureRandom).uuidV4()
+            : undefined;
+        const previous = tunnels.get(key);
         const entry = yield* ensureTunnelEntry(key, resolvedTarget, runner);
+        let pending = pendingClaims.get(entry);
+        if (claim !== undefined) {
+          if (pending === undefined) {
+            pending = { claims: new Set(), retained: previous === entry };
+            pendingClaims.set(entry, pending);
+          }
+          pending.claims.add(claim);
+          tunnelClaims.set(claim, entry);
+        } else if (pending !== undefined) {
+          pending.retained = true;
+        }
 
         const pairingResult = requestOptions?.issuePairingToken
           ? yield* runWithSshAuth({
@@ -2235,7 +2466,13 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
               target: entry.target,
               operation: (authOptions) =>
                 issueRemotePairingToken(entry.target, authOptions, runner),
-            })
+            }).pipe(
+              Effect.onExit((exit) =>
+                Exit.isFailure(exit) && claim !== undefined
+                  ? settleTunnelClaim(entry, claim, false)
+                  : Effect.void,
+              ),
+            )
           : null;
         const pairingToken = pairingResult?.credential ?? null;
 
@@ -2253,6 +2490,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
           httpBaseUrl: entry.httpBaseUrl,
           wsBaseUrl: entry.wsBaseUrl,
           pairingToken,
+          ...(claim === undefined ? {} : { tunnelClaim: claim }),
           remotePort: entry.remotePort,
           ...(entry.remoteServerKind ? { remoteServerKind: entry.remoteServerKind } : {}),
         };
@@ -2287,6 +2525,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
             yield* closeTunnelEntry(entry);
           }).pipe(Effect.uninterruptible);
         }
+        preferredPorts.delete(key);
         const launcherId = yield* resolveLauncherId;
         yield* runWithSshAuth({
           key,
@@ -2301,11 +2540,17 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
     );
   });
 
-  return SshEnvironmentManager.of({ ensureEnvironment, disconnectEnvironment, closeAllTunnels });
+  return SshEnvironmentManager.of({
+    ensureEnvironment,
+    finishTunnelClaim,
+    disconnectEnvironment,
+    closeAllTunnels,
+    markTunnelsUnverified,
+  });
 });
 
 /**
- * @effect-expect-leaking ChildProcessSpawner | Digest | FileSystem | HttpClient | NetService | Path | SshPasswordPrompt
+ * @effect-expect-leaking ChildProcessSpawner | Digest | FileSystem | HttpClient | NetService | Path | SecureRandom | SshPasswordPrompt
  */
 export class SshEnvironmentManager extends Context.Service<
   SshEnvironmentManager,

@@ -1,6 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The integration fixture binds the same platform socket or named pipe as the CLI.
-import * as NodeChildProcess from "node:child_process";
-import * as NodeEvents from "node:events";
+// oxlint-disable effecttsgo/node-builtin-import -- The integration fixture binds the same platform socket or named pipe as the CLI.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -16,31 +14,11 @@ import * as NetService from "@vibecodinger/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Schema from "effect/Schema";
-import * as TestConsole from "effect/testing/TestConsole";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { Command } from "effect/cli";
 import { describe, expect } from "vite-plus/test";
 
 import { makeCli } from "../binCli.ts";
-import { PersistedServerRuntimeState } from "../serverRuntimeState.ts";
-
-const liveProcess = Effect.acquireRelease(
-  Effect.promise(async () => {
-    const child = NodeChildProcess.spawn(process.execPath, ["-e", "process.stdin.resume()"], {
-      stdio: ["pipe", "ignore", "ignore"],
-    });
-    await NodeEvents.EventEmitter.once(child, "spawn");
-    return child;
-  }),
-  (child) =>
-    Effect.promise(async () => {
-      const exited = NodeEvents.EventEmitter.once(child, "exit");
-      child.kill();
-      await exited;
-    }),
-);
-
-const encodeRuntimeState = Schema.encodeEffect(Schema.fromJsonString(PersistedServerRuntimeState));
 
 // Node reads this variable itself, so the test must set the real process environment.
 const setProcessEnv = (name: string, value: string) => {
@@ -59,6 +37,7 @@ const runCli = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =
         NodeServices.layer,
         NodeCrypto.layer,
         NetService.layer,
+        FetchHttpClient.layer,
         ConfigProvider.layer(ConfigProvider.fromEnv({ env })),
       ),
     ),
@@ -180,6 +159,7 @@ describe("vibecodinger server command safety", () => {
       }),
     ),
   );
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it.effect("does not offer auto-bootstrap in serve help, since serve never bootstraps", () =>
     Effect.gen(function* () {
@@ -236,6 +216,8 @@ describe("vibecodinger server command safety", () => {
       }),
     ),
   );
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });
 
 describe("vibecodinger app", () => {
@@ -306,6 +288,7 @@ describe("vibecodinger app", () => {
       }).pipe(Effect.scoped),
     ),
   );
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it.effect("prefers the installed desktop app when a dev desktop is also running", () =>
     withTempDirectory("vibecodinger-app-preferred-test-", (root) =>
@@ -402,4 +385,6 @@ describe("vibecodinger app", () => {
         }).pipe(Effect.provideService(HostProcess.HomeDirectory, root), Effect.scoped),
       ),
   );
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

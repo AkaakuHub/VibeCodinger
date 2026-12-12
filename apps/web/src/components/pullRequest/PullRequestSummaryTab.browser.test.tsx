@@ -58,7 +58,6 @@ function setup() {
 }
 
 import "~/index.css";
-import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { act, render as renderUi } from "../../../test/render";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
@@ -116,9 +115,10 @@ const detail: PullRequestDetailView = {
 
 // The comment filter persists to localStorage, so tests that touch it start and end empty.
 
-const tab = (value = detail) => (
+const tab = (value = detail, revealUrl?: string) => (
   <PullRequestSummaryTab
     scrollerRef={() => {}}
+    revealUrl={revealUrl}
     environmentId={EnvironmentId.make("environment")}
     threadRef={null}
     reference={value}
@@ -192,6 +192,7 @@ it("ticks a description checkbox placed after an attachment and edits from the t
   );
   expect(screen.container.querySelector("textarea")!.value).toBe(ticked);
 });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
 it("leaves description checkboxes read-only without the right to edit it", async () => {
   setup();
@@ -471,3 +472,5 @@ it("opens a thread's remaining replies through the link-target setting, not a po
     },
   );
 });
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e

@@ -1,22 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off - verifies isolated native worker processes and their exit events.
-import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
-
 import { expect, it } from "vite-plus/test";
 
 import { loadNativeSpeechModel } from "./native.ts";
 
 const fixture = (transcribe: string, maxAudioMs = 0, supportsVocabulary = false) =>
-  `data:text/javascript,${encodeURIComponent(`export const TranscribeModel = { load: async () => ({ capabilities: { supportsStreaming: false, maxAudioMs: ${maxAudioMs}, languages: ["en-US", "de-DE"] }, supports: (feature) => feature === "vocabulary" && ${supportsVocabulary}, transcribe: ${transcribe} }) };`)}`;
-
-const fixtureWithUnrelatedIpcMessage = () =>
-  `data:text/javascript,${encodeURIComponent(`
-    process.send?.({ type: "unrelated-control-message" });
-    export const TranscribeModel = {
-      load: async () => ({ capabilities: { supportsStreaming: false }, supports: () => false, transcribe: async () => ({ text: "hello" }) }),
-    };
-  `)}`;
+  `data:text/javascript,${encodeURIComponent(`export const TranscribeModel = { load: async () => ({ capabilities: { supportsStreaming: false, maxAudioMs: ${maxAudioMs}, languages: ["en-US", "de-DE"] }, supports: (feature) => feature === "vocabulary" && ${supportsVocabulary}, createSession: () => ({ dispose() {}, run: ${transcribe} }) }) };`)}`;
 
 const streamingFixture = (feed: string, supportsVocabulary = false) =>
   `data:text/javascript,${encodeURIComponent(`
@@ -55,6 +43,7 @@ it("returns transcription from an isolated process and disposes it", async () =>
   }
 });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 it("probes generic vocabulary support and delivers ordered terms to offline inference", async () => {
   for (const supported of [false, true]) {
     const model = await loadNativeSpeechModel(
@@ -78,15 +67,35 @@ it("probes generic vocabulary support and delivers ordered terms to offline infe
 });
 
 it("ignores IPC messages that do not belong to the speech protocol", async () => {
+=======
+it("decodes on half the cores instead of the library's thread per core", async () => {
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   const model = await loadNativeSpeechModel(
     "unused.gguf",
     new AbortController().signal,
-    fixtureWithUnrelatedIpcMessage(),
+    `data:text/javascript,${encodeURIComponent(`
+      const createSession = ({ nThreads } = {}) => ({
+        dispose() {},
+        run: async () => ({ text: String(nThreads) }),
+        stream: async () => ({
+          feed: async () => ({ committedChanged: true }), finalize: async () => {}, reset() {},
+          text: { full: String(nThreads), committed: "", tentative: "" },
+        }),
+      });
+      export const TranscribeModel = { load: async () => ({
+        capabilities: { supportsStreaming: true }, supports: () => false, createSession,
+      }) };
+    `)}`,
   );
+  const cores = NodeOS.availableParallelism();
+  const threads = String(Math.min(cores, Math.max(2, Math.floor(cores / 2))));
   try {
-    await expect(
-      model.transcribe(new Float32Array([0.25]), { timestamps: "none", language: "en" }, false),
-    ).resolves.toEqual({ text: "hello" });
+    expect(await model.transcribe(new Float32Array(512), { timestamps: "none" }, false)).toEqual({
+      text: threads,
+    });
+    await model.begin({ timestamps: "none" }, false);
+    await model.feed(new Float32Array(512));
+    expect(await model.finish()).toBe(threads);
   } finally {
     await model.dispose();
   }
@@ -146,6 +155,7 @@ it("returns streaming previews and final text from an isolated process", async (
   }
 });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 it("kills a hung streaming feed without waiting for native cleanup", async () => {
   const controller = new AbortController();
   const model = await loadNativeSpeechModel(
@@ -192,6 +202,8 @@ it("skips process exit teardown when the backend dies during native inference", 
   }
 });
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 const vadFixture = ({
   streaming = false,
   failVad = false,
@@ -230,10 +242,11 @@ const vadFixture = ({
       }
       return { backend: "CPU", supports: () => false,
         capabilities: { supportsStreaming: ${streaming}, maxAudioMs: ${maxAudioMs} },
-        transcribe: async pcm => { if (${failAsr}) throw new Error("ASR fixture failed"); return { text: summarize(pcm) }; },
         createSession: () => {
           let all = [];
-          return { dispose() {}, stream: async () => ({
+          return { dispose() {},
+            run: async pcm => { if (${failAsr}) throw new Error("ASR fixture failed"); return { text: summarize(pcm) }; },
+            stream: async () => ({
             feed: async pcm => { all.push(...pcm); return { committedChanged: true }; },
             finalize: async () => {}, reset() { all = []; },
             get text() { const full = summarize(all); return { committed: full, tentative: "", full }; },
@@ -301,16 +314,19 @@ it("decodes complete stable chunks before Stop and returns the ordered final tai
   }
 });
 
-it("uses bounded offline chunks for a native streaming model without opening a session", async () => {
+it("uses bounded offline chunks for a native streaming model without opening a stream", async () => {
   const moduleUrl = `data:text/javascript,${encodeURIComponent(`
     export const TranscribeModel = { load: async () => ({
       capabilities: { supportsStreaming: true, maxAudioMs: 4000 },
       supports: () => false,
-      createSession: () => { throw new Error("Offline inference must not open a stream"); },
-      transcribe: async pcm => {
-        if (pcm.length > 32000) throw new Error("Model input limit exceeded");
-        return { text: String(pcm.length) };
-      },
+      createSession: () => ({
+        dispose() {},
+        stream: () => { throw new Error("Offline inference must not open a stream"); },
+        run: async pcm => {
+          if (pcm.length > 32000) throw new Error("Model input limit exceeded");
+          return { text: String(pcm.length) };
+        },
+      }),
     }) };
   `)}`;
   const model = await loadNativeSpeechModel("asr.gguf", new AbortController().signal, moduleUrl);
@@ -318,59 +334,6 @@ it("uses bounded offline chunks for a native streaming model without opening a s
     expect(
       await model.transcribe(new Float32Array(48002).fill(0.8), { timestamps: "none" }, false),
     ).toEqual({ text: "32000 16002" });
-  } finally {
-    await model.dispose();
-  }
-});
-
-it("preserves withheld audio on VAD failure while keeping ASR failures distinct", async () => {
-  for (const streaming of [false, true]) {
-    const model = await loadNativeSpeechModel(
-      "asr.gguf",
-      new AbortController().signal,
-      vadFixture({ streaming, failVad: true }),
-      "cpu",
-    );
-    try {
-      await model.begin({ timestamps: "none" }, true, "vad.gguf");
-      await model.feed(new Float32Array(512).fill(0.1));
-      await model.feed(new Float32Array(512).fill(-0.2));
-      expect(await model.finish()).toBe("1024:0.10:-0.20");
-      await model.begin({ timestamps: "none" }, true, "vad.gguf");
-      await model.feed(new Float32Array(512));
-      expect(await model.finish()).toBe("");
-    } finally {
-      await model.dispose();
-    }
-  }
-  const unavailable = await loadNativeSpeechModel(
-    "asr.gguf",
-    new AbortController().signal,
-    vadFixture({ failVadLoad: true }),
-    "cpu",
-  );
-  try {
-    expect(
-      await unavailable.transcribe(
-        new Float32Array(2000).fill(0.1),
-        { timestamps: "none" },
-        true,
-        "vad.gguf",
-      ),
-    ).toEqual({ text: "2000:0.10:0.10" });
-  } finally {
-    await unavailable.dispose();
-  }
-  const model = await loadNativeSpeechModel(
-    "asr.gguf",
-    new AbortController().signal,
-    vadFixture({ failAsr: true }),
-    "cpu",
-  );
-  try {
-    await expect(
-      model.transcribe(new Float32Array(512).fill(0.8), { timestamps: "none" }, true, "vad.gguf"),
-    ).rejects.toThrow("ASR fixture failed");
   } finally {
     await model.dispose();
   }

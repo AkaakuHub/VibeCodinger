@@ -2,49 +2,68 @@ import { DEFAULT_SERVER_SETTINGS, EnvironmentId, ProjectId } from "@vibecodinger
 import { resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingInheritanceLayers } from "./SettingInheritance";
+import { isEnvironmentSettingCustomized, settingInheritanceLayers } from "./SettingInheritance";
 
 const environmentId = EnvironmentId.make("laptop");
 const projectId = ProjectId.make("project");
 
-describe("worktree cleanup inheritance", () => {
-  it("distinguishes project and environment worktree cleanup policies", () => {
-    const settings = {
-      ...DEFAULT_SERVER_SETTINGS,
-      worktreeCleanup: {
-        mode: "custom" as const,
-        rules: DEFAULT_SERVER_SETTINGS.storageCleanup,
-      },
-      projectSettingsOverrides: {
-        [projectId]: { worktreeCleanup: { mode: "off" as const } },
-      },
-    };
-    const layers = settingInheritanceLayers(
-      {
-        environmentId,
-        label: "Laptop",
-        projectId,
-        ...resolveProjectSettings(settings, projectId),
-      },
-      settings,
-      "worktreeCleanup",
-    );
-    expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
-      ["project", "Off", true],
-      ["environment", "Custom", false],
-      ["built-in", "Not set", false],
-    ]);
-  });
-});
-
 describe("settingInheritanceLayers", () => {
-  it("identifies the background activity profile supplied by each layer", () => {
+  it("labels idle compaction modes and resolves the default layer", () => {
+    const cases = [
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "onReturn" as const },
+        [
+          ["environment", "Inherits", false],
+          ["built-in", "When you return", true],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "beforeCacheExpires" as const },
+        [
+          ["environment", "Before the cache expires (beta)", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, idleCompaction: "off" as const },
+        [
+          ["environment", "Never", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+      [
+        { ...DEFAULT_SERVER_SETTINGS, compactIdleThreads: true },
+        [
+          ["environment", "Before the cache expires (beta)", true],
+          ["built-in", "When you return", false],
+        ],
+      ],
+    ] as const;
+
+    for (const [settings, expected] of cases) {
+      const layers = settingInheritanceLayers(
+        {
+          environmentId,
+          label: "Laptop",
+          projectId: null,
+          ...resolveProjectSettings(settings, projectId),
+        },
+        settings,
+        "idleCompaction",
+      );
+      expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual(expected);
+      expect(isEnvironmentSettingCustomized(settings, "idleCompaction")).toBe(expected[0][2]);
+      expect(isEnvironmentSettingCustomized(settings, "compactIdleThreads")).toBe(expected[0][2]);
+    }
+  });
+
+  it("shows the pull request templates value, not the writing mode, on the templates row", () => {
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
-      backgroundActivity: {
-        schemaVersion: 1 as const,
-        profile: "performance" as const,
-        overrides: {},
+      sourceControlWritingStyle: {
+        ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
+        mode: "conventional_commits" as const,
+        followChangeRequestTemplates: false,
       },
     };
     const layers = settingInheritanceLayers(
@@ -55,12 +74,15 @@ describe("settingInheritanceLayers", () => {
         ...resolveProjectSettings(settings, projectId),
       },
       settings,
-      "backgroundActivity",
+      "sourceControlWritingStyle",
+      undefined,
+      "followChangeRequestTemplates",
     );
     expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
-      ["environment", "Performance", true],
-      ["built-in", "Balanced", false],
+      ["environment", "Off", true],
+      ["built-in", "On", false],
     ]);
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   });
 
   it("shows the checkout's vibecodinger.json as a layer for file-backed keys", () => {
@@ -83,20 +105,71 @@ describe("settingInheritanceLayers", () => {
     ]);
     const settings = { ...DEFAULT_SERVER_SETTINGS, defaultThreadEnvMode: "local" as const };
     const fromEnvironment = settingInheritanceLayers(
+=======
+    const modeOnly = {
+      ...DEFAULT_SERVER_SETTINGS,
+      sourceControlWritingStyle: {
+        ...settings.sourceControlWritingStyle,
+        followChangeRequestTemplates: true,
+      },
+    };
+    expect(
+      isEnvironmentSettingCustomized(
+        modeOnly,
+        "sourceControlWritingStyle",
+        "followChangeRequestTemplates",
+      ),
+    ).toBe(false);
+  });
+  it("treats a project's pull request templates override as inherited on the writing row", () => {
+    const settings = {
+      ...DEFAULT_SERVER_SETTINGS,
+      projectSettingsOverrides: {
+        [projectId]: {
+          sourceControlWritingStyle: {
+            ...DEFAULT_SERVER_SETTINGS.sourceControlWritingStyle,
+            followChangeRequestTemplates: false,
+          },
+        },
+      },
+    };
+    const layers = settingInheritanceLayers(
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
       {
         environmentId,
         label: "Laptop",
         projectId,
-        ...resolveProjectSettings(settings, projectId, null, file),
+        ...resolveProjectSettings(settings, projectId),
       },
       settings,
-      "defaultThreadEnvMode",
+      "sourceControlWritingStyle",
+      undefined,
+      ["mode", "customInstructions"],
     );
-    expect(fromEnvironment.map((layer) => [layer.value, layer.effective])).toEqual([
-      ["Inherits", false],
-      ["Current checkout", true],
-      ["Inherits", false],
-      ["Current checkout", false],
+    expect(layers.map((layer) => [layer.key, layer.effective])).toEqual([
+      ["project", false],
+      ["environment", false],
+      ["built-in", true],
+    ]);
+  });
+});
+
+describe("settingInheritanceLayers agent feedback", () => {
+  it("labels agent feedback modes as the Labs picker does", () => {
+    const settings = { ...DEFAULT_SERVER_SETTINGS, agentFeedback: { mode: "on-request" as const } };
+    const layers = settingInheritanceLayers(
+      {
+        environmentId,
+        label: "Laptop",
+        projectId: null,
+        ...resolveProjectSettings(settings, projectId),
+      },
+      settings,
+      "agentFeedback",
+    );
+    expect(layers.map((layer) => [layer.key, layer.value, layer.effective])).toEqual([
+      ["environment", "When I ask", true],
+      ["built-in", "Off", false],
     ]);
   });
 });

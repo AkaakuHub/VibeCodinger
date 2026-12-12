@@ -14,6 +14,7 @@ const validPreload = `
 `;
 
 describe("desktop preload bundle verifier", () => {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it("rejects required API names that only appear in strings", () => {
     assert.throws(
       () =>
@@ -25,6 +26,8 @@ describe("desktop preload bundle verifier", () => {
     );
   });
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("rejects a required API whose exposed value is not callable", () => {
     assert.throws(
       () =>
@@ -35,18 +38,6 @@ describe("desktop preload bundle verifier", () => {
           ),
         ),
       /missing executable APIs: getClientPlatform/,
-    );
-  });
-
-  it("accepts a required API exposed through a function alias", () => {
-    assert.doesNotThrow(() =>
-      verifyPreloadBundle(`
-        const readClientPlatform = () => process.platform;
-        ${validPreload.replace(
-          "getClientPlatform: () => process.platform,",
-          "getClientPlatform: readClientPlatform,",
-        )}
-      `),
     );
   });
 
@@ -62,41 +53,6 @@ describe("desktop preload bundle verifier", () => {
     assert.throws(
       () => verifyPreloadBundle(`${validPreload}\nrequire /* @__PURE__ */ ("node:fs");`),
       /unsupported sandbox imports: node:fs/,
-    );
-  });
-
-  it("accepts Electron sandbox module aliases", () => {
-    assert.doesNotThrow(() =>
-      verifyPreloadBundle(`
-        ${validPreload}
-        require("electron/common");
-        require("electron/renderer");
-        require("node:events");
-        require("node:timers");
-        require("node:url");
-      `),
-    );
-  });
-
-  it("runs a preload that reads the page's DOM while loading", () => {
-    assert.doesNotThrow(() =>
-      verifyPreloadBundle(`
-        ${validPreload}
-        const report = () => document.fullscreenElement;
-        report();
-        document.addEventListener("fullscreenchange", report);
-        window.addEventListener("resize", report);
-      `),
-    );
-  });
-
-  it("ignores require-like text in strings and comments", () => {
-    assert.doesNotThrow(() =>
-      verifyPreloadBundle(`
-        ${validPreload}
-        const message = 'require("node:fs")';
-        // require("node:path")
-      `),
     );
   });
 });

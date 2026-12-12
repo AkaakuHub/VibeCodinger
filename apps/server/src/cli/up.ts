@@ -15,6 +15,23 @@ import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+import {
+  connectSubcommands,
+  disconnectCloud,
+  headlessFlag,
+  linkEnvironmentForConnect,
+  requireConnectAllowed,
+  runCloudCommand,
+  waitForReachability,
+} from "./connect.ts";
+import {
+  connectRequestCommand,
+  hostRequestFlags,
+  requestHostEnrollment,
+} from "./connectRequest.ts";
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
 
@@ -306,6 +323,7 @@ export const upCommand = Command.make("up", {
     { command: "vibecodinger up --yes", description: "Take the defaults with no questions." },
     { command: "vibecodinger status --json", description: "Read the settings from a script." },
   ]),
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   Command.withHandler(
     Effect.fn("cli.up.run")(function* (flags) {
       const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
@@ -320,6 +338,55 @@ export const upCommand = Command.make("up", {
       );
     }),
   ),
+=======
+  Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
+);
+
+export const connectCommand = Command.make("connect", {
+  ...projectLocationFlags,
+  headless: headlessFlag,
+  ...hostRequestFlags,
+}).pipe(
+  Command.withDescription(
+    "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+  ),
+  Command.withExamples([
+    { command: "t3 connect", description: "Sign in here and turn on T3 Connect." },
+    {
+      command: "t3 connect --for you@example.com --json",
+      description: "Ask to join that account. Approve from a signed-in device, even hours later.",
+    },
+    { command: "t3 connect request status", description: "Check that request." },
+  ]),
+  Command.withHandler((flags) =>
+    runCloudCommand(
+      flags,
+      Effect.gen(function* () {
+        if (Option.isSome(flags.for)) {
+          return yield* requestHostEnrollment({
+            baseDir: flags.baseDir,
+            address: flags.for.value,
+            json: flags.json,
+          });
+        }
+        if (flags.json) {
+          return yield* new CliError.UserError({
+            cause: "connect",
+            userMessage: "--json needs --for.",
+          });
+        }
+        return yield* setUp({
+          ...flags,
+          connect: Option.some(true),
+          lan: Option.none(),
+          yes: false,
+        });
+      }),
+      { quietLogs: true },
+    ),
+  ),
+  Command.withSubcommands([...connectSubcommands, connectRequestCommand]),
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 );
 
 const setupJson = (setup: Setup) =>

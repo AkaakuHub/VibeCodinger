@@ -1,4 +1,10 @@
 import { describe, expect, it } from "@effect/vitest";
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no generateKeyPairSync.
+import * as NodeCrypto from "node:crypto";
+import * as Clock from "effect/Clock";
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -94,6 +100,60 @@ describe("webhook route", () => {
     }),
   );
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
+=======
+  it.live("trusts the relay's delivery id and receive time only with its signed proof", () =>
+    Effect.gen(function* () {
+      const received: Array<WebhookTriggerRequest> = [];
+      const { handler, dispose } = handlerFor((request) => {
+        received.push(request);
+        return Effect.succeed({
+          _tag: "accepted",
+          deliveryId: ScheduledTaskWebhookDeliveryId.make("delivery:1"),
+          outcome: "accepted",
+        });
+      });
+      const send = (path: string, headers: Record<string, string>) =>
+        Effect.promise(() => handler(post(path, "{}", headers)));
+      const receivedAt = "2026-10-04T10:00:00.000Z";
+      const relayHeaders = {
+        "x-t3-relay-delivery-id": "relay-1",
+        "x-t3-relay-received-at": receivedAt,
+      };
+      const forged = NodeCrypto.generateKeyPairSync("ed25519", {
+        privateKeyEncoding: { format: "pem", type: "pkcs8" },
+        publicKeyEncoding: { format: "pem", type: "spki" },
+      });
+      const proof = yield* relayProof({ deliveryId: "relay-1", receivedAt, hookId: "id" });
+      const forgedProof = yield* relayProof({
+        deliveryId: "relay-1",
+        receivedAt,
+        hookId: "id",
+        privateKey: forged.privateKey,
+      });
+      yield* send("/api/hooks/id/tok", { ...relayHeaders, "x-t3-relay-delivery": proof });
+      yield* send("/api/hooks/id/tok", relayHeaders);
+      yield* send("/api/hooks/id/tok", { ...relayHeaders, "x-t3-relay-delivery": forgedProof });
+      yield* send("/api/hooks/id/tok", {
+        ...relayHeaders,
+        "x-t3-relay-delivery-id": "relay-2",
+        "x-t3-relay-delivery": proof,
+      });
+      yield* send("/api/hooks/other/tok", { ...relayHeaders, "x-t3-relay-delivery": proof });
+      yield* Effect.promise(() => dispose());
+      expect(received.map((request) => request.relayDeliveryId)).toEqual([
+        "relay-1",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(received[0]?.receivedAt).toBe(receivedAt);
+      expect(received.slice(1).every((request) => request.receivedAt === undefined)).toBe(true);
+    }),
+  );
+
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("keeps a browser's session cookie out of the request a task reads", async () => {
     const received: Array<WebhookTriggerRequest> = [];
     const { handler, dispose } = handlerFor((request) => {
@@ -118,6 +178,7 @@ describe("webhook route", () => {
     }
   });
 
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
   it("maps service outcomes to HTTP status codes", async () => {
     const deliveryId = ScheduledTaskWebhookDeliveryId.make("delivery:1");
     const cases: ReadonlyArray<[WebhookTriggerResult, number, string]> = [
@@ -145,6 +206,8 @@ describe("webhook route", () => {
     }
   });
 
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   it("rejects oversized bodies and malformed paths before reaching the service", async () => {
     let calls = 0;
     const { handler, dispose } = handlerFor(() => {
@@ -179,6 +242,7 @@ describe("webhook route", () => {
       await dispose();
     }
   });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
   it("refuses HEAD probes without triggering the hook", async () => {
     let calls = 0;
@@ -221,4 +285,6 @@ describe("webhook route", () => {
       }
     }
   });
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 });

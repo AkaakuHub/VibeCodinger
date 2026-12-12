@@ -194,12 +194,17 @@ function FirstRunRecovery({
     <main className="flex h-dvh min-h-0 items-center justify-center bg-background px-6 text-foreground">
       <div className="flex max-w-sm flex-col items-center text-center">
         <h1 className="text-lg font-semibold">
-          {settingsReadFailed ? gt("Could not read settings") : gt("Still connecting")}
+          {settingsReadFailed ? gt`Could not read settings` : gt`Still connecting`}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {settingsReadFailed
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
             ? gt("Your saved settings could not be loaded.")
             : gt("VibeCodinger could not confirm this workspace.")}
+=======
+            ? gt`Your saved settings could not be loaded.`
+            : gt`T3 Code could not confirm this workspace.`}
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
         </p>
         <Button
           className="mt-5"
@@ -215,7 +220,7 @@ function FirstRunRecovery({
           }}
         >
           <RefreshIcon refreshing={retrying} />
-          {settingsReadFailed ? gt("Retry") : gt("Reload")}
+          {settingsReadFailed ? gt`Retry` : gt`Reload`}
         </Button>
       </div>
     </main>

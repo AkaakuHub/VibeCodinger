@@ -91,19 +91,18 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
     const { entry, prepared, descriptor } = yield* reachOutdatedHost(environmentId);
     // Discovery still holds the old relay descriptor and would re-block the
     // environment from it, so replace that before clearing the block.
-    const switchBackOn = Effect.gen(function* () {
+    const clearBlock = Effect.gen(function* () {
       if (hasRelayRoute(entry)) {
         const discovery = yield* RelayEnvironmentDiscovery.RelayEnvironmentDiscovery;
         yield* discovery.refresh;
       }
       yield* registry.setCompatibility(environmentId, null);
-      yield* registry.setEnabled(environmentId, true);
     });
 
     // A host updated by hand is already compatible, and a bare socket would be
     // rejected with 426, so there is nothing to update.
     if (isCompatibleDescriptor(descriptor)) {
-      yield* switchBackOn;
+      yield* clearBlock;
       return { targetVersion: descriptor.serverVersion };
     }
 
@@ -116,9 +115,13 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
           msg("Update VibeCodinger on {host} manually; it cannot update itself.", {
             host: descriptor.label,
           }),
+=======
+          msg`Update T3 Code on ${{ host: descriptor.label }} manually; it cannot update itself.`,
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
         ),
       });
     }
@@ -138,6 +141,7 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
               Layer.mergeAll(
                 Socket.layerWebSocket(prepared.socketUrl, {
                   openTimeout: SOCKET_OPEN_TIMEOUT,
+                  ...(prepared.socketHeaders ? { headers: prepared.socketHeaders } : {}),
                 }).pipe(
                   Layer.provide(Layer.succeed(Socket.WebSocketConstructor, webSocketConstructor)),
                 ),
@@ -148,51 +152,49 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
         );
         const client = yield* makeWsRpcProtocolClient.pipe(Effect.provide(protocolContext));
 
-        const updateResult: ServerSelfUpdateResult =
-          capabilities.serverSelfUpdateProgress === true
-            ? yield* Effect.gen(function* () {
-                const terminal = yield* Ref.make(Option.none<ServerSelfUpdateResult>());
-                let receivedProgress = false;
-                const streamExit = yield* client[WS_METHODS.serverUpdateServerWithProgress](
-                  input,
-                ).pipe(
-                  Stream.runForEach((event) =>
-                    event.type === "complete"
-                      ? Ref.set(terminal, Option.some(event.result))
-                      : Effect.sync(() => {
-                          receivedProgress = true;
-                        }).pipe(Effect.andThen(onStage(event.stage))),
-                  ),
-                  Effect.exit,
-                );
-                const selfUpdateMethod = capabilities.serverSelfUpdate;
-                // Desktop preparation needs its terminal commit token.
-                const accepted =
-                  receivedProgress &&
-                  (selfUpdateMethod === "boot-service" || selfUpdateMethod === "respawn")
-                    ? { targetVersion: input.targetVersion, method: selfUpdateMethod }
-                    : undefined;
-                return yield* resolveServerUpdateProgressResult(
-                  input.targetVersion,
-                  yield* Ref.get(terminal),
-                  streamExit,
-                  accepted,
-                );
-              })
-            : yield* client[WS_METHODS.serverUpdateServer](input).pipe(
-                // Older servers can drop the socket before acknowledging the restart.
-                Effect.catchCauseIf(
-                  (cause) =>
-                    (capabilities.serverSelfUpdate === "boot-service" ||
-                      capabilities.serverSelfUpdate === "respawn") &&
-                    isLegacyUpdateHandoffLoss(cause),
-                  () =>
-                    Effect.succeed({
-                      targetVersion: input.targetVersion,
-                      method: capabilities.serverSelfUpdate as "boot-service" | "respawn",
-                    } satisfies ServerSelfUpdateResult),
-                ),
-              );
+        let updateResult: ServerSelfUpdateResult;
+        if (capabilities.serverSelfUpdateProgress === true) {
+          const terminal = yield* Ref.make(Option.none<ServerSelfUpdateResult>());
+          let receivedProgress = false;
+          const streamExit = yield* client[WS_METHODS.serverUpdateServerWithProgress](input).pipe(
+            Stream.runForEach((event) =>
+              event.type === "complete"
+                ? Ref.set(terminal, Option.some(event.result))
+                : Effect.sync(() => {
+                    receivedProgress = true;
+                  }).pipe(Effect.andThen(onStage(event.stage))),
+            ),
+            Effect.exit,
+          );
+          const selfUpdateMethod = capabilities.serverSelfUpdate;
+          // Desktop preparation needs its terminal commit token.
+          const accepted =
+            receivedProgress &&
+            (selfUpdateMethod === "boot-service" || selfUpdateMethod === "respawn")
+              ? { targetVersion: input.targetVersion, method: selfUpdateMethod }
+              : undefined;
+          updateResult = yield* resolveServerUpdateProgressResult(
+            input.targetVersion,
+            yield* Ref.get(terminal),
+            streamExit,
+            accepted,
+          );
+        } else {
+          updateResult = yield* client[WS_METHODS.serverUpdateServer](input).pipe(
+            // Older servers can drop the socket before acknowledging the restart.
+            Effect.catchCauseIf(
+              (cause) =>
+                (capabilities.serverSelfUpdate === "boot-service" ||
+                  capabilities.serverSelfUpdate === "respawn") &&
+                isLegacyUpdateHandoffLoss(cause),
+              () =>
+                Effect.succeed({
+                  targetVersion: input.targetVersion,
+                  method: capabilities.serverSelfUpdate as "boot-service" | "respawn",
+                } satisfies ServerSelfUpdateResult),
+            ),
+          );
+        }
 
         if (
           updateResult.method === "desktop-app" &&
@@ -241,14 +243,18 @@ export const updateOutdatedHost = Effect.fn("clientRuntime.connection.updateOutd
       return yield* new OutdatedHostUpdateError({
         environmentId,
         ...translatableMessage(
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
           msg("{host} did not come back on a compatible VibeCodinger version.", {
             host: descriptor.label,
           }),
+=======
+          msg`${{ host: descriptor.label }} did not come back on a compatible T3 Code version.`,
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
         ),
       });
     }
 
-    yield* switchBackOn;
+    yield* clearBlock;
     return { ...result, targetVersion: resumed.value.serverVersion };
   },
 );

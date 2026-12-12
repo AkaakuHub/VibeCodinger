@@ -1,7 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - Drive actual subprocesses and their file permissions.
+// oxlint-disable effecttsgo/node-builtin-import -- Drive actual subprocesses and their file permissions.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
-import * as NodeFS from "node:fs";
 import * as NodeEvents from "node:events";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
@@ -12,6 +10,7 @@ import * as NodeProcess from "node:process";
 import { assert, describe, expect, it } from "@effect/vitest";
 
 import { make } from "./DesktopBackendRecovery.ts";
+import { recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
 import { loadMacProcessAuditToken } from "./MacProcessAuditToken.ts";
 
@@ -103,6 +102,7 @@ async function checkPortIsFree(port: number) {
 describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "linux")(
   "desktop backend recovery",
   () => {
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
     it.runIf(NodeProcess.platform === "darwin")(
       "cleans up a truncated record only after the writer releases it",
       async () => {
@@ -152,6 +152,22 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
         assert.deepEqual(errors, []);
       },
     );
+=======
+    it("skips the recovery worker only for a missing or empty owner-only directory", async () => {
+      await using appData = await NodeFSP.mkdtempDisposable(
+        NodePath.join(NodeOS.tmpdir(), "t3-backend-records-"),
+      );
+      const records = recoveryDirectory(appData.path);
+      assert.isTrue(await records.hasNoPendingRecords());
+      await NodeFSP.mkdir(records.path, { mode: 0o700 });
+      assert.isTrue(await records.hasNoPendingRecords());
+      await NodeFSP.chmod(records.path, 0o755);
+      assert.isFalse(await records.hasNoPendingRecords());
+      await NodeFSP.chmod(records.path, 0o700);
+      await NodeFSP.writeFile(NodePath.join(records.path, "pending.partial"), "");
+      assert.isFalse(await records.hasNoPendingRecords());
+    });
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
 
     it("releases a frozen orphan's port and leaves a backend with a live launcher running", async () => {
       await using cleanup = new AsyncDisposableStack();
@@ -210,6 +226,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
       await checkPortIsFree(orphan.port);
       assert.equal(native.read(live.pid), live.token);
     });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
     it.runIf(NodeProcess.platform === "linux")(
       "recovers an AppImage orphan after a relaunch mounts the app at a new path",
@@ -257,5 +274,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
         assert.isUndefined(native.read(orphan.pid));
       },
     );
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
   },
 );

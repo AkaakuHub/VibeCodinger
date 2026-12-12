@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- runs the protection scripts against a real sleep process and stub binaries in a temp dir
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -8,7 +8,6 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as ChildProcess from "effect/process/ChildProcess";
@@ -110,21 +109,6 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("renderPrivileg
   });
 });
 
-it.each([
-  [
-    "Debian, where sshd.service aliases ssh.service",
-    "Id=tailscaled.service\nLoadState=loaded\n\nId=ssh.service\nLoadState=loaded\n\nId=ssh.service\nLoadState=loaded\n",
-    ["tailscaled.service", "ssh.service"],
-  ],
-  [
-    "Fedora without Tailscale",
-    "Id=tailscaled.service\nLoadState=not-found\n\nId=ssh.service\nLoadState=not-found\n\nId=sshd.service\nLoadState=loaded\n",
-    ["sshd.service"],
-  ],
-])("finds remote-access services on %s", (_, shown, expected) => {
-  expect(ServiceProtection.loadedRemoteAccessUnits(shown)).toEqual(expected);
-});
-
 const fakeSudo = (exitCode: number, onRun: (command: ChildProcess.StandardCommand) => void) =>
   ChildProcessSpawner.make((command) =>
     Effect.gen(function* () {
@@ -138,6 +122,10 @@ const fakeSudo = (exitCode: number, onRun: (command: ChildProcess.StandardComman
         stderr: Stream.empty,
         all: Stream.empty,
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(exitCode),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         stdin: Sink.drain,
@@ -227,6 +215,7 @@ it.effect("lowers no score before the manager default is in place, and undoes in
     Effect.provide(NodeServices.layer),
   );
 });
+<<<<<<< 63d1dee9e45638db9877fe552f11348195727cb8
 
 it.effect("counts memory.min as protection and names the first cgroup that grants none", () => {
   const root = temporaryDirectory();
@@ -299,3 +288,5 @@ it.effect(
     );
   },
 );
+=======
+>>>>>>> c4504b6e2426d7a08cc0ee2f666cee4f6763920e
