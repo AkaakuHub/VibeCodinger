@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- mocks node:fs fstatSync and opens real file descriptors to hand to the bootstrap reader
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
@@ -9,7 +9,7 @@ import { vi } from "vite-plus/test";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
 import { readBootstrapEnvelope } from "./bootstrap.ts";
-import { assertNone, assertSome } from "@effect/vitest/utils";
+import { assertSome } from "@effect/vitest/utils";
 
 const openSyncInterceptor = vi.hoisted(() => ({
   failPath: null as string | null,
@@ -46,7 +46,6 @@ vi.mock("node:fs", async (importOriginal) => {
 });
 
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
-const nullDevice = windowsHost ? "\\\\.\\NUL" : "/dev/null";
 const closeIfOpen = (fd: number) => {
   try {
     NodeFS.closeSync(fd);
@@ -87,6 +86,7 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       });
     }),
   );
+<<<<<<< 95e3981edc693843e3fac92331cc080d790782b0
 
   it.effect("falls back to reading the inherited fd when path duplication fails", () =>
     Effect.gen(function* () {
@@ -127,4 +127,6 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       assertNone(payload);
     }),
   );
+=======
+>>>>>>> 06fb17ed625b37a9ca24bb4ce82c1fb32ad9da6d
 });

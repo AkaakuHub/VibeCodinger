@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Serves a fake GitHub Release over real HTTP to the published launcher.
+// oxlint-disable effecttsgo/node-builtin-import -- Serves a fake GitHub Release over real HTTP to the published launcher.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
@@ -364,6 +364,7 @@ fs.readFileSync = (file, ...rest) => {
         );
       }),
   );
+<<<<<<< 95e3981edc693843e3fac92331cc080d790782b0
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "does not publish an unusable release",
     () =>
@@ -505,4 +506,6 @@ console.log(process.pid, provider.pid);
         assert.notInclude(stdout, orphaned, "the runtime's provider outlived the launcher");
       }),
   );
+=======
+>>>>>>> 06fb17ed625b37a9ca24bb4ce82c1fb32ad9da6d
 });
