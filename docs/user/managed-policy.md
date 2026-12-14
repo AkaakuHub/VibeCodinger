@@ -238,6 +238,7 @@ so restart VibeCodinger after that.
 
 ### Other capabilities
 
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
 - `webhookTasks: false`: scheduled tasks cannot use webhook triggers. Existing webhook tasks stay
   but do not run, and cannot be turned back on. Users can still edit or delete them.
   Workflow webhooks are refused too.
@@ -265,6 +266,19 @@ empty. A `codex` entry that is locked, or any `codex` entry under `maxRuntimeMod
 [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), since that runtime would skip
 your fields. In the same way, an `opencode` entry like that rules out a server URL, so OpenCode
 starts the binary you set.
+=======
+- `webhookTasks: false`: Disables scheduled-task and workflow webhooks.
+- `browserCookieImport: false`: Disables importing cookies from other browsers.
+- `previewTunnel: false`: Disables remote `localhost` tunneling and port forwarding (streams tabs instead).
+- `worktreeLayoutCommands: false`: Disables `t3.json` `worktreeLayout` `create`/`remove` commands.
+- `linkedEnvironments: false`: Disables [linked environments](remote-access.md), including existing links: T3 Code stops reading, waiting on, or interrupting threads through them and stops checking whether linked machines are reachable. Users can still unlink and revoke access. Policies that lock the older `linkedEnvironmentsEnabled` setting to `false` keep working and mean the same.
+- `telemetry: false`: Disables product usage data and relay tracing for the server, desktop app, and server-opened browsers (does not control `app.t3.codes` or mobile).
+
+### Providers
+
+- `providers.allowedDrivers`: Whitelist of driver IDs (`codex`, `claudeAgent`, `cursor` (Grok Build), `opencode`, `antigravity`, `fx`, `kiro`, `pi`, `muse`, `acpRegistry`).
+- `providers.instances`: Sets or locks (`"locked": true`) fields across all instances of a driver (e.g., Bedrock/gateway env vars, `binaryPath`, `launchArgs`). Locking `codex` (or using `maxRuntimeMode`) disables ChatGPT-managed Codex; locking `opencode` disables external `serverUrl`.
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
 
 ### Updates
 

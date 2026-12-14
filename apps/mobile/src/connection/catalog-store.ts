@@ -17,17 +17,32 @@ import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 export const CONNECTION_CATALOG_KEY = "vibecodinger.connection-catalog.v1";
 
 const CATALOG_ERROR_MESSAGES = {
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
   decode: msg("Could not decode the local connection catalog: {cause}"),
   encode: msg("Could not encode the local connection catalog: {cause}"),
   load: msg("Could not load the local connection catalog: {cause}"),
   save: msg("Could not save the local connection catalog: {cause}"),
   delete: msg("Could not delete the local connection catalog: {cause}"),
+=======
+  decode: ({ cause }: { cause: string }) =>
+    msg`Could not decode the local connection catalog: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) =>
+    msg`Could not encode the local connection catalog: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) =>
+    msg`Could not load the local connection catalog: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) =>
+    msg`Could not save the local connection catalog: ${{ cause }}`,
+  delete: ({ cause }: { cause: string }) =>
+    msg`Could not delete the local connection catalog: ${{ cause }}`,
+  migrate: ({ cause }: { cause: string }) =>
+    msg`Could not migrate the local connection catalog: ${{ cause }}`,
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
 };
 
 function catalogError(operation: keyof typeof CATALOG_ERROR_MESSAGES, cause: unknown) {
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: m(CATALOG_ERROR_MESSAGES[operation], { cause: String(cause) }),
+    detail: m(CATALOG_ERROR_MESSAGES[operation]({ cause: String(cause) })),
   });
 }
 

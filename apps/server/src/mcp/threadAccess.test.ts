@@ -1,10 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
-  ThreadId,
-} from "@vibecodinger/contracts";
+import { EnvironmentId, type OrchestrationV2ThreadShell, ThreadId } from "@vibecodinger/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -62,11 +57,12 @@ it.effect("points a bare uuid at the mcp: thread it belongs to", () =>
   }),
 );
 
-it.effect("tells a caller with linked environments that the thread may be on one of them", () =>
+it.effect("points an attached thread's thread_ context id at the thread it names", () =>
   Effect.gen(function* () {
-    const error = yield* readBare([], { ...client, linkedEnvironments: true });
+    const error = yield* readBare([bareId], client, ThreadId.make(`thread_${bareId}`));
 
     expect(error.code).toBe("thread_not_found");
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
     expect(error.message).toContain("vc_environment_links");
     expect(error.message).toContain("environmentId");
 
@@ -98,23 +94,11 @@ it.effect("tells a caller with linked environments that the thread may be on one
           providerInstanceId: ProviderInstanceId.make("codex"),
         },
       },
+=======
+    expect(error.message).toBe(
+      `The thread was not found. Did you mean \`${bareId}\`? ${linksHint}`,
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
     );
-    expect(fenced.message).toBe("The thread was not found.");
-  }),
-);
-
-it.effect("points an unencoded delegated-task id at the encoded thread it belongs to", () =>
-  Effect.gen(function* () {
-    const commandId = `command:mcp:${bareId}:delegate-task:0e7d2c41-6b9a-4f3e-8d15-a2c4b6e8f019`;
-    const encoded = ThreadId.make(`thread:delegated-task:${encodeURIComponent(commandId)}`);
-    const error = yield* readBare(
-      [encoded],
-      client,
-      ThreadId.make(`thread:delegated-task:${commandId}`),
-    );
-
-    expect(error.code).toBe("thread_not_found");
-    expect(error.message).toContain(`\`${encoded}\``);
   }),
 );
 
@@ -136,5 +120,16 @@ it.effect("identifies the target and effective caller ceiling when a thread writ
       expect(error.message).toContain(`${runtimeMode}/${interactionMode}`);
       expect(error.message).not.toMatch(/child|parent mode/i);
     }
+  }),
+);
+
+it.effect("tells callers when an environmentId was passed as threadId", () =>
+  Effect.gen(function* () {
+    const error = yield* readBare([], client, ThreadId.make(client.environmentId));
+
+    expect(error.code).toBe("thread_not_found");
+    expect(error.message).toContain("this environment's id, not a thread id");
+    expect(error.message).toContain("t3-thread://v2/<environmentId>/<threadId>");
+    expect(error.message).not.toContain("t3_environment_links");
   }),
 );

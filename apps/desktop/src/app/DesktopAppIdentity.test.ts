@@ -44,7 +44,7 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit: Effect.void,
     exit: () => Effect.void,
     relaunch: () => Effect.void,
@@ -160,6 +160,7 @@ describe("DesktopAppIdentity", () => {
     ),
   );
 
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
   it.effect("uses a separate VibeCodinger development profile", () =>
     withIdentity(
       Effect.gen(function* () {
@@ -207,4 +208,30 @@ describe("DesktopAppIdentity", () => {
       { calls, environment },
     );
   });
+=======
+  it.effect.each([{ stage: "Beta", environment: {} }])(
+    "uses a valid native User-Agent product name for $stage",
+    ({ stage, environment }) => {
+      const calls: ElectronAppCalls = {
+        setAboutPanelOptions: [],
+        setDockIcon: [],
+        setName: [],
+      };
+
+      return withIdentity(
+        Effect.gen(function* () {
+          const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+          yield* identity.configure;
+
+          const runtimeName = calls.setName[0];
+          assert.isDefined(runtimeName);
+          assert.equal(runtimeName, `T3 Code ${stage}`);
+          assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
+          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+        }),
+        { calls, environment },
+      );
+    },
+  );
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
 });

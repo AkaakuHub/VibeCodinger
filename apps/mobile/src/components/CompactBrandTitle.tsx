@@ -34,7 +34,8 @@ export function CompactBrandTitle(
   // Measured only while the badge shows, so hiding it does not make it look like it fits.
   const [fullWidth, setFullWidth] = useState<number | null>(null);
   const showStage =
-    !props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth;
+    stageLabel !== null &&
+    (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
 
   const title = (
     <View
@@ -42,7 +43,11 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
       accessibilityLabel={props.accessibilityLabel ?? gt("VibeCodinger, Threads")}
+=======
+      accessibilityLabel={props.accessibilityLabel ?? gt`T3 Code, Threads`}
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"
@@ -87,7 +92,11 @@ export function CompactBrandTitle(
   return props.fit ? (
     <View
       className="min-w-0 flex-1 flex-row items-center"
-      onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+      onLayout={
+        stageLabel !== null
+          ? (event) => setAvailableWidth(event.nativeEvent.layout.width)
+          : undefined
+      }
     >
       {title}
     </View>

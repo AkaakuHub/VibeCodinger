@@ -39,7 +39,7 @@ vi.mock("./use-composer-drafts", async (importOriginal) => {
 });
 
 import { appAtomRegistry } from "./atom-registry";
-import { clearThreadOutboxEnvironment, removeThreadOutboxMessage } from "./thread-outbox-removal";
+import { clearThreadOutboxEnvironment } from "./thread-outbox-removal";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import { composerDraftsAtom } from "./use-composer-drafts";
 
@@ -91,6 +91,7 @@ afterEach(() => {
 });
 
 describe("thread outbox removal", () => {
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
   it("releases a removed message's attachment files with the removal itself", async () => {
     const message = queuedMessage({
       environmentId: "environment-1",
@@ -129,6 +130,8 @@ describe("thread outbox removal", () => {
     expect(remaining).toEqual([edited]);
   });
 
+=======
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
   it("releases only the cleared environment's queued attachment files", async () => {
     const cleared = queuedMessage({
       environmentId: "environment-1",
@@ -151,6 +154,7 @@ describe("thread outbox removal", () => {
     ).flat();
     expect(remaining.map((message) => message.messageId)).toEqual([kept.messageId]);
   });
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
 
   it("clears only removed pending drafts and keeps drafts for live messages", async () => {
     const cleared = queuedMessage({
@@ -248,4 +252,6 @@ describe("thread outbox removal", () => {
       warning.mockRestore();
     }
   });
+=======
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
 });

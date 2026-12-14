@@ -22,7 +22,12 @@ test(
       );
       const { credential } = await runPromise(decodePairing(issued.stdout));
 
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(host);

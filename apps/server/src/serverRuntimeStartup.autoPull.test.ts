@@ -14,11 +14,14 @@ import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./cloud/serviceProtocol.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
 import * as ServerConfig from "./config.ts";
+import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
+import * as GitWorkflowService from "./git/GitWorkflowService.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as EffectWorker from "./orchestration-v2/EffectWorker.ts";
 import * as LegacyV1ThreadImporter from "./orchestration-v2/legacy/LegacyV1ThreadImporter.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
+import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ProviderRuntimeRecovery from "./orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as ProviderSessionManager from "./orchestration-v2/ProviderSessionManager.ts";
@@ -95,6 +98,7 @@ it.effect("parks automatic pull until activation without delaying command readin
         autoBootstrapProjectFromCwd: false,
       }),
       Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
+      Layer.mock(DirectEndpoints.DirectEndpoints)({}),
       Layer.mock(LegacyV1ThreadImporter.LegacyV1ThreadImporter)({
         pendingThreadCount: Effect.succeed(0),
         reconcileShells: Effect.succeed(importSummary),
@@ -125,6 +129,7 @@ it.effect("parks automatic pull until activation without delaying command readin
           capabilities: { repositoryIdentity: true },
         }),
       }),
+      Layer.mock(ProjectionStore.ProjectionStoreV2)({}),
       Layer.mock(ProjectStore.ProjectStoreV2)({
         listShells: () => Effect.succeed(snapshot.projects),
       }),
@@ -143,12 +148,17 @@ it.effect("parks automatic pull until activation without delaying command readin
           ),
       }),
       Layer.mock(GitVcsDriver.GitVcsDriver)({
-        statusDetails: (root) =>
+        statusDetailsRemote: (root) =>
           Deferred.succeed(statusCalled, root).pipe(
             Effect.andThen(Effect.never),
             Effect.onInterrupt(() => Deferred.succeed(statusInterrupted, undefined)),
           ),
       }),
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
+=======
+      Layer.mock(GitWorkflowService.GitWorkflowService)({}),
+      Layer.mock(AnalyticsService.AnalyticsService)({ record: () => Effect.succeed(true) }),
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
       // No provider logins or Connect link, so startup records no owners.
       FileSystem.layerNoop({}),
       Layer.mock(ServerSecretStore.ServerSecretStore)({ get: () => Effect.succeedNone }),

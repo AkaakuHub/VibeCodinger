@@ -162,7 +162,7 @@ describe("device hub proxy", () => {
     expect(finalized()).toBe(1);
   });
 
-  it.each(["/vendor/serve-sim/helper/ws", "/vendor/serve-emu/ws"])(
+  it.each(["/vendor/serve-sim/helper/ws"])(
     "rejects input socket %s for a read-only session",
     async (path) => {
       const { handler, requests } = fixture([AuthOrchestrationReadScope]);
@@ -184,6 +184,7 @@ describe("device hub proxy", () => {
     await response.text();
   });
 
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
   it("reads Android fold state but requires operate scope to change it", async () => {
     const path = "http://vc.test/api/device-hub/vendor/serve-emu/api/fold?device=emulator-5554";
     const reader = fixture([AuthOrchestrationReadScope]);
@@ -230,6 +231,8 @@ describe("device hub proxy", () => {
     expect(headers[0]).not.toHaveProperty("x-forwarded-proto");
   });
 
+=======
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
   it("lets a viewer negotiate a WebRTC stream with read scope", async () => {
     const { handler, requests, headers } = fixture([AuthOrchestrationReadScope]);
     const offer = await handler(
@@ -316,7 +319,7 @@ describe("device hub proxy", () => {
     expect(requests).toEqual([]);
   });
 
-  it.each(["serve-sim", "serve-emu"])(
+  it.each(["serve-sim"])(
     "captures %s screenshots through hosts with their own stream routing",
     async (vendor) => {
       const { handler, requests, screenshots } = fixture(
@@ -359,6 +362,7 @@ it.each([
   expect(await response.text()).not.toContain("private credential diagnostic");
   expect(requests).toEqual([]);
 });
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
 
 it("rejects unsupported Duo routes", async () => {
   const { handler, requests } = fixture([AuthOrchestrationReadScope]);
@@ -368,3 +372,5 @@ it("rejects unsupported Duo routes", async () => {
   expect(response.status).toBe(404);
   expect(requests).toEqual([]);
 });
+=======
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023

@@ -2,17 +2,7 @@ import type { DeviceHostSummary } from "@vibecodinger/contracts";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
-import { agentDeviceQuickStart, pngDimensions, resolveHostId } from "./handlers.ts";
-
-const device = {
-  hostId: "local",
-  id: "ABCD-1234",
-  platform: "ios" as const,
-  name: "iPhone 17 Pro",
-  version: "iOS 27.0",
-  booted: true,
-  physical: false,
-};
+import { resolveHostId } from "./handlers.ts";
 
 const hosts = [
   { id: "local", label: "This machine" },
@@ -39,6 +29,7 @@ describe("device tool helpers", () => {
       expect(yield* resolveHostId(hosts, "olivermac")).toBe(mac);
     }),
   );
+<<<<<<< 6ef5051389445a19307a2f6c82cf586154f71cd2
 
   it.effect("rejects an unknown or ambiguous host and lists the candidates", () =>
     Effect.gen(function* () {
@@ -110,4 +101,6 @@ describe("device tool helpers", () => {
     expect(pngDimensions(png)).toEqual({ width: 1179, height: 2556 });
     expect(pngDimensions(new Uint8Array([1, 2, 3]))).toEqual({ width: 0, height: 0 });
   });
+=======
+>>>>>>> becf0d29d27aaa1c9b4b9f67a2dfbc0105a3f023
 });
