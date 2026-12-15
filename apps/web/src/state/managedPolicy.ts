@@ -1,11 +1,16 @@
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 import type {
   EnvironmentId,
   ManagedPolicySummary,
   ProviderDriverKind,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { EnvironmentId, ManagedPolicySummary, ProviderDriverKind } from "@vibecodinger/contracts";
+import { mSource, msg } from "gt-react";
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 import { useServerConfigs } from "./entities";
 import { usePrimaryEnvironmentId } from "./environments";
@@ -37,6 +42,19 @@ export function firstManagedDenial(
   return undefined;
 }
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
+=======
+/** What usage-data notices say when the policy turns product analytics off. */
+export function managedTelemetryOffMessage(
+  policy: ManagedPolicySummary | undefined,
+  resolve: MessageResolver = mSource,
+): string | undefined {
+  return policy?.limits?.telemetry === false
+    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
+    : undefined;
+}
+
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 export interface ManagedInstanceLocks {
   /** Keys inside the instance's `config` users cannot change. */
   readonly configKeys: ReadonlySet<string>;
@@ -51,7 +69,7 @@ export interface ManagedInstanceLocks {
 export function managedInstanceLocks(
   policy: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ManagedInstanceLocks | undefined {
   const paths = policy?.limits?.providers?.lockedInstanceFields?.[driver];
   if (policy === undefined || paths === undefined || paths.length === 0) return undefined;
@@ -61,6 +79,6 @@ export function managedInstanceLocks(
     configKeys: fieldsUnder("config."),
     environmentNames: fieldsUnder("environment."),
     wholeEnvironment: paths.includes("environment"),
-    reason: resolve(msg("Managed by {organization}.", { organization: policy.organization })),
+    reason: resolve(msg`Managed by ${{ organization: policy.organization }}.`),
   };
 }

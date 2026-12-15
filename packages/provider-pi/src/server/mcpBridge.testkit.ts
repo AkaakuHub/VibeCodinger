@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Executes the shipped Pi extension at its native JavaScript boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- Executes the shipped Pi extension at its native JavaScript boundary.
 import * as NodeCrypto from "node:crypto";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
@@ -55,6 +55,7 @@ function activatesOnRegistration(tool: RegisteredTool) {
 export async function loadMcpBridge(
   options: {
     readonly modern?: boolean;
+    readonly browserToolsAvailable?: boolean;
     readonly result?: unknown;
     readonly toolSearchAvailable?: boolean;
     readonly toolSearchDisabled?: boolean;
@@ -103,10 +104,18 @@ export async function loadMcpBridge(
   await NodeVM.runInNewContext(`${source}\nvibeCodingerMcpExtension(pi)`, {
     process: {
       env: {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
         VIBECODINGER_MCP_URL: "http://fixture.invalid/mcp",
         VIBECODINGER_MCP_BEARER_TOKEN: "fixture-token",
         VIBECODINGER_PI_MCP_EXTENSION_PATH: "/fixture/pi-vc-extension.ts",
         VIBECODINGER_PI_RUNTIME_MODE: options.runtimeMode,
+=======
+        T3_MCP_BROWSER_TOOLS: options.browserToolsAvailable ? "1" : "0",
+        T3_MCP_URL: "http://fixture.invalid/mcp",
+        T3_MCP_BEARER_TOKEN: "fixture-token",
+        T3_PI_MCP_EXTENSION_PATH: "/fixture/pi-t3-extension.ts",
+        T3_PI_RUNTIME_MODE: options.runtimeMode,
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
       },
     },
     AbortSignal,

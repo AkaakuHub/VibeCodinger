@@ -1,15 +1,26 @@
+import { trimUnescapedCliArgEdges } from "@vibecodinger/contracts";
 import { tokenizeCliArgs } from "@vibecodinger/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 
 import type { McpProviderSessionConfig } from "@vibecodinger/provider-core/server/mcpSession";
 import {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
   PI_VC_MCP_EXTENSION_FILENAME,
   PI_VC_MCP_EXTENSION_SOURCE,
   VIBECODINGER_MCP_BEARER_ENV,
   VIBECODINGER_MCP_URL_ENV,
   VIBECODINGER_PI_RUNTIME_MODE_ENV,
   VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV,
+=======
+  PI_T3_MCP_EXTENSION_FILENAME,
+  PI_T3_MCP_EXTENSION_SOURCE,
+  T3_MCP_BEARER_ENV,
+  T3_MCP_BROWSER_TOOLS_ENV,
+  T3_MCP_URL_ENV,
+  T3_PI_RUNTIME_MODE_ENV,
+  T3_PI_MCP_EXTENSION_PATH_ENV,
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 } from "./mcpExtensionSource.ts";
 
 const RESERVED_PI_LAUNCH_ARGUMENTS = new Set([
@@ -67,6 +78,7 @@ const PI_ARGUMENTS_WITHOUT_VALUES = new Set([
   "-nc",
   "--no-extensions",
   "-ne",
+  "--no-mcp",
   "--no-prompt-templates",
   "-np",
   "--no-skills",
@@ -102,7 +114,9 @@ function normalizePiBuiltInEqualsArguments(args: ReadonlyArray<string>): Readonl
 
 export function resolvePiLaunchArgs(launchArgs: string): PiLaunchArgsResolution {
   // Pi treats equals-form tokens as extension flags; split only known built-ins.
-  const args = normalizePiBuiltInEqualsArguments(tokenizeCliArgs(launchArgs));
+  const args = normalizePiBuiltInEqualsArguments(
+    tokenizeCliArgs(trimUnescapedCliArgEdges(launchArgs)),
+  );
   let hasProvider = false;
   let hasModel = false;
   for (let index = 0; index < args.length; index += 1) {
@@ -298,9 +312,16 @@ export function buildPiRpcLaunch(input: {
   }
   const environment = { ...input.environment };
   // MCP credentials belong to this T3 session; discard inherited server/parent credentials.
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
   delete environment[VIBECODINGER_MCP_URL_ENV];
   delete environment[VIBECODINGER_MCP_BEARER_ENV];
   delete environment[VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV];
+=======
+  delete environment[T3_MCP_URL_ENV];
+  delete environment[T3_MCP_BEARER_ENV];
+  delete environment[T3_MCP_BROWSER_TOOLS_ENV];
+  delete environment[T3_PI_MCP_EXTENSION_PATH_ENV];
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 
   return {
     args,
@@ -317,8 +338,15 @@ export function buildPiRpcLaunch(input: {
         : {}),
       ...(hasVibeCodingerMcp && input.mcpSession !== undefined
         ? {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
             [VIBECODINGER_MCP_URL_ENV]: input.mcpSession.endpoint,
             [VIBECODINGER_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
+=======
+            [T3_MCP_URL_ENV]: input.mcpSession.endpoint,
+            [T3_MCP_BROWSER_TOOLS_ENV]:
+              input.mcpSession.capabilities?.has("preview") === true ? "1" : "0",
+            [T3_MCP_BEARER_ENV]: bearerTokenFromAuthorizationHeader(
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
               input.mcpSession.authorizationHeader,
             ),
           }

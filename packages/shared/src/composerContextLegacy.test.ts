@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { upgradeLegacyContextMessage } from "./composerContextLegacy.ts";
+import { isUserAuthoredReviewComment } from "./reviewCommentFormat.ts";
 
 describe("upgradeLegacyContextMessage", () => {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
   const review =
     '<review_comment sectionId="s" filePath="f.ts" startIndex="1" endIndex="1">note</review_comment>';
 
@@ -178,6 +180,8 @@ describe("upgradeLegacyContextMessage", () => {
     expect(upgradeLegacyContextMessage(text).text).toContain("Line with hard break  \nnext");
   });
 
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
   it("binds U+FFFC placeholders to trailing terminal entries in order", () => {
     const text = [
       "Look at ￼ and ￼ please",
@@ -267,38 +271,6 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
-  it("keeps every line of a multiline legacy annotation comment", () => {
-    const text = [
-      "<preview_annotation>",
-      "Preview annotation:",
-      "Id: ann_2",
-      "Page: Checkout",
-      "Comment: First instruction",
-      "Second instruction",
-      "Targets: 1 selected element.",
-      "</preview_annotation>",
-    ].join("\n");
-    const upgraded = upgradeLegacyContextMessage(text);
-    expect(upgraded.records[0]).toMatchObject({
-      kind: "preview-annotation",
-      comment: "First instruction\nSecond instruction",
-    });
-  });
-
-  it("keeps markup inside a legacy annotation comment", () => {
-    const text = [
-      "<preview_annotation>",
-      "Preview annotation:",
-      "Comment: Change this",
-      "<div>keep me</div>",
-      "and this too",
-      "</preview_annotation>",
-    ].join("\n");
-    expect(upgradeLegacyContextMessage(text).records[0]).toMatchObject({
-      comment: "Change this\n<div>keep me</div>\nand this too",
-    });
-  });
-
   it("upgrades trailing preview annotation blocks", () => {
     const text = [
       "bigger",
@@ -359,6 +331,7 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
   it("keeps a literal preview opening tag inside its annotation comment", () => {
     const upgraded = upgradeLegacyContextMessage(
       [
@@ -382,6 +355,8 @@ describe("upgradeLegacyContextMessage", () => {
     });
   });
 
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
   it("keeps adjacent preview annotations separate and in their original order", () => {
     const upgraded = upgradeLegacyContextMessage(
       [
@@ -441,6 +416,7 @@ describe("upgradeLegacyContextMessage", () => {
     ]);
   });
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
   it("keeps a trailing review beside a terminal chip whose payload follows it", () => {
     const upgraded = upgradeLegacyContextMessage(
       `@build:7 ${review}\n\n<terminal_context>\n- Build line 7:\n  output\n</terminal_context>`,
@@ -448,6 +424,19 @@ describe("upgradeLegacyContextMessage", () => {
     expect(upgraded.text).toBe(
       "[Build line 7](vc-context://v1/terminal/legacy_terminal_1) [f.ts line](vc-context://v1/review-comment/legacy_review-comment_1)",
     );
+=======
+  it("upgrades a review block after prose that mentions the tag", () => {
+    const review =
+      '<review_comment sectionId="s" filePath="f.ts" startIndex="1" endIndex="1">note</review_comment>';
+    const longPath = `<review_comment sectionId="s" filePath="${"x".repeat(2049)}" startIndex="1" endIndex="1">`;
+    for (const mention of ["<review_comment>", "<review_comment", longPath]) {
+      const upgraded = upgradeLegacyContextMessage(`Handle ${mention} tags:\n\n${review}`);
+      expect(upgraded.text).toBe(
+        `Handle ${mention} tags:\n\n[f.ts line](t3-context://v1/review-comment/legacy_review-comment_1)`,
+      );
+      expect(upgraded.records).toMatchObject([{ filePath: "f.ts", text: "note" }]);
+    }
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
   });
 
   it("handles the combined legacy send order: terminal, element, preview, review", () => {
@@ -491,5 +480,36 @@ describe("upgradeLegacyContextMessage", () => {
       "legacy_preview-annotation_1",
       "legacy_review-comment_1",
     ]);
+  });
+});
+
+describe("isUserAuthoredReviewComment", () => {
+  it("distinguishes PR selections and reidentified selections from generated context and findings", () => {
+    const selection = {
+      id: "review-comment_pull-request-selection-apps-demo-src-1234567890abcdef",
+      sectionId: "pull-request:42",
+      diff: "@@ -7,1 +7,1 @@\n-const retryLimit = 2;\n+const retryLimit = 4;",
+    };
+    expect(isUserAuthoredReviewComment(selection)).toBe(true);
+    expect(
+      isUserAuthoredReviewComment({
+        ...selection,
+        id: "550e8400-e29b-41d4-a716-446655440000",
+      }),
+    ).toBe(true);
+    expect(
+      isUserAuthoredReviewComment({
+        ...selection,
+        contextId: "550e8400-e29b-41d4-a716-446655440001",
+        pullRequest: { number: 42 },
+      }),
+    ).toBe(false);
+    for (const id of [
+      "pull-request-finding:PRRT_123",
+      "review-comment_pull-request-finding-PRRT_123-1234567890abcdef",
+    ]) {
+      expect(isUserAuthoredReviewComment({ ...selection, id, diff: "" })).toBe(false);
+      expect(isUserAuthoredReviewComment({ ...selection, id })).toBe(false);
+    }
   });
 });

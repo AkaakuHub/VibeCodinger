@@ -1,6 +1,7 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
 
+import type { DesktopBridge } from "@vibecodinger/contracts";
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
@@ -19,6 +20,21 @@ const devElectronCommand =
   NodeOS.platform() === "win32"
     ? "node scripts/dev-electron.mjs"
     : "exec node scripts/dev-electron.mjs";
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
+=======
+const clerkPublishableKey = repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
+const clerkJwtTemplate = repoEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim();
+const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
+const connectConfig: DesktopBridge["connectConfig"] =
+  clerkPublishableKey && clerkJwtTemplate && relayUrl
+    ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
+    : null;
+const publicConfigDefine = {
+  __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
+  __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
+};
+
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
 
 /**
@@ -72,11 +88,6 @@ export default defineConfig({
         dependsOn: ["vibecodinger#build"],
         cache: false,
       },
-      // A local tsbuildinfo is leftover build state, not a typecheck input.
-      typecheck: {
-        command: "effect-tsgo tsrs --noEmit",
-        cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-      },
     },
   },
   pack: [
@@ -86,6 +97,22 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
+=======
+      define: publicConfigDefine,
+      // Main only uses a small set of schemas; avoid pulling unused client/RPC re-exports at boot.
+      inputOptions: {
+        treeshake: {
+          moduleSideEffects: [
+            { test: /[\\/]packages[\\/]contracts[\\/]src[\\/][^\\/]+\.ts$/, sideEffects: false },
+            {
+              test: /[\\/]packages[\\/]client-runtime[\\/]src[\\/][^\\/]+[\\/]index\.ts$/,
+              sideEffects: false,
+            },
+          ],
+        },
+      },
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
       clean: true,

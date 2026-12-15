@@ -3,11 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   collectChannelSwitchTargets,
-  collectRestartingMachines,
   localSwitchBlockReason,
   collectServerUpdateTargets,
   describeUpdateCapsule,
-  describeUpdateEverything,
+  resolveFleetTargetVersion,
   resolveRestoredRetry,
   runUpdateEverything,
   type UpdateEverythingMachine,
@@ -61,6 +60,18 @@ function withoutDesktopControl(base: UpdateEverythingMachine): UpdateEverythingM
   };
 }
 
+describe("resolveFleetTargetVersion", () => {
+  it("moves servers to a newer release on this app's track only", () => {
+    const offered = "0.1.14-nightly.20261201.5550";
+    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5564")).toBe(
+      "0.1.14-nightly.20261201.5564",
+    );
+    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5530")).toBe(offered);
+    expect(resolveFleetTargetVersion(offered, "0.1.15")).toBe(offered);
+    expect(resolveFleetTargetVersion(offered, null)).toBe(offered);
+  });
+});
+
 describe("collectServerUpdateTargets", () => {
   it("updates remote servers that can move to the target and names every skipped one", () => {
     const { targets, skipped } = collectServerUpdateTargets(
@@ -102,6 +113,7 @@ describe("collectServerUpdateTargets", () => {
       ["wsl-backend", "update VibeCodinger on that machine"],
     ]);
   });
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 
   it("says why a disconnected server was skipped when its connection says", () => {
     const replaced =
@@ -186,6 +198,8 @@ describe("collectServerUpdateTargets", () => {
       ).skipped.map((entry) => entry.label),
     ).toEqual(["off", "no-nightly"]);
   });
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 });
 
 describe("collectChannelSwitchTargets", () => {
@@ -345,50 +359,11 @@ describe("localSwitchBlockReason", () => {
   });
 });
 
-describe("collectRestartingMachines", () => {
-  it("lists updated servers, and this app's servers only when it installs", () => {
-    const withContinuation = (
-      id: string,
-      overrides: Partial<UpdateEverythingMachine> = {},
-      enabled = false,
-    ) => {
-      const base = machine(id, "0.0.40", "boot-service", overrides);
-      return {
-        ...base,
-        serverConfig: {
-          environment: base.serverConfig!.environment,
-          settings: { continueThreadsAfterServerUpdate: enabled },
-        },
-      };
-    };
-    const machines = [
-      withContinuation("this-app", { hostedByThisApp: true }, true),
-      withContinuation("alvin", {}, true),
-      withContinuation("opted-out", {}, false),
-      machine("old", "0.0.40", "boot-service"),
-      withContinuation("providers-only"),
-    ];
-    const servers = ["alvin", "opted-out", "old"].map((id) => ({
-      environmentId: EnvironmentId.make(id),
-    }));
-
-    expect(collectRestartingMachines(machines, servers, true)).toEqual([
-      { environmentId: "this-app", continuesThreads: true },
-      { environmentId: "alvin", continuesThreads: true },
-      { environmentId: "opted-out", continuesThreads: false },
-      { environmentId: "old", continuesThreads: false },
-    ]);
-    expect(
-      collectRestartingMachines(machines, servers, false).map((entry) => entry.environmentId),
-    ).toEqual(["alvin", "opted-out", "old"]);
-  });
-});
-
 describe("runUpdateEverything", () => {
   it("still updates remote machines when the local download fails", async () => {
     const calls: string[] = [];
     const result = await runUpdateEverything({
-      downloadLocal: async () => false,
+      prepareLocal: async () => null,
       updateProviders: async () => {
         calls.push("providers");
       },
@@ -398,6 +373,7 @@ describe("runUpdateEverything", () => {
     });
 
     expect(calls).toEqual(["providers", "servers"]);
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
     expect(result.localReady).toBe(false);
   });
 
@@ -514,6 +490,9 @@ describe("describeUpdateCapsule", () => {
     expect(describeUpdateCapsule({ ...run, trackSwitch: true }, [failed], null, 0).action).toBe(
       "dismiss",
     );
+=======
+    expect(result.localVersion).toBeNull();
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
   });
 });
 
@@ -550,12 +529,5 @@ describe("resolveRestoredRetry", () => {
     expect(describeUpdateCapsule(run, [{ ...view, restoredRetry: null }], null, 0).action).toBe(
       "dismiss",
     );
-  });
-
-  it("marks a server already on the target and offers nothing for one that is gone", () => {
-    expect(
-      resolveRestoredRetry(restored("remote"), [machine("remote", "0.1.12", "boot-service")]),
-    ).toBe("current");
-    expect(resolveRestoredRetry(restored("remote"), [])).toBeNull();
   });
 });

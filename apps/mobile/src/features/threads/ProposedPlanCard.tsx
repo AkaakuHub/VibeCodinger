@@ -5,12 +5,18 @@ import {
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import type { EnvironmentId } from "@vibecodinger/contracts";
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 import {
   proposedPlanTitle,
   stripDisplayedPlanMarkdown,
 } from "@vibecodinger/shared/proposedPlanText";
 import { useGT } from "gt-react-native";
 import { m } from "../../i18n/messages";
+=======
+import { proposedPlanTitle, stripDisplayedPlanMarkdown } from "@vibecodinger/shared/proposedPlanText";
+import { useMessages, useGT } from "gt-react-native";
+
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 import { useRef, useState, type ReactNode } from "react";
 import { View } from "react-native";
 
@@ -27,6 +33,7 @@ export function ProposedPlanCard(props: {
   readonly markdown: string;
   readonly renderMarkdown: (text: string) => ReactNode;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const canWrite = useAtomValue(projectEnvironment.writeFile.permissionAtom(props.environmentId));
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
@@ -39,7 +46,7 @@ export function ProposedPlanCard(props: {
     const relativePath = path.trim();
     if (!canWrite || !props.workspaceRoot || inFlight.current) return;
     if (!relativePath) {
-      Dialog.alert(gt("Enter a workspace path"));
+      Dialog.alert(gt`Enter a workspace path`);
       return;
     }
     inFlight.current = true;
@@ -53,36 +60,39 @@ export function ProposedPlanCard(props: {
       setSaving(false);
     });
     if (result._tag === "Success") {
-      Dialog.alert(gt("Plan saved to workspace"), result.value.relativePath);
+      Dialog.alert(gt`Plan saved to workspace`, result.value.relativePath);
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
-      Dialog.alert(gt("Could not save plan"), errorDisplayMessage(error, m) ?? String(error));
+      Dialog.alert(gt`Could not save plan`, errorDisplayMessage(error, m) ?? String(error));
     }
   };
 
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="flex-row items-center gap-2">
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
         <Text accessibilityRole="header" className="flex-1 font-vc-bold text-base text-foreground">
           {proposedPlanTitle(props.markdown) ?? gt("Proposed plan")}
+=======
+        <Text accessibilityRole="header" className="flex-1 font-t3-bold text-base text-foreground">
+          {proposedPlanTitle(props.markdown) ?? gt`Proposed plan`}
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
         </Text>
-        <CopyTextButton accessibilityLabel={gt("Copy plan")} text={contents} />
+        <CopyTextButton accessibilityLabel={gt`Copy plan`} text={contents} />
       </View>
       {props.renderMarkdown(stripDisplayedPlanMarkdown(props.markdown))}
       <View className="flex-row">
         <Button
-          label={saving ? gt("Saving...") : gt("Save to workspace")}
+          label={saving ? gt`Saving...` : gt`Save to workspace`}
           tone="secondary"
           disabled={!canWrite || !props.workspaceRoot || saving}
           onPress={() =>
             Dialog.prompt({
-              title: gt("Save plan to workspace"),
+              title: gt`Save plan to workspace`,
               // The write replaces an existing file, and the RPC has no create-only mode.
-              message: gt(
-                "Enter a path relative to the thread's workspace. A file already at that path is replaced.",
-              ),
+              message: gt`Enter a path relative to the thread's workspace. A file already at that path is replaced.`,
               initialValue: lastPath,
-              confirmText: gt("Save", { $context: "verb, confirm button" }),
+              confirmText: gt({ context: "verb, confirm button" })`Save`,
               onConfirm: (path) => void save(path),
             })
           }

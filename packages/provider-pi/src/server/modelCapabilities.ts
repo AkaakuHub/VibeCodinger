@@ -5,6 +5,7 @@ import {
 } from "@vibecodinger/contracts";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import * as Predicate from "effect/Predicate";
+import { PI_ANTHROPIC_FAST_MODE_MODELS } from "./mcpExtensionSource.ts";
 
 // xhigh/max require per-model thinkingLevelMap opt-in; global advertising makes set_thinking_level fail.
 const PI_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -64,10 +65,20 @@ function thinkingDescriptor(
   };
 }
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 // Pi has no service tier concept; provider extensions advertise `serviceTiers` on a model,
 // and VibeCodinger's injected extension sends the chosen id as the request's `service_tier`.
+=======
+// Pi has no service tier concept; provider extensions advertise `serviceTiers` on a model.
+// T3's injected extension sends the chosen id as `service_tier`, or Anthropic's Fast as `speed`.
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 function serviceTierDescriptor(model: unknown): ProviderOptionDescriptor | undefined {
-  const tiers = recordField(model, "serviceTiers");
+  const tiers =
+    recordField(model, "serviceTiers") ??
+    (recordField(model, "api") === "anthropic-messages" &&
+    PI_ANTHROPIC_FAST_MODE_MODELS.some((id) => id === recordField(model, "id"))
+      ? [{ id: "fast", name: "Fast" }]
+      : undefined);
   if (!Array.isArray(tiers)) return undefined;
   const seen = new Set<string>([PI_STANDARD_SERVICE_TIER]);
   const options: Array<ProviderOptionChoice> = [];

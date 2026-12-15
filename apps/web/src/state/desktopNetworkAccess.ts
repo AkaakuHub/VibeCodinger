@@ -10,7 +10,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { msg } from "gt-react";
 
-import { m } from "../i18n/messages";
+import { markedTextEnglish, type MarkedText } from "@vibecodinger/client-runtime/errors";
 
 const DESKTOP_NETWORK_ACCESS_STALE_TIME_MS = 30_000;
 
@@ -33,7 +33,11 @@ class DesktopNetworkAccessUnavailableError extends Schema.TaggedError<DesktopNet
   {},
 ) {
   override get message(): string {
-    return m(msg("Desktop network access is unavailable."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Desktop network access is unavailable.")];
   }
 }
 
@@ -42,7 +46,11 @@ class DesktopServerExposureStateLoadError extends Schema.TaggedError<DesktopServ
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return m(msg("Failed to load desktop server exposure state."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Failed to load desktop server exposure state.")];
   }
 }
 
@@ -51,7 +59,11 @@ class DesktopAdvertisedEndpointsLoadError extends Schema.TaggedError<DesktopAdve
   { cause: Schema.Defect() },
 ) {
   override get message(): string {
-    return m(msg("Failed to load advertised desktop endpoints."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Failed to load advertised desktop endpoints.")];
   }
 }
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Private Unix sockets exercise the real compositor transport.
+// oxlint-disable effecttsgo/node-builtin-import -- Private Unix sockets exercise the real compositor transport.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -13,7 +13,7 @@ vi.mock("electron", () => ({
     }),
   },
 }));
-import { captureNiriWindow, checkNiriCaptureSupport, niriSocketPath } from "./NiriSnapShot.ts";
+import { captureNiriWindow } from "./NiriSnapShot.ts";
 import { captureLinuxWindow, getLinuxCaptureSupport } from "./LinuxSnapShot.ts";
 
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
@@ -138,6 +138,7 @@ it("does not activate T3 until requested, then matches PID and title", async () 
   await snapshot.feedback!.activate("VibeCodinger");
   expect(calls).toContainEqual({ Action: { FocusWindow: { id: 3 } } });
 });
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 
 it("waits for the restored VibeCodinger window to map instead of polling", async () => {
   const snapshot = await captureNiriWindow(socketPath);
@@ -238,3 +239,5 @@ it("does not use stale, relative, or sandboxed Niri sockets", () => {
     niriSocketPath({ XDG_CURRENT_DESKTOP: "niri", NIRI_SOCKET: socketPath, FLATPAK_ID: "app" }),
   ).toBeUndefined();
 });
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed

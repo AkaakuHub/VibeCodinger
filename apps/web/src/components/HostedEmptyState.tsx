@@ -5,7 +5,14 @@ import type { ReactNode } from "react";
 import { APP_DISPLAY_NAME, DESKTOP_DOWNLOAD_URL } from "~/branding";
 import { isElectron } from "../env";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 import { CommandBlock } from "./CommandBlock";
+=======
+import { InstallT3Commands } from "./InstallT3Commands";
+import { retryClerkLoad, useClerkLoadFailed } from "./clerk/clerkLoadFailure";
+import { useT3ConnectAuthPrompt } from "./clerk/useT3ConnectAuthPrompt";
+import { CloudEnvironmentConnectRows } from "./cloud/CloudEnvironmentConnectList";
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -49,6 +56,65 @@ export function HostedEmptyState() {
   );
 }
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
+=======
+function T3ConnectSteps() {
+  const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
+  const loadFailed = useClerkLoadFailed();
+  const { openAuthPrompt } = useT3ConnectAuthPrompt();
+  // The connection runtime adds compatible computers by itself, which unmounts this screen.
+  // A checkbox adds one it left out: a computer removed on this device earlier.
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<EnvironmentId>>(() => new Set());
+  return (
+    <>
+      <SetupStep number={1}>
+        {loadFailed ? (
+          <Button size="sm" onClick={retryClerkLoad}>
+            <T>Retry sign-in</T>
+          </Button>
+        ) : isSignedIn ? (
+          <p className="flex items-center gap-1.5 text-muted-foreground">
+            <CheckIcon className="size-4" />
+            <T>Signed in</T>
+          </p>
+        ) : (
+          <Button size="sm" disabled={!isLoaded} onClick={openAuthPrompt}>
+            <T>Sign in</T>
+          </Button>
+        )}
+      </SetupStep>
+      <SetupStep number={2}>
+        <RunOnComputer command="t3 connect" />
+        {isSignedIn ? (
+          <div className="mt-4 space-y-1.5">
+            <CloudEnvironmentConnectRows
+              primaryEnvironmentId={null}
+              savedEnvironments={[]}
+              refreshWhileEmpty
+              selection={{
+                selectedIds,
+                onChange: (environmentId, selected) =>
+                  setSelectedIds((current) => {
+                    const next = new Set(current);
+                    if (selected) next.add(environmentId);
+                    else next.delete(environmentId);
+                    return next;
+                  }),
+              }}
+              empty={
+                <p className="text-xs text-muted-foreground">
+                  <T>Waiting for your computer…</T>
+                </p>
+              }
+            />
+          </div>
+        ) : null}
+      </SetupStep>
+    </>
+  );
+}
+
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 function PairingSteps() {
   return (
     <>

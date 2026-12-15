@@ -1,6 +1,10 @@
 import type { FilesystemEntryMetadata } from "@vibecodinger/contracts";
 import { filePreviewDelimiter } from "@vibecodinger/shared/delimitedPreview";
-import { joinPath, resolvePathLinkTarget } from "@vibecodinger/shared/fileLinks";
+import {
+  joinPath,
+  resolveMarkdownLinkPath,
+  resolvePathLinkTarget,
+} from "@vibecodinger/shared/fileLinks";
 import {
   isWorkspaceAudioPreviewPath,
   isWorkspaceVideoPreviewPath,
@@ -58,13 +62,26 @@ function normalizeRelativePath(value: string): string | null {
 export function resolveFileLinkPath(
   workspaceRoot: string | null | undefined,
   targetPath: string,
+  homeDirectory?: string,
 ): string | null {
   if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
     if (!workspaceRoot) return null;
-    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot);
+    const expanded = resolvePathLinkTarget(targetPath, workspaceRoot, homeDirectory);
     return isAbsolutePath(expanded) ? expanded : null;
   }
   return isAbsolutePath(targetPath) ? targetPath : normalizeRelativePath(targetPath);
+}
+
+export function resolveMarkdownFileLinkPath(
+  workspaceRoot: string,
+  markdownDirectory: string,
+  targetPath: string,
+  homeDirectory?: string,
+): string | null {
+  if (targetPath.startsWith("~/") || targetPath.startsWith("~\\")) {
+    return resolveFileLinkPath(workspaceRoot, targetPath, homeDirectory);
+  }
+  return resolveMarkdownLinkPath(targetPath, markdownDirectory);
 }
 
 export function resolveWorkspaceRelativeFilePath(

@@ -1,4 +1,9 @@
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
 // @effect-diagnostics nodeBuiltinImport:off globalFetchInEffect:off - Hosted handoff test uses a real localhost listener without an OpenAI account.
+=======
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch-in-effect -- Hosted handoff test uses a real localhost listener without an OpenAI account.
+import * as NodeFS from "node:fs";
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
 import * as NodeHttp from "node:http";
 import * as NodePathLayer from "@effect/platform-node/NodePath";
 import { codexAuthHandoffUrl, readCodexAuthDelivery } from "@vibecodinger/shared/codexAuthHandoff";
@@ -9,9 +14,37 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { beforeEach, vi } from "vite-plus/test";
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
+=======
+const clerkStateDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-desktop-clerk-"));
+afterAll(() => {
+  NodeFS.rmSync(clerkStateDir, { recursive: true, force: true });
+});
+
+const { createClerkBridgeMock, requestSingleInstanceLockMock, storageAdapter, storageMock } =
+  vi.hoisted(() => ({
+    createClerkBridgeMock: vi.fn(),
+    requestSingleInstanceLockMock: vi.fn((_additionalData?: Record<string, unknown>) => true),
+    storageAdapter: {
+      getItem: vi.fn(),
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+    },
+    storageMock: vi.fn(),
+  }));
+
+vi.mock("@clerk/electron", () => ({
+  createClerkBridge: createClerkBridgeMock,
+}));
+
+vi.mock("@clerk/electron/storage", () => ({
+  storage: storageMock,
+}));
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopLaunchLinks from "./DesktopLaunchLinks.ts";
@@ -25,7 +58,15 @@ const ignoreWebLinks = DesktopWebLinks.DesktopWebLinks.of({
   setRendererReady: () => Effect.void,
 });
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
 const layerDesktopLaunchLinks = (
+=======
+const ignoreDialog = {
+  showMessageBox: () => Effect.succeed({ response: 1, checkboxChecked: false }),
+} as unknown as ElectronDialog.ElectronDialog["Service"];
+
+const layerDesktopClerk = (
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
   isDevelopment = true,
   events: string[] = [],
   platform: NodeJS.Platform = "darwin",
@@ -36,11 +77,24 @@ const layerDesktopLaunchLinks = (
     openExternal: () => Effect.succeed(true),
     openSystemSettings: () => Effect.succeed(false),
     copyText: () => Effect.void,
+    showItemInFolder: () => Effect.void,
   },
   listeners = new Map<string, (...args: unknown[]) => void>(),
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
+=======
+  stateDir = clerkStateDir,
+  pathLayer = NodePathLayer.layerPosix,
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
 ) => {
+  const branding = DesktopEnvironment.resolveDesktopAppBranding({
+    isDevelopment,
+    appVersion: "0.1.15",
+  });
   const environment = DesktopEnvironment.DesktopEnvironment.of({
     isDevelopment,
+    appVersion: "0.1.15",
+    branding,
+    displayName: branding.displayName,
     appDataDirectory: "/tmp/app-data",
     platform,
   } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
@@ -50,10 +104,11 @@ const layerDesktopLaunchLinks = (
       Effect.sync(() => {
         events.push(`setPath:${name}:${value}`);
       }),
-    requestSingleInstanceLock: Effect.sync(() => {
-      events.push("requestSingleInstanceLock");
-      return requestSingleInstanceLockMock();
-    }),
+    requestSingleInstanceLock: (additionalData?: Record<string, unknown>) =>
+      Effect.sync(() => {
+        events.push("requestSingleInstanceLock");
+        return requestSingleInstanceLockMock(additionalData);
+      }),
     quit: Effect.sync(() => {
       events.push("quit");
     }),
@@ -73,7 +128,7 @@ const layerDesktopLaunchLinks = (
   return DesktopLaunchLinks.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
-        NodePathLayer.layerPosix,
+        pathLayer,
         Layer.succeed(DesktopEnvironment.DesktopEnvironment, environment),
         Layer.succeed(ElectronApp.ElectronApp, electronApp),
         Layer.succeed(ElectronShell.ElectronShell, shell),
@@ -96,12 +151,15 @@ describe("DesktopLaunchLinks", () => {
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       name: "packaged Linux",
       isDevelopment: false,
       platform: "linux" as const,
       userData: "/tmp/app-data/vibecodinger",
     },
     {
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
       name: "packaged Windows",
       isDevelopment: false,
       platform: "win32" as const,
@@ -153,7 +211,11 @@ describe("DesktopLaunchLinks", () => {
       return Effect.gen(function* () {
         const launchLinks = yield* DesktopLaunchLinks.DesktopLaunchLinks;
         if (entry === "before configure") listeners.get("second-instance")?.({}, ["t3"]);
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
         yield* launchLinks.configure;
+=======
+        yield* clerk.configure();
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
 
         assert.equal(quit.mock.calls.length, 0);
         if (entry === "after configure") listeners.get("second-instance")!({}, ["t3"]);
@@ -164,6 +226,7 @@ describe("DesktopLaunchLinks", () => {
           layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners),
         ),
         Effect.provideService(ElectronApp.ElectronApp, electronApp),
+        Effect.provideService(ElectronDialog.ElectronDialog, ignoreDialog),
         Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
         Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
       );
@@ -193,8 +256,13 @@ describe("DesktopLaunchLinks", () => {
       listeners.get("open-url")?.({ preventDefault: () => undefined }, launchPair);
       assert.deepEqual(received, []);
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       yield* launchLinks.configure;
       listeners.get("second-instance")!({}, ["vibecodinger", later]);
+=======
+      yield* clerk.configure();
+      listeners.get("second-instance")!({}, ["t3", later]);
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
       yield* Effect.promise(() => delivered.promise);
 
       assert.deepEqual(received, [launchPair, first, second, later]);
@@ -202,6 +270,7 @@ describe("DesktopLaunchLinks", () => {
       Effect.scoped,
       Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
+      Effect.provideService(ElectronDialog.ElectronDialog, ignoreDialog),
       Effect.provideService(
         ElectronWindow.ElectronWindow,
         {} as ElectronWindow.ElectronWindow["Service"],
@@ -220,8 +289,13 @@ describe("DesktopLaunchLinks", () => {
     );
   });
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
   it.effect.each(["darwin", "win32", "linux"] as const)(
     "quits a second launch before initializing the application runtime on %s",
+=======
+  it.effect.each(["darwin"] as const)(
+    "quits a second launch before initializing Clerk or the application runtime on %s",
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
     (platform) =>
       Effect.gen(function* () {
         requestSingleInstanceLockMock.mockReturnValueOnce(false);
@@ -245,6 +319,100 @@ describe("DesktopLaunchLinks", () => {
         ]);
       }),
   );
+
+  it.effect("prompts to switch channels when another channel hits second-instance", () => {
+    storageMock.mockReturnValue(storageAdapter);
+    createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn(), isPrimaryInstance: true });
+    const listeners = new Map<string, (...args: unknown[]) => void>();
+    const mainWindow = { id: 1 };
+    const relaunched = Promise.withResolvers<string>();
+    const relaunch = vi.fn((_reason: string, execPath: string) =>
+      Effect.sync(() => relaunched.resolve(execPath)),
+    );
+    const messages: Array<[Electron.MessageBoxOptions, unknown]> = [];
+    const responses = [1, 0, 0];
+    const errorShown = Promise.withResolvers<void>();
+    const electronApp = {
+      whenReady: Effect.void,
+      on: (name: string, listener: (...args: unknown[]) => void) =>
+        Effect.sync(() => void listeners.set(name, listener)),
+    } as unknown as ElectronApp.ElectronApp["Service"];
+    const electronDialog = {
+      showMessageBox: (options: Electron.MessageBoxOptions, owner?: unknown) =>
+        Effect.sync(() => {
+          messages.push([options, owner]);
+          return { response: responses.shift() ?? 1, checkboxChecked: false };
+        }),
+      showErrorBox: () => Effect.sync(() => errorShown.resolve()),
+    } as unknown as ElectronDialog.ElectronDialog["Service"];
+    const electronWindow = {
+      currentMainOrFirst: Effect.succeedSome(mainWindow),
+      reveal: () => Effect.void,
+    } as unknown as ElectronWindow.ElectronWindow["Service"];
+    const nightly = {
+      stageLabel: "Nightly",
+      execPath: NodePath.join(clerkStateDir, "T3 Code (Nightly)"),
+    };
+
+    return Effect.gen(function* () {
+      const clerk = yield* DesktopClerk.DesktopClerk;
+      assert.deepEqual(requestSingleInstanceLockMock.mock.calls, [
+        [{ stageLabel: "Beta", execPath: "/opt/T3-Beta.AppImage" }],
+      ]);
+      yield* clerk.configure({ relaunch });
+
+      // Clerk OAuth callbacks on the app scheme never trigger a channel-switch prompt.
+      listeners.get("second-instance")!(
+        {},
+        ["nightly", "t3code://app/?__clerk_oauth_attempt=abc"],
+        "/tmp",
+        nightly,
+      );
+      yield* Effect.yieldNow;
+      assert.equal(messages.length, 0);
+
+      // Cancel keeps the running channel open.
+      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
+      yield* Effect.yieldNow;
+      assert.equal(relaunch.mock.calls.length, 0);
+
+      // A missing launcher keeps this channel running and lets the user retry.
+      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
+      yield* Effect.promise(() => errorShown.promise);
+      yield* Effect.yieldNow;
+      assert.equal(relaunch.mock.calls.length, 0);
+      NodeFS.writeFileSync(nightly.execPath, "", { mode: 0o755 });
+
+      // Confirm relaunches into the requested channel and keeps the guard set while shutting down.
+      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
+      assert.equal(yield* Effect.promise(() => relaunched.promise), nightly.execPath);
+      listeners.get("second-instance")!({}, ["nightly"], "/tmp", nightly);
+      yield* Effect.yieldNow;
+      assert.equal(messages.length, 3);
+      const [prompt, owner] = messages[0]!;
+      assert.deepInclude(prompt, { defaultId: 1, cancelId: 1 });
+      assert.equal(owner, mainWindow);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        layerDesktopClerk(
+          false,
+          [],
+          "linux",
+          undefined,
+          undefined,
+          listeners,
+          clerkStateDir,
+          NodePathLayer.layer,
+        ),
+      ),
+      Effect.provideService(HostProcess.Environment, { APPIMAGE: "/opt/T3-Beta.AppImage" }),
+      Effect.provideService(ElectronApp.ElectronApp, electronApp),
+      Effect.provideService(ElectronDialog.ElectronDialog, electronDialog),
+      Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
+      Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
+    );
+  });
 });
 
 it.effect(
@@ -265,8 +433,13 @@ it.effect(
       reveal: () => Effect.sync(() => revealed.resolve()),
     } as unknown as ElectronWindow.ElectronWindow["Service"];
     return Effect.gen(function* () {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       const launchLinks = yield* DesktopLaunchLinks.DesktopLaunchLinks;
       yield* launchLinks.configure;
+=======
+      const clerk = yield* DesktopClerk.DesktopClerk;
+      yield* clerk.configure();
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
       const event = { preventDefault: vi.fn() };
       listeners.get("open-url")!(event, "vibecodinger-dev://app/auth/callback?code=unrelated-code");
       listeners.get("open-url")!(event, "vibecodinger://app/welcome");
@@ -286,6 +459,7 @@ it.effect(
       Effect.scoped,
       Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
+      Effect.provideService(ElectronDialog.ElectronDialog, ignoreDialog),
       Effect.provideService(ElectronWindow.ElectronWindow, electronWindow),
       Effect.provideService(DesktopWebLinks.DesktopWebLinks, ignoreWebLinks),
     );
@@ -338,6 +512,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
           }),
         openSystemSettings: () => Effect.succeed(false),
         copyText: () => Effect.void,
+        showItemInFolder: () => Effect.void,
       });
       const listeners = new Map<string, (...args: unknown[]) => void>();
       const electronApp = {
@@ -352,7 +527,11 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
         if (entry === "early-second-instance") {
           listeners.get("second-instance")?.({}, ["vibecodinger", link]);
         }
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
         yield* launchLinks.configure;
+=======
+        yield* clerk.configure();
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
         if (entry === "open-url") {
           const event = { preventDefault: vi.fn() };
           listeners.get("open-url")!(event, link);
@@ -370,6 +549,7 @@ it.effect.each(["startup", "open-url", "early-second-instance"] as const)(
           entry === "startup" ? ["vibecodinger", link] : ["vibecodinger"],
         ),
         Effect.provideService(ElectronApp.ElectronApp, electronApp),
+        Effect.provideService(ElectronDialog.ElectronDialog, ignoreDialog),
         Effect.provideService(
           ElectronWindow.ElectronWindow,
           {} as ElectronWindow.ElectronWindow["Service"],
@@ -393,8 +573,13 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
     const pairLink =
       "vibecodinger://pair?pairingUrl=https%3A%2F%2Fvps.example.com%2F%23token%3Dabc";
     yield* Effect.gen(function* () {
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256:apps/desktop/src/app/DesktopLaunchLinks.test.ts
       const launchLinks = yield* DesktopLaunchLinks.DesktopLaunchLinks;
       yield* launchLinks.configure;
+=======
+      const clerk = yield* DesktopClerk.DesktopClerk;
+      yield* clerk.configure();
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed:apps/desktop/src/app/DesktopClerk.test.ts
       const open = (url: string) => {
         const event = { preventDefault: vi.fn() };
         listeners.get("open-url")!(event, url);
@@ -420,6 +605,7 @@ it.effect("hands web and app links to the renderer and leaves other links alone"
       Effect.provide(layerDesktopLaunchLinks(true, [], "darwin", undefined, undefined, listeners)),
       Effect.provideService(HostProcess.Arguments, ["t3"]),
       Effect.provideService(ElectronApp.ElectronApp, electronApp),
+      Effect.provideService(ElectronDialog.ElectronDialog, ignoreDialog),
       Effect.provideService(
         ElectronWindow.ElectronWindow,
         {} as ElectronWindow.ElectronWindow["Service"],

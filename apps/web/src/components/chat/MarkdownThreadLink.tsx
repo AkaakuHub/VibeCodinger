@@ -11,7 +11,12 @@ import {
 import { unknownThreadLinkLabel } from "@vibecodinger/shared/threadLinksCopy";
 import { resolveLinkedThreadOpen } from "@vibecodinger/client-runtime/linked-thread";
 
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 import { useThreadRefs, useThreadShell } from "../../state/entities";
+=======
+import { configuredHostedAppUrl } from "../../hostedPairing";
+import { useQuietThreadShell, useThreadRefs } from "../../state/entities";
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
 import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../../state/environments";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { openLinkedThreadRead } from "../../lib/sideChatPane";
@@ -38,7 +43,7 @@ export function MarkdownThreadLink(props: {
   const panelRef = props.threadRef ?? null;
   const candidates = threadLinkCandidates(props.link, props.environmentId);
   const writtenRef = candidates[0]!;
-  const written = useThreadShell(writtenRef);
+  const written = useQuietThreadShell(writtenRef);
   const saved = useEnvironmentIdentities().some(
     (environment) => environment.environmentId === writtenRef.environmentId,
   );
@@ -82,11 +87,11 @@ export function MarkdownThreadLink(props: {
         refs.filter((ref) => ref.environmentId !== writtenRef.environmentId),
       )
     : null;
-  const remote = useThreadShell(remoteRef);
+  const remote = useQuietThreadShell(remoteRef);
   const resolved = target ?? (remoteRef && remote ? { ref: remoteRef, metadata: remote } : null);
   if (linked && linkedLabel !== undefined) {
     const knownTitle = props.label ?? written?.title ?? null;
-    const title = knownTitle ?? gt("Thread on {label}", { label: linkedLabel });
+    const title = knownTitle ?? gt`Thread on ${{ label: linkedLabel }}`;
     return (
       <SharedTooltipTrigger
         render={
@@ -113,13 +118,14 @@ export function MarkdownThreadLink(props: {
                 )}
               />
             }
-            aria-label={gt("Thread, {title}", { title })}
+            aria-label={gt`Thread, ${{ title }}`}
+            data-markdown-copy={formatHostedThreadLink(writtenRef, title, configuredHostedAppUrl())}
           >
             <MessagesSquareIcon />
             <ContextChipLabel>{title}</ContextChipLabel>
           </ContextChip>
         }
-        label={gt("Read the thread on {label}", { label: linkedLabel })}
+        label={gt`Read the thread on ${{ label: linkedLabel }}`}
       />
     );
   }
@@ -128,7 +134,7 @@ export function MarkdownThreadLink(props: {
     return <UnresolvedChip label={props.label ?? unknown} tooltip={unknown} />;
   }
   const ref = resolved?.ref ?? writtenRef;
-  const title = resolved?.metadata.title.trim() || props.label || gt("Thread");
+  const title = resolved?.metadata.title.trim() || props.label || gt`Thread`;
   return (
     <ThreadContextChip
       record={{ ...ref, title }}

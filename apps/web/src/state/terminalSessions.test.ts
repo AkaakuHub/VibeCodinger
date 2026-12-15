@@ -1,15 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { EnvironmentId, ThreadId, type TerminalSummary } from "@vibecodinger/contracts";
 import { selectRunningSubprocessTerminalIds } from "@vibecodinger/client-runtime/state/terminal";
-import * as Cause from "effect/Cause";
-import * as Option from "effect/Option";
-import { AsyncResult, AtomRegistry } from "effect/reactivity";
+import { AsyncResult } from "effect/reactivity";
 
-import {
-  attachedTerminalSessionAtom,
-  knownTerminalSessionsAtom,
-  selectKnownTerminalSessions,
-} from "./terminalSessions";
+import { selectKnownTerminalSessions } from "./terminalSessions";
 
 const attachCalls = vi.hoisted(() => [] as unknown[]);
 const metadataAtom = await vi.hoisted(async () => {
@@ -111,6 +105,7 @@ describe("selectKnownTerminalSessions", () => {
     expect(selectKnownTerminalSessions([other], environmentA, threadB)).toBe(beforeB);
   });
 });
+<<<<<<< 3cc3cea5dcc21c622fc2abaa657655776f38e256
 
 describe("knownTerminalSessionsAtom", () => {
   const metadataResult = (...terminals: ReadonlyArray<TerminalSummary>) =>
@@ -160,3 +155,5 @@ describe("attachedTerminalSessionAtom", () => {
     expect(attachCalls).toEqual([{ environmentId: environmentA, input }]);
   });
 });
+=======
+>>>>>>> 2f9ae2b53519644bab0ded6339300db33c8cf7ed
