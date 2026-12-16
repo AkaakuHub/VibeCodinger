@@ -66,6 +66,7 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
 
   describe("materializeCodexShadowHome", () => {
     it.effect.skipIf(!symlinksSupported)(
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
       "keeps Finder metadata local across repeated shadow home setup",
       () =>
         Effect.gen(function* () {
@@ -105,6 +106,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
     );
 
     it.effect.skipIf(!symlinksSupported)(
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
       "materializes a shadow home with shared state links and private auth",
       () =>
         Effect.gen(function* () {
@@ -194,6 +197,7 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
     );
 
     it.effect.skipIf(!symlinksSupported)(
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
       "replaces Codex-created local MCP OAuth locks with the shared lock directory",
       () =>
         Effect.gen(function* () {
@@ -262,6 +266,8 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
     );
 
     it.effect.skipIf(!symlinksSupported)(
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
       "accepts Codex-created shadow-local runtime directories",
       () =>
         Effect.gen(function* () {

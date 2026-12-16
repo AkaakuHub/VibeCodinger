@@ -9,6 +9,7 @@ function completed(input: unknown, output?: unknown): VibeCodingerToolSummaryCal
   return { input, output, outcome: "completed" };
 }
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f:packages/client-runtime/src/vibeCodingerToolSummary.test.ts
 describe("summarizeVibeCodingerToolCalls", () => {
   it("reads provider result envelopes without treating JSON in the message as result data", () => {
     const result = { messageId: "message-1", threadId: "actual-thread" };
@@ -112,6 +113,9 @@ describe("summarizeVibeCodingerToolCalls", () => {
     );
   });
 
+=======
+describe("summarizeT3ToolCalls", () => {
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621:packages/client-runtime/src/t3ToolSummary.test.ts
   it("excludes failed and unfinished sends even if the provider reports completed", () => {
     const calls: VibeCodingerToolSummaryCall[] = [
       completed({ threadId: "success" }, { messageId: "ok", threadId: "success" }),

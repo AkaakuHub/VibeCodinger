@@ -1,10 +1,9 @@
-import type { ThreadStructureRuntime } from "@vibecodinger/client-runtime/state/shell";
-import { msg } from "gt-react";
+import type { ThreadStructure, ThreadStructureRuntime } from "@vibecodinger/client-runtime/state/shell";
+import { mSource, msg, plural, part } from "gt-react";
 import { resolveThreadWorkingStartedAt } from "@vibecodinger/client-runtime/state/models";
 import {
   type AssetResource,
   type OrchestrationV2Checkpoint,
-  type OrchestrationV2ThreadProjection,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2PlanArtifact,
   type OrchestrationV2ProjectedTurnItem,
@@ -16,6 +15,7 @@ import {
   type ToolActivitySource,
   type ThreadId,
   type TurnItemId,
+  type OrchestrationV2RunStatus,
 } from "@vibecodinger/contracts";
 import { extractToolActivityPresentation } from "@vibecodinger/client-runtime/work-log/tool-presentation";
 import { classifyToolActivity, collectToolFilePaths } from "@vibecodinger/shared/toolActivity";
@@ -24,6 +24,7 @@ import type { HtmlRenderReference } from "@vibecodinger/shared/htmlRender";
 import { turnItemDetailRevision } from "@vibecodinger/client-runtime/work-log/item-detail";
 import type { McpAppReference } from "@vibecodinger/shared/mcpApp";
 import {
+  homeWidgetIdFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
@@ -33,7 +34,7 @@ import {
   workEntryIndicatesToolFailure,
 } from "@vibecodinger/client-runtime/work-log/presentation";
 import type { ThreadCheckpointSummary } from "@vibecodinger/client-runtime/state/thread-checkpoints";
-import { repositoryCheckpointScopeIds } from "@vibecodinger/client-runtime/state/thread-repositories";
+import type { ThreadHistoryGapSeam } from "@vibecodinger/client-runtime/state/threads";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
@@ -43,7 +44,10 @@ import type {
   ThreadRuntimeSummary,
 } from "@vibecodinger/client-runtime/state/shell";
 import { threadRuntimeHasInterruptibleRun } from "@vibecodinger/client-runtime/state/thread-execution";
-import { turnItemIsWorkspacePreparation } from "@vibecodinger/client-runtime/state/turn-item-presentation";
+import {
+  turnItemIsWithdrawnReply,
+  turnItemIsWorkspacePreparation,
+} from "@vibecodinger/client-runtime/state/turn-item-presentation";
 
 import {
   isImageAttachment,
@@ -53,15 +57,12 @@ import {
   type SessionPhase,
   type TurnDiffSummary,
 } from "./types";
-import { m, type MessageResolver } from "./i18n/messages";
+import type { MessageResolver } from "./i18n/messages";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 import { shallow } from "zustand/vanilla/shallow";
 
-export {
-  workEntryDisplayIndicatesToolFailure,
-  workEntryIndicatesToolFailure,
-} from "@vibecodinger/client-runtime/work-log/presentation";
+export { workEntryDisplayIndicatesToolFailure } from "@vibecodinger/client-runtime/work-log/presentation";
 
 export type WorkLogToolLifecycleStatus =
   | "idle"
@@ -131,6 +132,13 @@ export type TimelineEntry = (
     }
   | {
       readonly id: string;
+      readonly kind: "home-widget";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly widgetId: string;
+    }
+  | {
+      readonly id: string;
       readonly kind: "sent-message";
       readonly createdAt: string;
       readonly runId: RunId | null;
@@ -160,6 +168,7 @@ export type TimelineEntry = (
     }
 ) & {
   readonly attempt?: TimelineAttempt;
+  readonly historyOrdinal?: number;
 };
 
 export function workLogEntryIsToolLike(entry: WorkLogEntry): boolean {
@@ -242,6 +251,50 @@ export function derivePendingUserInputs(
   return [...inputs].toSorted((left, right) => left.createdAt.localeCompare(right.createdAt));
 }
 
+export type TaskListPlan = Extract<OrchestrationV2PlanArtifact, { readonly kind: "todo_list" }>;
+
+const TASK_LIST_LIVE_RUN_STATUSES = new Set<OrchestrationV2RunStatus>([
+  "preparing",
+  "queued",
+  "starting",
+  "running",
+  "waiting",
+]);
+
+// Snapshots do not load plans in run order, so the run ordinal decides which list is newest.
+// The server never closes a todo list when its run ends, so a step of an ended run that was
+// still running is shown as not started. A later turn can update a list an earlier run wrote;
+// lists from older servers do not name that run, so they count as live while any run is.
+export function findLatestTaskList(projection: ThreadStructure | null): TaskListPlan | null {
+  if (projection === null) return null;
+  const runOrdinals = new Map<RunId | null, number>(
+    projection.runs.map((run) => [run.id, run.ordinal]),
+  );
+  let latest: TaskListPlan | null = null;
+  for (const plan of projection.plans) {
+    if (plan.kind !== "todo_list" || plan.status === "superseded") continue;
+    if (
+      latest === null ||
+      (runOrdinals.get(plan.runId) ?? -1) >= (runOrdinals.get(latest.runId) ?? -1)
+    ) {
+      latest = plan;
+    }
+  }
+  if (latest === null || latest.steps.length === 0) return null;
+  const isLive = (run: { readonly status: OrchestrationV2RunStatus }) =>
+    TASK_LIST_LIVE_RUN_STATUSES.has(run.status);
+  const reporterId = latest.reportedByRunId ?? latest.runId;
+  const reporter = projection.runs.find((run) => run.id === reporterId);
+  if (reporter === undefined || isLive(reporter)) return latest;
+  if (latest.reportedByRunId === undefined && projection.runs.some(isLive)) return latest;
+  return {
+    ...latest,
+    steps: latest.steps.map((step) =>
+      step.status === "running" ? { ...step, status: "pending" } : step,
+    ),
+  };
+}
+
 const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"]["type"]>([
   "fork",
   "handoff",
@@ -249,6 +302,7 @@ const STANDALONE_V2_ITEM_TYPES = new Set<OrchestrationV2ProjectedTurnItem["item"
   "run_interrupt_result",
   "secret_request",
   "feedback_request",
+  "handoff_request",
   "link_request",
   "subagent",
 ]);
@@ -259,6 +313,7 @@ const PERSISTENT_RESOURCE_V2_ITEM_TYPES = new Set<OrchestrationV2TurnItem["type"
   // Still answerable after a steer supersedes the attempt that asked.
   "secret_request",
   "feedback_request",
+  "handoff_request",
   "link_request",
 ]);
 
@@ -288,7 +343,7 @@ function projectedWorkEntryStatus(
       return "failed";
     case "cancelled":
     case "interrupted":
-      return "stopped";
+      return item.toolNonExecutionKind === "declined" ? "declined" : "stopped";
   }
 }
 
@@ -311,9 +366,9 @@ function projectedWorkEntryTone(item: OrchestrationV2TurnItem): WorkLogEntry["to
   }
 }
 
-export function providerErrorPresentation(
+function providerErrorPresentation(
   item: Extract<OrchestrationV2TurnItem, { readonly type: "error" }>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly label: string; readonly detail: string } {
   if (item.retry === undefined) {
     return {
@@ -331,37 +386,44 @@ export function providerErrorPresentation(
   const counts = { progress, attempt: item.retry.attempt };
   const label =
     item.status === "running"
-      ? resolve(msg("Retrying provider ({progress})", { progress }))
+      ? resolve(msg`Retrying provider (${{ progress }})`)
       : item.status === "completed"
         ? resolve(
-            msg(
-              "{attempt, plural, one {Provider recovered ({progress} retries)} other {Provider recovered ({progress} retries)}}",
-            ),
-            counts,
+            msg`${plural(
+              { attempt: counts.attempt },
+              {
+                one: part`Provider recovered (${{ progress: counts.progress }} retries)`,
+                other: part`Provider recovered (${{ progress: counts.progress }} retries)`,
+              },
+            )}`,
           )
         : item.status === "failed"
           ? item.failure.class === "usage_limit"
             ? resolve(
-                msg(
-                  "{attempt, plural, one {Usage limit reached after {progress} retries} other {Usage limit reached after {progress} retries}}",
-                ),
-                counts,
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Usage limit reached after ${{ progress: counts.progress }} retries`,
+                    other: part`Usage limit reached after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
               )
             : resolve(
-                msg(
-                  "{attempt, plural, one {Provider error after {progress} retries} other {Provider error after {progress} retries}}",
-                ),
-                counts,
+                msg`${plural(
+                  { attempt: counts.attempt },
+                  {
+                    one: part`Provider error after ${{ progress: counts.progress }} retries`,
+                    other: part`Provider error after ${{ progress: counts.progress }} retries`,
+                  },
+                )}`,
               )
-          : resolve(msg("Provider retry stopped ({progress})", { progress }));
+          : resolve(msg`Provider retry stopped (${{ progress }})`);
   const retryDelay =
     item.status === "running" && item.retry.retryDelayMs !== null && item.retry.retryDelayMs > 0
       ? item.retry.retryDelayMs < 1_000
-        ? ` ${resolve(msg("Retrying in {delay}ms.", { delay: item.retry.retryDelayMs }))}`
+        ? ` ${resolve(msg`Retrying in ${{ delay: item.retry.retryDelayMs }}ms.`)}`
         : ` ${resolve(
-            msg("Retrying in {delay}s.", {
-              delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, ""),
-            }),
+            msg`Retrying in ${{ delay: (item.retry.retryDelayMs / 1_000).toFixed(1).replace(/\.0$/u, "") }}s.`,
           )}`
       : "";
   return {
@@ -373,6 +435,7 @@ export function providerErrorPresentation(
 function projectedWorkEntry(
   row: OrchestrationV2ProjectedTurnItem,
   resolve: MessageResolver,
+  locale?: string,
 ): WorkLogEntry {
   const { item } = row;
   const title = item.title?.trim() || null;
@@ -397,14 +460,14 @@ function projectedWorkEntry(
     case "compaction":
       return {
         ...common,
-        label: contextCompactionLabel(item, resolve),
+        label: contextCompactionLabel(item, resolve, locale),
         sourceActivityKind: "context-compaction",
         ...(item.summary ? { detail: item.summary } : {}),
       };
     case "reasoning":
       return {
         ...common,
-        label: title ?? resolve(msg("Thinking", { $context: "status of an agent reasoning" })),
+        label: title ?? resolve(msg({ context: "status of an agent reasoning" })`Thinking`),
         ...(item.text ? { detail: item.text } : {}),
       };
     case "command_execution":
@@ -413,7 +476,7 @@ function projectedWorkEntry(
         label: title ?? resolve(msg("Ran command")),
         command: item.input,
         rawCommand: item.input,
-        toolTitle: title ?? resolve(msg("Command", { $context: "noun, a shell command tool" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a shell command tool" })`Command`),
         toolData: item,
       };
     case "file_change": {
@@ -423,14 +486,19 @@ function projectedWorkEntry(
           title ??
           (item.changes !== undefined && item.changes.length > 1
             ? resolve(
-                msg("{count, plural, one {Changed {count} file} other {Changed {count} files}}"),
-                { count: item.changes.length },
+                msg`${plural(
+                  { count: item.changes.length },
+                  {
+                    one: part`Changed ${{ count: item.changes.length }} file`,
+                    other: part`Changed ${{ count: item.changes.length }} files`,
+                  },
+                )}`,
               )
-            : resolve(msg("Changed {fileName}", { fileName: item.fileName }))),
+            : resolve(msg`Changed ${{ fileName: item.fileName }}`)),
         changedFiles: item.changes?.length
           ? item.changes.map((change) => change.path)
           : [item.fileName],
-        toolTitle: title ?? resolve(msg("File change", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File change`),
         toolData: item,
       };
     }
@@ -439,7 +507,7 @@ function projectedWorkEntry(
         ...common,
         label: title ?? formatSearchToolLabel(item, resolve) ?? resolve(msg("Searched files")),
         ...(item.pattern ? { detail: item.pattern } : {}),
-        toolTitle: title ?? resolve(msg("File search", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`File search`),
         toolData: item,
       };
     case "web_search":
@@ -447,7 +515,7 @@ function projectedWorkEntry(
         ...common,
         label: title ?? resolve(msg("Searched the web")),
         ...(item.patterns?.length ? { detail: item.patterns.join(", ") } : {}),
-        toolTitle: title ?? resolve(msg("Web search", { $context: "noun, a tool title" })),
+        toolTitle: title ?? resolve(msg({ context: "noun, a tool title" })`Web search`),
         toolData: item,
       };
     case "checkpoint":
@@ -491,10 +559,9 @@ function projectedWorkEntry(
             : classified === "search"
               ? (formatSearchToolLabel({ input: item.input }, resolve) ??
                 item.toolName ??
-                resolve(msg("Tool call", { $context: "noun" })))
-              : (item.toolName ?? resolve(msg("Tool call", { $context: "noun" })))),
-        toolTitle:
-          title ?? item.toolName ?? resolve(msg("Tool", { $context: "noun, a tool title" })),
+                resolve(msg({ context: "noun" })`Tool call`))
+              : (item.toolName ?? resolve(msg({ context: "noun" })`Tool call`))),
+        toolTitle: title ?? item.toolName ?? resolve(msg({ context: "noun, a tool title" })`Tool`),
         toolData: { input: item.input, output: item.output },
       };
     }
@@ -507,12 +574,10 @@ function projectedWorkEntry(
       return {
         ...common,
         label: current
-          ? resolve(msg("Tasks {done}/{total} · {current}"), {
-              done,
-              total: item.steps.length,
-              current: current.text,
-            })
-          : resolve(msg("Tasks {done}/{total}"), { done, total: item.steps.length }),
+          ? resolve(
+              msg`Tasks ${{ done }}/${{ total: item.steps.length }} · ${{ current: current.text }}`,
+            )
+          : resolve(msg`Tasks ${{ done }}/${{ total: item.steps.length }}`),
       };
     }
     case "approval_request":
@@ -552,6 +617,7 @@ export interface TimelineEntriesInput {
   readonly nodes?: ReadonlyArray<OrchestrationV2ExecutionNode>;
   readonly plans?: ReadonlyArray<OrchestrationV2PlanArtifact>;
   readonly resolve?: MessageResolver;
+  readonly locale?: string;
 }
 
 export interface TimelineEntriesProjection {
@@ -599,6 +665,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
     const { item } = row;
     if (turnItemIsWorkspacePreparation(item) && !item.deferredWork) continue;
     if (item.type === "checkpoint") continue;
+    if (turnItemIsWithdrawnReply(item)) continue;
     if (
       item.type === "user_message" &&
       item.inputIntent === "queued_turn" &&
@@ -646,6 +713,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
               }),
             }
           : {}),
+        ...(item.type === "assistant_message" && item.mediaSizes
+          ? { mediaSizes: item.mediaSizes }
+          : {}),
         runId: item.runId,
         streaming: item.type === "assistant_message" && item.streaming,
         ...(item.type === "user_message"
@@ -690,6 +760,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "proposed-plan",
         createdAt,
+        historyOrdinal: item.ordinal,
         proposedPlan,
         ...attemptMetadata,
       });
@@ -705,8 +776,26 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "html-render",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         htmlRender,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const homeWidgetId =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? homeWidgetIdFromToolItem(item)
+        : undefined;
+    if (homeWidgetId !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "home-widget",
+        createdAt,
+        historyOrdinal: item.ordinal,
+        runId: item.runId,
+        widgetId: homeWidgetId,
         ...attemptMetadata,
       });
       continue;
@@ -721,6 +810,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: item.id,
         kind: "sent-message",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         text: sentMessage,
         ...attemptMetadata,
@@ -743,7 +833,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       id: item.id,
       kind: "work",
       createdAt,
-      entry: projectedWorkEntry(row, input.resolve ?? m),
+      entry: projectedWorkEntry(row, input.resolve ?? mSource, input.locale),
       ...attemptMetadata,
     });
 
@@ -753,6 +843,7 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         id: `mcp-app:${item.id}`,
         kind: "mcp-app",
         createdAt,
+        historyOrdinal: item.ordinal,
         runId: item.runId,
         sourceThreadId: row.sourceThreadId,
         itemId: row.sourceItemId,
@@ -821,7 +912,7 @@ export function selectMessageImageResources(
 
 export function selectHandoffImageResources(
   messages: ReadonlyArray<Pick<ChatMessage, "id" | "role" | "attachments">> | undefined,
-  handoffs: Readonly<Record<string, ReadonlyArray<string>>>,
+  handoffs: Readonly<Record<string, ReadonlyArray<string | null>>>,
 ): ReadonlyArray<AttachmentResource> {
   if (Object.keys(handoffs).length === 0) return EMPTY_IMAGE_RESOURCES;
   const attachmentIds = new Set<string>();
@@ -1107,18 +1198,22 @@ export function deriveTimelineEntriesFromVisibleTurnItemsWithState(
 export function deriveRevertTurnCountByUserMessageId(input: {
   readonly timelineEntries: ReadonlyArray<TimelineEntry>;
   readonly checkpoints: ReadonlyArray<ThreadCheckpointSummary>;
+  readonly historyGaps?: ReadonlyArray<ThreadHistoryGapSeam> | undefined;
   readonly threadStartCheckpointAvailable: boolean;
-  readonly availableRevertTurnCounts?: ReadonlySet<number> | undefined;
+  readonly availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
   readonly unsettledRunId?: RunId | null;
 }): Map<ChatMessage["id"], number> {
-  const turnCountByRunId = new Map<RunId, number>();
-  for (const checkpoint of input.checkpoints) {
-    if (isRewindableCheckpoint(checkpoint)) {
-      turnCountByRunId.set(checkpoint.runId, checkpoint.checkpointTurnCount);
-    }
-  }
+  const turnCountByRunId =
+    input.availableRevertTurnCounts ??
+    new Map(
+      input.checkpoints
+        .filter(isRewindableCheckpoint)
+        .map((checkpoint) => [checkpoint.runId, checkpoint.checkpointTurnCount]),
+    );
   const targetByRunId = new Map<RunId, number | undefined>();
   const byUserMessageId = new Map<ChatMessage["id"], number>();
+  const historyGaps = input.historyGaps ?? [];
+  let nextGap = 0;
   let previousRunId: RunId | null = null;
   for (const entry of input.timelineEntries) {
     // Inherited history belongs to the source thread, not our checkpoint scope.
@@ -1126,6 +1221,16 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     const projectedItem =
       entry.kind === "message" ? entry.projectedItem : entry.entry.projectedItem;
     if (projectedItem?.visibility === "inherited") continue;
+    const ordinal = projectedItem?.item.ordinal;
+    if (
+      ordinal !== undefined &&
+      nextGap < historyGaps.length &&
+      ordinal >= historyGaps[nextGap]!.ordinal
+    ) {
+      while (nextGap < historyGaps.length && ordinal >= historyGaps[nextGap]!.ordinal) nextGap += 1;
+      previousRunId = null;
+      targetByRunId.clear();
+    }
     const runId =
       entry.kind === "message"
         ? entry.message.runId
@@ -1137,7 +1242,9 @@ export function deriveRevertTurnCountByUserMessageId(input: {
       targetByRunId.set(
         runId,
         previousRunId === null
-          ? input.threadStartCheckpointAvailable
+          ? nextGap === 0 &&
+            input.threadStartCheckpointAvailable &&
+            (input.availableRevertTurnCounts?.has(null) ?? true)
             ? 0
             : undefined
           : turnCountByRunId.get(previousRunId),
@@ -1149,11 +1256,7 @@ export function deriveRevertTurnCountByUserMessageId(input: {
     if (message.role !== "user" || message.runId === input.unsettledRunId) continue;
     if (message.inputIntent !== "turn_start" && message.inputIntent !== "queued_turn") continue;
     const target = targetByRunId.get(runId);
-    if (
-      target !== undefined &&
-      (input.availableRevertTurnCounts === undefined || input.availableRevertTurnCounts.has(target))
-    )
-      byUserMessageId.set(message.id, target);
+    if (target !== undefined) byUserMessageId.set(message.id, target);
   }
   return byUserMessageId;
 }
@@ -1162,26 +1265,6 @@ export function deriveRevertTurnCountByUserMessageId(input: {
 // conversation position; only restoring files needs a ready one.
 function isRewindableCheckpoint(checkpoint: Pick<OrchestrationV2Checkpoint, "status">) {
   return checkpoint.status !== "stale";
-}
-
-export function findRevertCheckpoint(
-  projection:
-    | Pick<OrchestrationV2ThreadProjection, "checkpoints" | "checkpointScopes">
-    | null
-    | undefined,
-  turnCount: number,
-): OrchestrationV2Checkpoint | undefined {
-  if (projection == null) return undefined;
-  // A tracked repository's baseline also sits at ordinal zero; it is never a rewind target.
-  const repositoryScopeIds = repositoryCheckpointScopeIds(projection.checkpointScopes);
-  return projection.checkpoints.findLast(
-    (checkpoint) =>
-      !repositoryScopeIds.has(checkpoint.scopeId) &&
-      isRewindableCheckpoint(checkpoint) &&
-      (turnCount === 0
-        ? checkpoint.ordinalWithinScope === 0 && checkpoint.appRunOrdinal === null
-        : checkpoint.appRunOrdinal === turnCount),
-  );
 }
 
 export function derivePhase(runtime: ThreadStructureRuntime | null): SessionPhase {

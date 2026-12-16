@@ -1,28 +1,17 @@
-// @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
+// oxlint-disable effecttsgo/node-builtin-import -- realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as TestClock from "effect/testing/TestClock";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import { vi } from "vite-plus/test";
 
 import * as ProcessRunner from "../processRunner.ts";
-import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import * as RepositoryIdentityResolver from "./RepositoryIdentityResolver.ts";
 
-const normalizePathSeparators = (value: string) => value.replaceAll("\\", "/");
-const normalizeResolvedPath = (value: string) => normalizePathSeparators(value);
-
-// Windows forbids CR and LF in file names.
-const lineBreakSuffixes = HostProcess.Platform.defaultValue() === "win32" ? [] : ["\r", "\n"];
-const bareLayouts = [
-  "bare clone",
-  "dot-bare",
-  ...lineBreakSuffixes.map((suffix) => `bare clone${suffix}`),
-];
+const normalizeResolvedPath = (value: string) => value.replaceAll("\\", "/");
 
 const git = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.gen(function* () {
@@ -63,6 +52,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   it.effect("identifies the host of an SSH remote that leaves its user to ssh config", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -82,6 +72,8 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   it.effect("keys a remote behind an SSH host alias by the host ssh config resolves it to", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -128,6 +120,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   it.effect("keys a remote by its configured URL when insteadOf rewrites it", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -247,6 +240,8 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   it.effect("keeps a login embedded in a remote URL out of the identity", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -276,6 +271,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   it.effect.each(["repo", "repo ", ...lineBreakSuffixes.map((suffix) => `repo${suffix}`)])(
     "returns the git top-level root path when resolving from a nested workspace in %j",
     (rootName) =>
@@ -352,24 +348,64 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
         expect(checkoutIdentity?.canonicalKey).toBe("github.com/exampleorg/vibecodinger");
         const resolvedBareGitDir = NodeFS.realpathSync.native(bareGitDir);
         const projectRoots = layout === "dot-bare" ? [root, bareGitDir] : [root];
+=======
+  it.effect("follows Git past remote URLs that an empty url value cleared", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-cleared-url-test-",
+      });
 
-        for (const projectRoot of projectRoots) {
-          const identity = yield* resolver.resolve(projectRoot);
-          const resolvedIdentityRoot =
-            identity?.rootPath === undefined ? "" : NodeFS.realpathSync.native(identity.rootPath);
+      yield* git(cwd, ["init"]);
+      yield* git(cwd, ["remote", "add", "origin", "https://github.com/old-owner/old-repo.git"]);
+      yield* git(cwd, ["config", "--add", "remote.origin.url", ""]);
+      yield* git(cwd, [
+        "config",
+        "--add",
+        "remote.origin.url",
+        "https://github.com/T3Tools/t3code.git",
+      ]);
+      yield* git(cwd, ["config", "url.https://mirror.example/.insteadOf", "https://github.com/"]);
+      // Git 2.46+ treats the empty value as a reset; older Git still fetches from the first URL.
+      const fetchUrl = (yield* git(cwd, ["remote", "get-url", "origin"])).stdout;
 
-          expect(identity).not.toBeNull();
-          expect(identity?.canonicalKey).toBe(checkoutIdentity?.canonicalKey);
-          expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(
-            normalizeResolvedPath(resolvedBareGitDir),
-          );
-        }
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(cwd);
+      expect(identity?.canonicalKey).toBe(
+        fetchUrl.includes("/old-owner/")
+          ? "github.com/old-owner/old-repo"
+          : "github.com/t3tools/t3code",
+      );
+    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  );
 
-        yield* git(root, ["--git-dir", bareGitDir, "remote", "remove", "origin"]);
-        for (const projectRoot of projectRoots) {
-          expect(yield* resolver.resolve(projectRoot, { refresh: true })).toBeNull();
-        }
-      }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+  it.effect("returns the git top-level root path when resolving from a nested workspace", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-nested-root-test-",
+      });
+      const repoRoot = path.join(tempDir, "repo");
+      const nestedWorkspace = path.join(repoRoot, "packages", "web");
+
+      yield* fileSystem.makeDirectory(nestedWorkspace, { recursive: true });
+      yield* git(repoRoot, ["init"]);
+      yield* git(repoRoot, ["remote", "add", "origin", "git@github.com:T3Tools/t3code.git"]);
+
+      const resolver = yield* RepositoryIdentityResolver.RepositoryIdentityResolver;
+      const identity = yield* resolver.resolve(nestedWorkspace);
+      const resolvedIdentityRoot =
+        identity?.rootPath === undefined ? "" : NodeFS.realpathSync.native(identity.rootPath);
+      const resolvedRepoRoot = NodeFS.realpathSync.native(repoRoot);
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
+
+      expect(identity).not.toBeNull();
+      expect(identity?.canonicalKey).toBe("github.com/t3tools/t3code");
+      expect(normalizeResolvedPath(resolvedIdentityRoot)).toBe(
+        normalizeResolvedPath(resolvedRepoRoot),
+      );
+    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
   it.effect(
@@ -411,16 +447,102 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       }).pipe(Effect.provide(ProcessRunner.layer)),
   );
 
-  it.effect("ignores local-path remotes such as GitButler's gb-local", () =>
+  it.effect("keeps a no-remote miss across sweeps until a config file behind it changes", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
       const localOnlyDir = yield* fileSystem.makeTempDirectoryScoped({
         prefix: "vibecodinger-repository-identity-local-remote-",
       });
       const mixedDir = yield* fileSystem.makeTempDirectoryScoped({
         prefix: "vibecodinger-repository-identity-mixed-remote-",
+=======
+      const path = yield* Path.Path;
+      const makeRepository = Effect.fnUntraced(function* (name: string) {
+        const dir = yield* fileSystem.makeTempDirectoryScoped({
+          prefix: `t3-repository-identity-${name}-`,
+        });
+        yield* git(dir, ["init"]);
+        return dir;
       });
+      const localDir = yield* makeRepository("local");
+      const worktreeConfigDir = yield* makeRepository("worktree-config");
+      yield* git(worktreeConfigDir, ["config", "extensions.worktreeConfig", "true"]);
+      const globalDir = yield* makeRepository("global");
+      const includedDir = yield* makeRepository("included");
+      const includedConfig = path.join(includedDir, "remotes.gitconfig");
+      yield* fileSystem.writeFileString(includedConfig, "");
+      yield* git(includedDir, ["config", "include.path", includedConfig]);
+      // Keeps the developer's own Git config out; the global file starts out missing.
+      const globalConfig = path.join(globalDir, "home.gitconfig");
 
+      const runner = yield* ProcessRunner.ProcessRunner;
+      const runs: Array<ReadonlyArray<string>> = [];
+      const resolver = yield* RepositoryIdentityResolver.make().pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, {
+          run: (input) =>
+            Effect.suspend(() => {
+              runs.push(input.args);
+              return runner.run({
+                ...input,
+                env: { ...input.env, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1" },
+              });
+            }),
+        }),
+      );
+      const repositories = [localDir, worktreeConfigDir, globalDir, includedDir];
+      const sweep = Effect.forEach(repositories, (dir) => resolver.resolve(dir));
+
+      expect(yield* sweep).toEqual([null, null, null, null]);
+
+      // The stamp cannot cover an included file, so that repository alone asks Git again, with
+      // the same two processes as before.
+      runs.length = 0;
+      yield* TestClock.adjust("2 minutes");
+      expect(yield* sweep).toEqual([null, null, null, null]);
+      expect(runs.map((args) => args[2])).toEqual(["remote", "config"]);
+
+      yield* git(localDir, ["remote", "add", "origin", "git@github.com:T3Tools/local.git"]);
+      yield* git(worktreeConfigDir, [
+        "config",
+        "--worktree",
+        "remote.origin.url",
+        "git@github.com:T3Tools/worktree.git",
+      ]);
+      yield* git(globalDir, [
+        "config",
+        "--file",
+        globalConfig,
+        `includeIf.gitdir:${path.join(yield* fileSystem.realPath(globalDir), ".git")}.path`,
+        includedConfig,
+      ]);
+      yield* git(includedDir, [
+        "config",
+        "--file",
+        includedConfig,
+        "remote.origin.url",
+        "git@github.com:T3Tools/included.git",
+      ]);
+      yield* TestClock.adjust("2 minutes");
+      expect((yield* sweep).map((identity) => identity?.canonicalKey)).toEqual([
+        "github.com/t3tools/local",
+        "github.com/t3tools/worktree",
+        "github.com/t3tools/included",
+        "github.com/t3tools/included",
+      ]);
+    }).pipe(Effect.provide(ProcessRunner.layer)),
+  );
+
+  it.effect("retries a no-remote miss when Git names a relative global config file", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const cwd = yield* fileSystem.makeTempDirectoryScoped({
+        prefix: "t3-repository-identity-relative-global-",
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
+      });
+      yield* git(cwd, ["init"]);
+
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
       yield* git(localOnlyDir, ["init"]);
       yield* git(localOnlyDir, ["remote", "add", "gb-local", "."]);
       yield* git(localOnlyDir, ["remote", "add", "backup", "/srv/git/repo.git"]);
@@ -441,6 +563,33 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(mixedIdentity?.locator.remoteName).toBe("mirror");
       expect(mixedIdentity?.canonicalKey).toBe("github.com/exampleorg/vibecodinger");
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+=======
+      // Git reads a relative path from the folder it runs in, not from the server's.
+      const env = { GIT_CONFIG_GLOBAL: "custom.gitconfig", GIT_CONFIG_NOSYSTEM: "1" };
+      const runner = yield* ProcessRunner.ProcessRunner;
+      const resolver = yield* RepositoryIdentityResolver.make().pipe(
+        Effect.provideService(ProcessRunner.ProcessRunner, {
+          run: (input) => runner.run({ ...input, env: { ...input.env, ...env } }),
+        }),
+      );
+      expect(yield* resolver.resolve(cwd)).toBeNull();
+
+      yield* runner.run({
+        command: "git",
+        args: [
+          "-C",
+          cwd,
+          "config",
+          "--global",
+          "remote.origin.url",
+          "git@github.com:T3Tools/t3code.git",
+        ],
+        env: { ...process.env, ...env },
+      });
+      yield* TestClock.adjust("2 minutes");
+      expect((yield* resolver.resolve(cwd))?.canonicalKey).toBe("github.com/t3tools/t3code");
+    }).pipe(Effect.provide(ProcessRunner.layer)),
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   );
 
   it.effect.each(["add", "replace"] as const)(
@@ -525,6 +674,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   it.effect("follows an OWNER/REPO mark only to a remote that fetches that repository", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -594,6 +744,8 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
     }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
   );
 
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   it.effect("uses the last remote path segment as the repository name for nested groups", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;

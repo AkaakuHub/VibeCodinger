@@ -1,12 +1,10 @@
 import type { ProjectTrackedFolder } from "@vibecodinger/contracts";
-import { hasTrailingPathSeparator } from "@vibecodinger/client-runtime/state/projects";
-import { splitsSurrogatePair } from "@vibecodinger/shared/assistantCitations";
 import {
-  fileBasename,
-  isAbsolutePath,
-  normalizeProjectPathForDispatch,
-  workspaceRelativeFilePath,
-} from "@vibecodinger/shared/path";
+  hasTrailingPathSeparator,
+  resolveProjectPathForDispatch,
+} from "@vibecodinger/client-runtime/state/projects";
+import { splitsSurrogatePair } from "@vibecodinger/shared/assistantCitations";
+import { fileBasename, isAbsolutePath, workspaceRelativeFilePath } from "@vibecodinger/shared/path";
 
 /** Relative to the project folder when inside it, absolute otherwise. */
 export function trackedFolderDisplayPath(path: string, workspaceRoot: string): string {
@@ -22,6 +20,7 @@ export function resolveTrackedFolderInput(input: {
   readonly query: string;
   readonly listedDirectoryPath: string | null;
   readonly exactEntryPath: string | null;
+  readonly platform: string;
 }): ProjectTrackedFolder | null {
   const query = input.query.trim();
   if (query.length === 0) return null;
@@ -33,7 +32,7 @@ export function resolveTrackedFolderInput(input: {
         ? query
         : null);
   if (rawPath === null) return null;
-  const path = normalizeProjectPathForDispatch(rawPath);
+  const path = resolveProjectPathForDispatch(rawPath, null, input.platform);
   // `ProjectTrackedFolder.name` takes at most 128 characters.
   const basename = fileBasename(path).trimStart();
   const name = basename.slice(0, splitsSurrogatePair(basename, 128) ? 127 : 128).trimEnd();

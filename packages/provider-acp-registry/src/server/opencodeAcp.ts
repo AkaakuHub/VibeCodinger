@@ -1,8 +1,13 @@
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
 import {
   type OrchestrationV2UserInputQuestion,
   TrimmedNonEmptyString,
 } from "@vibecodinger/contracts";
 import type { AcpAdapterV2Flavor } from "@vibecodinger/provider-acp/server/adapter";
+=======
+import { type OrchestrationV2UserInputQuestion, TrimmedNonEmptyString } from "@vibecodinger/contracts";
+import type { AcpAdapterFlavor } from "@vibecodinger/provider-acp/server/adapter";
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -58,7 +63,7 @@ const findChoice = (options: ReadonlyArray<Option>, value: string) =>
 // Multi-select forms stay with the generic mapping: it keeps the companion as its own
 // question, and clients cannot yet send selected choices and custom text as one answer.
 export const extractOpenCodeElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isForm(request.requestedSchema)) return undefined;
   const { properties } = request.requestedSchema;
@@ -108,6 +113,7 @@ export const extractOpenCodeElicitationForm: NonNullable<
       const content: Record<string, string> = {};
       for (const question of questions) {
         const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+        if (answer === undefined) continue;
         if (!Predicate.isString(answer)) return { action: "cancel" };
         const companionId = `${question.id}${companionSuffix}`;
         const exact = findChoice(question.options, answer);

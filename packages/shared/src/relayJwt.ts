@@ -8,6 +8,20 @@ import * as Jwt from "effect/jose/Jwt";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
+=======
+export const RELAY_LINK_PROOF_TYP = "t3-env-link+jwt";
+export const RELAY_MINT_REQUEST_TYP = "t3-cloud-mint+jwt";
+export const RELAY_HEALTH_REQUEST_TYP = "t3-cloud-health+jwt";
+export const RELAY_MINT_RESPONSE_TYP = "t3-env-mint+jwt";
+export const RELAY_HEALTH_RESPONSE_TYP = "t3-env-health+jwt";
+export const RELAY_ACTIVITY_PUBLISH_TYP = "t3-env-activity+jwt";
+export const RELAY_MANAGED_TUNNEL_RECOVERY_TYP = "t3-env-managed-tunnel-recovery+jwt";
+export const RELAY_HOOK_DELIVERY_TYP = "t3-relay-hook-delivery+jwt";
+export const RELAY_HOST_REQUEST_TYP = "t3-env-host-request+jwt";
+export const RELAY_HOOK_DELIVERY_HEADER = "x-t3-relay-delivery";
+
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
 export class RelayJwtError extends Schema.TaggedError<RelayJwtError>()("RelayJwtError", {
   operation: Schema.Literals(["sign", "verify", "decode"]),
   typ: Schema.optional(Schema.String),

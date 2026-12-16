@@ -1,11 +1,16 @@
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
 import type {
   PullRequestRef,
   PullRequestStack,
   ThreadPullRequestLink,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { PullRequestRef, PullRequestStack, ThreadPullRequestLink } from "@vibecodinger/contracts";
+import { mSource, msg } from "gt-react";
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import type { MessageResolver } from "~/i18n/messages";
 
 /** Saved membership supports navigation, never action head SHAs. */
 export function savedPullRequestStack(
@@ -62,7 +67,7 @@ export function pullRequestStackView(
     error: string | null;
   },
   saved: PullRequestStack | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const data = query.isSuccess ? query.data : (query.data ?? saved);
   return {

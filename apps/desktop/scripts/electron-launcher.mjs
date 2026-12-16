@@ -15,10 +15,17 @@ const devBundleIdSuffix = NodePath.basename(repoRoot)
   .replaceAll(/[^a-z0-9]+/g, "");
 const APP_DISPLAY_NAME = isDevelopment ? "VibeCodinger (Dev)" : "VibeCodinger (Beta)";
 const APP_BUNDLE_ID = isDevelopment
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   ? `net.akaaku.vibecodinger.dev.${devBundleIdSuffix || "local"}`
   : "net.akaaku.vibecodinger";
 const APP_PROTOCOL_SCHEMES = isDevelopment ? ["vibecodinger-dev"] : ["vibecodinger"];
 const LAUNCHER_VERSION = 20;
+=======
+  ? `com.t3tools.t3code.dev.${devBundleIdSuffix || "local"}`
+  : "com.t3tools.t3code";
+const APP_PROTOCOL_SCHEMES = isDevelopment ? ["t3code-dev"] : ["t3code"];
+const LAUNCHER_VERSION = 21;
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
 const developmentMacIconPngPath = NodePath.join(
   repoRoot,
   "assets",
@@ -106,7 +113,7 @@ function shellSingleQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
-export function makeDevelopmentEnvironmentScript(environment) {
+function makeDevelopmentEnvironmentScript(environment) {
   const envEntries = [
     ["VITE_DEV_SERVER_URL", environment.VITE_DEV_SERVER_URL],
     ["VIBECODINGER_PORT", environment.VIBECODINGER_PORT],
@@ -123,7 +130,7 @@ export function makeDevelopmentEnvironmentScript(environment) {
   ].join("\n");
 }
 
-export function makeDevelopmentLauncherScript({
+function makeDevelopmentLauncherScript({
   electronBinaryPath,
   mainEntryPath,
   desktopRoot,
@@ -151,7 +158,7 @@ function writeDevelopmentEnvironmentScript() {
   );
 }
 
-export function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
+function writeDevelopmentLauncherScript(targetBinaryPath, electronBinaryPath) {
   const script = makeDevelopmentLauncherScript({
     electronBinaryPath,
     mainEntryPath: NodePath.join(desktopDir, "dist-electron", "main.cjs"),
@@ -264,9 +271,16 @@ function resolveMacBundleInfoPlistStrings(executableName) {
     CFBundleExecutable: executableName,
     CFBundleIconFile: "icon.icns",
     NSScreenCaptureUsageDescription:
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
       "VibeCodinger captures the active window when you use the snapshot shortcut.",
     NSDocumentsFolderUsageDescription:
       "VibeCodinger reads project files you open in the desktop app.",
+=======
+      "T3 Code uses screen access for window snapshots and to start chat minimap audio sync. Sync stops video immediately.",
+    NSAudioCaptureUsageDescription:
+      "The chat minimap reacts to system audio, including calls and alerts. Audio stays on this Mac and is never saved.",
+    NSDocumentsFolderUsageDescription: "T3 Code reads project files you open in the desktop app.",
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   };
 }
 
@@ -328,7 +342,7 @@ function readJson(path) {
   }
 }
 
-export function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) {
+function resolveMacLauncherPaths(appBundlePath, displayName = APP_DISPLAY_NAME) {
   const executableDir = NodePath.posix.join(appBundlePath, "Contents", "MacOS");
   const launcherExecutableName = `${displayName} Launcher`;
   return {
@@ -446,7 +460,7 @@ export function resolveElectronLaunchCommand(args = []) {
   };
 }
 
-export function resolveElectronBinaryPath({
+function resolveElectronBinaryPath({
   ensureRuntime = ensureElectronRuntime,
   createRequire = NodeModule.createRequire,
   moduleUrl = import.meta.url,

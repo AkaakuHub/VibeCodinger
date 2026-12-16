@@ -7,10 +7,10 @@ import { createModelSelection } from "@vibecodinger/shared/model";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import type { MuseSdkHost } from "./sdk.ts";
-import { museModelCapabilities } from "./modelCatalog.ts";
 import { makeMuseTextGeneration } from "./textGeneration.ts";
 
 const settings = Schema.decodeSync(MuseSettings)({ enabled: true });
@@ -142,6 +142,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
   it.effect("uses low effort by default and normalizes stale efforts against the model", () =>
     Effect.gen(function* () {
       for (const { saved, variants, expected } of [
@@ -291,6 +292,8 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+=======
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
   it.effect("settles when the transport closes before completion", () =>
     Effect.gen(function* () {
       const test = fixture();
@@ -305,13 +308,19 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
-  it.effect("releases the host when interrupted after the turn starts", () =>
+  it.effect("gives up on an unanswered branch name after its response timeout", () =>
     Effect.gen(function* () {
       const test = fixture();
       const service = yield* test.make;
-      const fiber = yield* service.generateThreadTitle(titleInput).pipe(Effect.forkChild);
+      const pending = yield* service
+        .generateBranchName({ ...titleInput, responseTimeout: "20 seconds" })
+        .pipe(Effect.flip, Effect.forkChild);
       yield* Effect.promise(() => test.started);
-      yield* Fiber.interrupt(fiber);
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* Fiber.join(pending)).toMatchObject({
+        _tag: "TextGenerationError",
+        detail: "Timed out after 20 seconds.",
+      });
       expect(test.host.close).toHaveBeenCalledOnce();
     }),
   );

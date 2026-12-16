@@ -77,8 +77,13 @@ export interface LinearTemplate extends Omit<Template, "templateData"> {
   readonly templateData: LinearTemplateData;
 }
 
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
 type LinearTeamDetail = VibeCodingerTeam.Result["teams"]["nodes"][number];
 type LinearIssueDetail = NonNullable<VibeCodingerIssue.Result["issue"]>;
+=======
+type LinearTeamDetail = T3Team.Result["teams"]["nodes"][number];
+type LinearIssueDetail = Omit<NonNullable<T3Issue.Result["issue"]>, "allLabels">;
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
 
 /** The team with the workspace-wide labels that any of its issues may also carry. */
 export interface LinearTeamScope {
@@ -261,15 +266,14 @@ export const make = Effect.gen(function* () {
   );
 
   const storedToken = (operation: string) =>
-    host.credentials
-      .get(KIND)
-      .pipe(
-        Effect.flatMap(
-          Effect.fromOption(() =>
-            fail(operation, "unauthenticated", "Linear is not connected on this server."),
-          ),
+    host.credentials.get(KIND).pipe(
+      Effect.flatMap(
+        Effect.fromOption(() =>
+          fail(operation, "unauthenticated", "Linear is not connected on this server."),
         ),
-      );
+      ),
+      Effect.map((credential) => credential.token),
+    );
 
   const call = Effect.fn("LinearApi.call")(function* <A>(
     operation: string,
@@ -320,8 +324,14 @@ export const make = Effect.gen(function* () {
     );
 
   const getIssue: LinearApi["Service"]["getIssue"] = (identifier, comments) =>
+<<<<<<< 09dc36dd0d9fdfd58710bdec78f5fed3dc16c54f
     call("getIssue", (linear) => linear.VibeCodingerIssue({ id: identifier, comments })).pipe(
       Effect.map((data) => data.issue),
+=======
+    call("getIssue", (linear) => linear.T3Issue({ id: identifier, comments })).pipe(
+      // Label edits replace the whole set, so the detail carries every label, not the first 50.
+      Effect.map(({ issue: { allLabels, ...issue } }) => ({ ...issue, labels: allLabels })),
+>>>>>>> c409a0bc60ecda6435d5c6ff2ed6d142391d6621
       // Linear answers an unknown identifier with an error and no data, not with null.
       Effect.catchIf(
         (error) => error.reason === "failed" && /not found/i.test(error.detail),
