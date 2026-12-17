@@ -1,52 +1,16 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- opens real file descriptors to hand to the bootstrap reader
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import { vi } from "vite-plus/test";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
 import { readBootstrapEnvelope } from "./bootstrap.ts";
-import { assertNone, assertSome } from "@effect/vitest/utils";
-
-const openSyncInterceptor = vi.hoisted(() => ({
-  failPath: null as string | null,
-  errorCode: "ENXIO",
-}));
-const fstatSyncInterceptor = vi.hoisted(() => ({ failFd: null as number | null }));
-
-vi.mock("node:fs", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:fs")>();
-  return {
-    ...actual,
-    openSync: (...args: Parameters<typeof actual.openSync>) => {
-      const [filePath, flags] = args;
-      if (
-        typeof filePath === "string" &&
-        filePath === openSyncInterceptor.failPath &&
-        flags === "r"
-      ) {
-        const error = new Error(`open failed with ${openSyncInterceptor.errorCode}`);
-        Object.assign(error, { code: openSyncInterceptor.errorCode });
-        throw error;
-      }
-      return (actual.openSync as (...a: typeof args) => number)(...args);
-    },
-    fstatSync: (...args: Parameters<typeof actual.fstatSync>) => {
-      if (args[0] === fstatSyncInterceptor.failFd) {
-        const error = new Error("permission denied");
-        Object.assign(error, { code: "EACCES" });
-        throw error;
-      }
-      return (actual.fstatSync as (...a: typeof args) => NodeFS.Stats)(...args);
-    },
-  };
-});
+import { assertSome } from "@effect/vitest/utils";
 
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
-const nullDevice = windowsHost ? "\\\\.\\NUL" : "/dev/null";
 const closeIfOpen = (fd: number) => {
   try {
     NodeFS.closeSync(fd);
@@ -87,6 +51,7 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       });
     }),
   );
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 
   it.effect("falls back to reading the inherited fd when path duplication fails", () =>
     Effect.gen(function* () {
@@ -127,4 +92,6 @@ it.layer(NodeServices.layer)("readBootstrapEnvelope", (it) => {
       assertNone(payload);
     }),
   );
+=======
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 });

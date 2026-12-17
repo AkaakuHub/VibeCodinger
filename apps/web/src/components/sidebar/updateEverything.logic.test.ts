@@ -1,13 +1,19 @@
-import { EnvironmentId, type ServerSelfUpdateCapability } from "@vibecodinger/contracts";
+import {
+  EnvironmentId,
+  ProviderDriverKind,
+  type ServerSelfUpdateCapability,
+} from "@vibecodinger/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   collectChannelSwitchTargets,
-  collectRestartingMachines,
   localSwitchBlockReason,
   collectServerUpdateTargets,
   describeUpdateCapsule,
-  describeUpdateEverything,
+  finishMachineProviders,
+  machineProviderFailure,
+  resolveUpdateRunMachineStatus,
+  resolveFleetTargetVersion,
   resolveRestoredRetry,
   runUpdateEverything,
   type UpdateEverythingMachine,
@@ -61,6 +67,18 @@ function withoutDesktopControl(base: UpdateEverythingMachine): UpdateEverythingM
   };
 }
 
+describe("resolveFleetTargetVersion", () => {
+  it("moves servers to a newer release on this app's track only", () => {
+    const offered = "0.1.14-nightly.20261201.5550";
+    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5564")).toBe(
+      "0.1.14-nightly.20261201.5564",
+    );
+    expect(resolveFleetTargetVersion(offered, "0.1.14-nightly.20261201.5530")).toBe(offered);
+    expect(resolveFleetTargetVersion(offered, "0.1.15")).toBe(offered);
+    expect(resolveFleetTargetVersion(offered, null)).toBe(offered);
+  });
+});
+
 describe("collectServerUpdateTargets", () => {
   it("updates remote servers that can move to the target and names every skipped one", () => {
     const { targets, skipped } = collectServerUpdateTargets(
@@ -102,6 +120,7 @@ describe("collectServerUpdateTargets", () => {
       ["wsl-backend", "update VibeCodinger on that machine"],
     ]);
   });
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 
   it("says why a disconnected server was skipped when its connection says", () => {
     const replaced =
@@ -186,6 +205,8 @@ describe("collectServerUpdateTargets", () => {
       ).skipped.map((entry) => entry.label),
     ).toEqual(["off", "no-nightly"]);
   });
+=======
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 });
 
 describe("collectChannelSwitchTargets", () => {
@@ -345,50 +366,11 @@ describe("localSwitchBlockReason", () => {
   });
 });
 
-describe("collectRestartingMachines", () => {
-  it("lists updated servers, and this app's servers only when it installs", () => {
-    const withContinuation = (
-      id: string,
-      overrides: Partial<UpdateEverythingMachine> = {},
-      enabled = false,
-    ) => {
-      const base = machine(id, "0.0.40", "boot-service", overrides);
-      return {
-        ...base,
-        serverConfig: {
-          environment: base.serverConfig!.environment,
-          settings: { continueThreadsAfterServerUpdate: enabled },
-        },
-      };
-    };
-    const machines = [
-      withContinuation("this-app", { hostedByThisApp: true }, true),
-      withContinuation("alvin", {}, true),
-      withContinuation("opted-out", {}, false),
-      machine("old", "0.0.40", "boot-service"),
-      withContinuation("providers-only"),
-    ];
-    const servers = ["alvin", "opted-out", "old"].map((id) => ({
-      environmentId: EnvironmentId.make(id),
-    }));
-
-    expect(collectRestartingMachines(machines, servers, true)).toEqual([
-      { environmentId: "this-app", continuesThreads: true },
-      { environmentId: "alvin", continuesThreads: true },
-      { environmentId: "opted-out", continuesThreads: false },
-      { environmentId: "old", continuesThreads: false },
-    ]);
-    expect(
-      collectRestartingMachines(machines, servers, false).map((entry) => entry.environmentId),
-    ).toEqual(["alvin", "opted-out", "old"]);
-  });
-});
-
 describe("runUpdateEverything", () => {
   it("still updates remote machines when the local download fails", async () => {
     const calls: string[] = [];
     const result = await runUpdateEverything({
-      downloadLocal: async () => false,
+      prepareLocal: async () => null,
       updateProviders: async () => {
         calls.push("providers");
       },
@@ -398,6 +380,7 @@ describe("runUpdateEverything", () => {
     });
 
     expect(calls).toEqual(["providers", "servers"]);
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
     expect(result.localReady).toBe(false);
   });
 
@@ -514,6 +497,9 @@ describe("describeUpdateCapsule", () => {
     expect(describeUpdateCapsule({ ...run, trackSwitch: true }, [failed], null, 0).action).toBe(
       "dismiss",
     );
+=======
+    expect(result.localVersion).toBeNull();
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
   });
 });
 
@@ -551,11 +537,47 @@ describe("resolveRestoredRetry", () => {
       "dismiss",
     );
   });
+});
 
-  it("marks a server already on the target and offers nothing for one that is gone", () => {
-    expect(
-      resolveRestoredRetry(restored("remote"), [machine("remote", "0.1.12", "boot-service")]),
-    ).toBe("current");
-    expect(resolveRestoredRetry(restored("remote"), [])).toBeNull();
+it("settles provider-only rows independently and keeps pending server work visible", () => {
+  const row: UpdateRunMachine = {
+    environmentId: EnvironmentId.make("fast"),
+    label: "Fast",
+    updatesProviders: true,
+    server: null,
+    handedOffVersion: null,
+    startedAt: 0,
+    result: null,
+    failure: null,
+    providerFailure: null,
+  };
+  expect(finishMachineProviders(row, null)).toMatchObject({
+    result: "done",
+    updatesProviders: false,
+  });
+  const failure = machineProviderFailure([
+    { status: "failed", line: "offline" },
+    { status: "updated", driver: ProviderDriverKind.make("codex"), message: null },
+    { status: "interrupted" },
+  ]);
+  expect(machineProviderFailure([{ status: "interrupted" }])).toBe("Provider update interrupted");
+  expect(finishMachineProviders(row, failure)).toMatchObject({
+    result: "failed",
+    failure: "offline",
+  });
+  const server = {
+    environmentId: row.environmentId,
+    serverLabel: row.label,
+    selfUpdate: "boot-service" as const,
+    desktopAppUpdate: false,
+    targetVersion: "0.1.12",
+  };
+  const pending = finishMachineProviders({ ...row, server }, failure);
+  expect(resolveUpdateRunMachineStatus(pending, "providers", { status: "idle" })).toBe("waiting");
+  expect(pending).toMatchObject({
+    result: null,
+    updatesProviders: false,
+    providerFailure: "offline",
+    server,
   });
 });

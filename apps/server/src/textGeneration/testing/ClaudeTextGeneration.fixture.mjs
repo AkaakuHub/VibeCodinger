@@ -76,7 +76,16 @@ if (stdinMustContain && !stdinContent.includes(stdinMustContain)) {
   fail("stdin missing expected content", 4);
 }
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 const imageRejection = process.env.VIBECODINGER_FAKE_CLAUDE_IMAGE_REJECTION;
+=======
+const stdinMustNotContain = process.env.T3_FAKE_CLAUDE_STDIN_MUST_NOT_CONTAIN;
+if (stdinMustNotContain && stdinContent.includes(stdinMustNotContain)) {
+  fail("stdin contained forbidden content", 13);
+}
+
+const imageRejection = process.env.T3_FAKE_CLAUDE_IMAGE_REJECTION;
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 if (imageRejection && stdinContent.includes('"type":"image"')) {
   if (process.env.VIBECODINGER_FAKE_CLAUDE_IMAGE_ATTEMPT_LOG) {
     NodeFS.appendFileSync(process.env.VIBECODINGER_FAKE_CLAUDE_IMAGE_ATTEMPT_LOG, "image\n");

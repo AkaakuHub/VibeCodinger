@@ -1,31 +1,17 @@
-import {
-  sourceControlClients,
-  type ChangeRequestTerminology,
-} from "@vibecodinger/client-runtime/source-control-clients";
+import type { PullRequestAgentTask } from "@vibecodinger/client-runtime/pull-request-agent-tasks";
+import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import type { MenuAction } from "@react-native-menu/menu";
 import type { PullRequestDetail, PullRequestLinkedThreadsResult } from "@vibecodinger/contracts";
-import { msg } from "gt-react-native";
+import { mSource, msg, select } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
-
-export type PullRequestAgentTask = "ask" | "explain" | "feedback" | "conflicts" | "watch";
-
-export function pullRequestAgentThread(
-  threads: PullRequestLinkedThreadsResult["threads"],
-  threadId?: string,
-) {
-  if (threadId) return threads.find((thread) => thread.id === threadId);
-  return threads.length === 1 && !threads[0]?.settled && !threads[0]?.archivedAt
-    ? threads[0]
-    : undefined;
-}
 
 export function pullRequestAgentThreadActions(
   threads: PullRequestLinkedThreadsResult["threads"],
   task: PullRequestAgentTask,
   canAsk: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): MenuAction[] {
   const active: MenuAction[] = [];
   const settled: MenuAction[] = [];
@@ -54,6 +40,7 @@ export function pullRequestAgentThreadActions(
   ];
 }
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 export function pullRequestAgentPrompt(
   task: PullRequestAgentTask,
   terminology: ChangeRequestTerminology,
@@ -77,10 +64,12 @@ export function pullRequestAgentPrompt(
   }
 }
 
+=======
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 export function pullRequestAgentActions(
   pr: PullRequestDetail,
   canWatch: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const term = changeRequestTermKind(sourceControlClients.get(pr.provider).changeRequest);
   return [
@@ -93,7 +82,7 @@ export function pullRequestAgentActions(
     {
       task: "explain",
       title: resolve(
-        msg("Explain this {term, select, mr {MR} cr {change request} other {PR}}", { term }),
+        msg`Explain this ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
       ),
       icon: "book",
       disabled: false,
@@ -112,27 +101,11 @@ export function pullRequestAgentActions(
     },
     {
       task: "watch",
-      title: resolve(msg("Watch {term, select, mr {MR} cr {change request} other {PR}}", { term })),
+      title: resolve(
+        msg`Watch ${select({ term }, { mr: "MR", cr: "change request", other: "PR" })}`,
+      ),
       icon: "eye",
       disabled: pr.state !== "open" || !canWatch,
     },
   ] as const;
-}
-
-export function appendPullRequestAgentPrompt(
-  text: string,
-  task: PullRequestAgentTask,
-  terminology: ChangeRequestTerminology,
-  previousPrompt?: string,
-): string {
-  const prompt = pullRequestAgentPrompt(task, terminology);
-  const kept = !previousPrompt
-    ? text
-    : text === previousPrompt
-      ? ""
-      : text.trimEnd().endsWith(`\n\n${previousPrompt}`)
-        ? text.trimEnd().slice(0, -(previousPrompt.length + 2))
-        : text;
-  if (!prompt || kept.trimEnd().endsWith(prompt)) return kept;
-  return kept.trim().length ? `${kept.trimEnd()}\n\n${prompt}` : prompt;
 }

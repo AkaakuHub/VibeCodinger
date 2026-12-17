@@ -49,9 +49,13 @@ independent server.
 
 ### Intel Macs
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 There is no `vibecodinger` executable for Intel Macs (the desktop app is available). To
 run a server there, build it from source with `vp`, which provides the Node version it needs
 ([Install vp](../operations/00_development.md#first-checkout)):
+=======
+There is no standalone `t3` binary for Intel Macs—use the desktop app, or build a server from source with `vp` ([development runbook](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#first-checkout)):
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 ```bash
 git clone https://github.com/AkaakuHub/VibeCodinger
@@ -64,13 +68,26 @@ update it with `git pull` and a rebuild.
 
 ## Desktop app
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 Download the installer for your operating system and architecture from
 [GitHub Releases](https://github.com/AkaakuHub/VibeCodinger/releases).
+=======
+Choose your installer on the [download page](https://t3.codes/download) or install via a package manager:
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 ### Linux
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 Choose the AppImage for your architecture. Replace `VibeCodinger.AppImage`
 with the exact filename you downloaded.
+=======
+If you haven't added the Extras bucket, run `scoop bucket add extras` before installing with Scoop.
+
+- **Ubuntu and Debian**: Install the `.deb` package. T3 Code asks for your password when it installs an update.
+- **Linux AppImage**: Make the file executable and run it directly (`chmod +x ./T3-Code-*.AppImage && ./T3-Code-*.AppImage`). Extracted copies cannot update themselves. If you already extracted the app, point your shortcut to the original AppImage. On Ubuntu or Debian, you can also install the `.deb` and use its launcher.
+- **Arch Linux**: Update AUR packages with your AUR helper (`yay -Syu`).
+- **NixOS / Home Manager**: Add `pkgs.t3code` to `environment.systemPackages` or `home.packages` (`t3code-desktop` launches the app; `t3` is included). Update via Nix rather than the in-app updater.
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 ```bash
 chmod +x ./VibeCodinger.AppImage
@@ -132,6 +149,7 @@ before sharing.
 
 Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 | Provider            | Install and authenticate                                                                                                                                  |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Codex               | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
@@ -145,6 +163,20 @@ Open **Settings → Providers** (web or desktop), select the environment, and en
 | Muse Code           | Install [Muse Code](https://dev.meta.ai/docs/muse-code) on the server, run `muse login`, then enable it in Settings → Providers.                          |
 | fx                  | Install [fx](https://fx.sh) with `curl -fsSL https://fx.sh/setup.sh \| bash`, then run `fx login`.                                                        |
 | ACP Registry agents | Add GitHub Copilot and other [ACP agents](./providers-acp.md#add-an-agent) from **Settings → Providers → Add provider → Show more**.                      |
+=======
+| Provider         | Install and authenticate                                                                                                                | Guide                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| **Codex**        | **Set up** on the Welcome page installs [Codex CLI](https://developers.openai.com/codex/cli) and signs in, or run `codex login`.        | [Codex](./providers-codex.md)             |
+| **Claude**       | **Set up** on the Welcome page installs [Claude Code](https://claude.com/product/claude-code) and signs in, or run `claude auth login`. | [Claude](./providers-claude.md)           |
+| **Grok Build**   | Enable Grok Build and sign in in Settings, or set `CURSOR_API_KEY`.                                                                     | [Grok Build](./providers-grok.md)         |
+| **Antigravity**  | **Set up** on the Welcome page installs Google's CLI (or the managed runtime) and signs in with Google.                                 | [Antigravity](./providers-antigravity.md) |
+| **OpenCode**     | Install [OpenCode](https://opencode.ai) and run `opencode auth login`.                                                                  | [OpenCode](./providers-opencode.md)       |
+| **Kiro**         | Install [Kiro CLI](https://kiro.dev/docs/cli/) and run `kiro-cli login`.                                                                | [Kiro](./providers-kiro.md)               |
+| **Pi**           | Install [Pi](./providers-pi.md) (Node.js 22.19+) and run `pi` → `/login`.                                                               | [Pi](./providers-pi.md)                   |
+| **Muse Code**    | Install [Muse Code](https://dev.meta.ai/docs/muse-code) and run `muse login`.                                                           | [Muse Code](./providers-muse.md)          |
+| **fx**           | Install [fx](https://fx.sh) and run `fx login`.                                                                                         | [fx](./providers-fx.md)                   |
+| **ACP Registry** | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                                             | [ACP](./providers-acp.md)                 |
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 Provider CLIs must be on the server's `PATH`. If VibeCodinger cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
@@ -197,6 +229,7 @@ Claude readiness checks 60 seconds:
 VIBECODINGER_CODEX_PROBE_TIMEOUT_MS=60000 VIBECODINGER_CLAUDE_PROBE_TIMEOUT_MS=60000 vibecodinger serve
 ```
 
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 For a remote environment, set these on the machine running the VibeCodinger server.
 Keep them in your launcher or service configuration to retain them across
 updates, then restart the server. For systemd, add
@@ -227,6 +260,20 @@ Longer deadlines also take longer to report a stalled check. These overrides
 cover readiness and discovery, including OpenCode server startup. Usage and
 config enrichment retain their own shorter limits. Turn execution, package
 installation, update checks, and shutdown limits keep their existing behavior.
+=======
+| Provider     | Environment variable                   |
+| ------------ | -------------------------------------- |
+| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build   | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 ## Next steps
 

@@ -17,11 +17,20 @@ export function getProjectFaviconResourceKey(
   return JSON.stringify([environmentId, workspaceRoot, faviconPath || null]);
 }
 
+// Lists read this for every row, and parsing with URL (a JS polyfill on Hermes) is slow and walks
+// a whole inline data: favicon; the last path segment is all either caller needs.
+function lastPathSegment(url: string): string {
+  const end = url.search(/[?#]/);
+  const path = end === -1 ? url : url.slice(0, end);
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 export function getProjectFaviconCacheKey(
   environmentId: string,
   workspaceRoot: string,
   url: string,
 ) {
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
   let revision = url;
 
   try {
@@ -41,4 +50,12 @@ export function isProjectFaviconFallbackUrl(url: string | null | undefined): boo
   } catch {
     return false;
   }
+=======
+  return JSON.stringify([environmentId, workspaceRoot, lastPathSegment(url)]);
+}
+
+export function isProjectFaviconFallbackUrl(url: string | null | undefined): boolean {
+  if (!url || url.startsWith("data:")) return false;
+  return lastPathSegment(url) === PROJECT_FAVICON_FALLBACK_MARKER;
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 }

@@ -5,10 +5,21 @@
 const PROVIDER_ENV_PREFIXES = ["ANTHROPIC_", "CLAUDE_", "CODEX_", "OPENAI_", "VIBECODINGER_"];
 
 const KEPT_ENV = new Set([
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
   // CI sets these so the transfer budget integration test writes its report for the job summary.
   "VIBECODINGER_TRANSFER_BUDGET_REPORT_PATH",
   "VIBECODINGER_TRANSFER_BUDGET_RESULT_PATH",
   "VIBECODINGER_TRANSFER_BUDGET_SCENARIOS_PATH",
+=======
+  // CI sets these so the transfer budget and wire benchmark tests write reports for the job summary.
+  "T3CODE_TRANSFER_BUDGET_REPORT_PATH",
+  "T3CODE_TRANSFER_BUDGET_RESULT_PATH",
+  "T3CODE_TRANSFER_BUDGET_SCENARIOS_PATH",
+  "T3CODE_WIRE_BENCHMARK_REPORT_PATH",
+  "T3CODE_WIRE_BENCHMARK_RESULT_PATH",
+  "T3CODE_CLIENT_WIRE_BENCHMARK_REPORT_PATH",
+  "T3CODE_CLIENT_WIRE_BENCHMARK_RESULT_PATH",
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
   // Opt-in: points the HtmlRender tests at a headless browser, which they skip without.
   "VIBECODINGER_TEST_HEADLESS_SHELL",
 ]);

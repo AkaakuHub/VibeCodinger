@@ -1,16 +1,22 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
+import { promptLinkSourceControl } from "@vibecodinger/client-runtime/prompt-links";
+import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
-import { isAttachmentOnlyBootstrapPrompt } from "@vibecodinger/shared/composerContextReferences";
+import {
+  isAttachmentOnlyBootstrapPrompt,
+  replaceComposerContextReferences,
+} from "@vibecodinger/shared/composerContextReferences";
 import {
   type ModelSelection,
   repositoryGroupingKeyOf,
   type ServerProvider,
 } from "@vibecodinger/contracts";
+import { trimMessageText } from "@vibecodinger/shared/model";
 import {
   buildNewThreadLink,
-  parsePromptLinkRepository,
   PROMPT_LINK_MAX_PROMPT_LENGTH,
   type PromptLinkRepository,
+  sanitizeLinkedPrompt,
 } from "@vibecodinger/shared/promptLinks";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
@@ -18,8 +24,7 @@ import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { draftModelSelectionApplies } from "~/lib/chatThreadActions";
 
 import { stackedThreadToast, toastManager } from "../ui/toast";
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { getMessages, msg } from "gt-react";
 
 /** A shareable link to a prompt in the app, or null when the prompt cannot fit in one. */
 export function promptLinkFor(
@@ -30,9 +35,16 @@ export function promptLinkFor(
     readonly model: string | null;
   },
 ): string | null {
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
   const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : prompt.trim();
   if (trimmed.length === 0 || trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
   return buildNewThreadLink({ prompt: trimmed, ...context });
+=======
+  const trimmed = isAttachmentOnlyBootstrapPrompt(prompt) ? "" : trimMessageText(prompt);
+  if (trimmed.length > PROMPT_LINK_MAX_PROMPT_LENGTH) return null;
+  if (sanitizeLinkedPrompt(trimmed).text.length === 0) return null;
+  return buildNewThreadLink({ prompt: trimmed, ...context, origin: configuredHostedAppUrl() });
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 }
 
 export function promptLinkRepositoryOf(
@@ -40,10 +52,8 @@ export function promptLinkRepositoryOf(
 ): PromptLinkRepository | null {
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
-  const key = repositoryGroupingKeyOf(identity);
-  return key.startsWith("github.com/")
-    ? parsePromptLinkRepository(key.slice("github.com/".length))
-    : null;
+  const key = sourceControlClients.canonicalRepositoryKey(repositoryGroupingKeyOf(identity));
+  return promptLinkSourceControl.repository(`https://${key}`);
 }
 
 export function composerPromptLink(input: {
@@ -56,7 +66,9 @@ export function composerPromptLink(input: {
 }): string | null {
   const draft = useComposerDraftStore.getState().getComposerDraft(input.target);
   if (!draft) return null;
-  if (!input.withContext) return promptLinkFor(draft.prompt);
+  // A link carries plain text, so context chips become their labels, as on a sent message.
+  const prompt = replaceComposerContextReferences(draft.prompt, (reference) => reference.label);
+  if (!input.withContext) return promptLinkFor(prompt);
   const selection =
     (draft.activeProvider && draftModelSelectionApplies(draft, input.threadStarted)
       ? draft.modelSelectionByProvider[draft.activeProvider]
@@ -65,7 +77,7 @@ export function composerPromptLink(input: {
     ? (input.providers.find((candidate) => candidate.instanceId === selection.instanceId)?.driver ??
       null)
     : null;
-  return promptLinkFor(draft.prompt, {
+  return promptLinkFor(prompt, {
     repository: promptLinkRepositoryOf(input.project),
     provider,
     model: provider === null ? null : (selection?.model ?? null),
@@ -73,6 +85,7 @@ export function composerPromptLink(input: {
 }
 
 export async function copyPromptLink(link: string): Promise<void> {
+  const m = await getMessages();
   try {
     await writeTextToClipboard(link);
   } catch (error) {

@@ -1,5 +1,12 @@
 import type { ToolActivityIcon, ToolActivitySource } from "@vibecodinger/contracts";
+<<<<<<< b5913c557a0ac47b212b484c8d1a54baa3e68b2b
 import { resolveVibeCodingerMcpToolDefinition } from "@vibecodinger/shared/vibeCodingerMcpToolPresentation";
+=======
+import {
+  isT3McpServerName,
+  resolveT3McpToolDefinition,
+} from "@vibecodinger/shared/t3McpToolPresentation";
+>>>>>>> 227b5a77648a10e6b213c983fbe7a3efff8431e2
 
 export function normalizeMcpText(value: unknown, maxLength = 160): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -42,7 +49,8 @@ export function mcpToolPresentation(input: {
   const title =
     normalizeMcpText(input.title) ??
     (server && tool ? normalizeMcpText(tool.replace(/[_-]+/gu, " ")) : undefined);
-  if (!server) return title ? { title } : {};
+  // T3's own tools are never a third-party integration, even ones the summary registry lacks.
+  if (!server || isT3McpServerName(server)) return title ? { title } : {};
   const name =
     normalizeMcpText(input.serverDisplayName) ??
     normalizeMcpText(source && Reflect.get(source, "name")) ??
