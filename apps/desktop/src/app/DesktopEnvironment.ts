@@ -16,6 +16,11 @@ import * as DesktopConfig from "./DesktopConfig.ts";
 import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+=======
+import { CLIENT_SETTINGS_FILE_NAME } from "@vibecodinger/shared/clientSettingsFile";
+import type { OtlpProtocol } from "@vibecodinger/shared/observability";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 
 export interface MakeDesktopEnvironmentInput {
   readonly dirname: string;
@@ -44,6 +49,7 @@ export class DesktopEnvironment extends Context.Service<
     readonly homeDirectory: string;
     readonly appDataDirectory: string;
     readonly baseDir: string;
+    readonly configuredT3Home: Option.Option<string>;
     readonly stateDir: string;
     readonly desktopSettingsPath: string;
     readonly clientSettingsPath: string;
@@ -191,9 +197,10 @@ const make = Effect.fn("desktop.environment.make")(function* (
     homeDirectory,
     appDataDirectory,
     baseDir,
+    configuredT3Home: config.t3Home,
     stateDir,
     desktopSettingsPath: path.join(stateDir, "desktop-settings.json"),
-    clientSettingsPath: path.join(stateDir, "client-settings.json"),
+    clientSettingsPath: path.join(stateDir, CLIENT_SETTINGS_FILE_NAME),
     savedEnvironmentRegistryPath: path.join(stateDir, "saved-environments.json"),
     serverSettingsPath: path.join(stateDir, "settings.json"),
     logDir: path.join(stateDir, "logs"),

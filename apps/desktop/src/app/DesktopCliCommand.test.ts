@@ -58,7 +58,13 @@ const commandIn = (
 
 /** `inherited` stands in for the app's own environment, which `extendEnv` passes on. */
 const fakePowerShell = (initial: string, inherited: Record<string, string> = {}) => {
-  const registry = { path: initial, failReads: false, writes: 0 };
+  const registry = {
+    path: initial,
+    failReads: false,
+    failAfterWrite: false,
+    failWrites: false,
+    writes: 0,
+  };
   const spawner = ChildProcessSpawner.make((command) =>
     Effect.sync(() => {
       const { options } = command as unknown as {
@@ -67,9 +73,18 @@ const fakePowerShell = (initial: string, inherited: Record<string, string> = {})
       const env = { ...(options.extendEnv ? inherited : {}), ...options.env };
       let exitCode = 0;
       let stdout = "";
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
       if (env.VIBECODINGER_SET === "1") {
         registry.path = env.VIBECODINGER_PATH ?? "";
+=======
+      if (env.T3_SET === "1" && registry.failWrites) {
+        exitCode = 1;
+        registry.failReads = true;
+      } else if (env.T3_SET === "1") {
+        registry.path = env.T3_PATH ?? "";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
         registry.writes += 1;
+        if (registry.failAfterWrite) exitCode = 1;
       } else if (registry.failReads) {
         exitCode = 1;
       } else {
@@ -78,6 +93,10 @@ const fakePowerShell = (initial: string, inherited: Record<string, string> = {})
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(exitCode),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -209,6 +228,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
     }),
   );
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   it.effect("finds and removes a link left by a previous VibeCodinger home", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { PATH: "", SHELL: "/bin/zsh" };
@@ -386,6 +406,8 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       }),
   );
 
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   it.effect("leaves the Windows PATH alone when it cannot be read", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -431,6 +453,7 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect(inherited.registry).toMatchObject({ path: `${userPath};${launcherDir}`, writes: 1 });
     }),
   );
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 
   it.effect("does not claim or remove a Windows PATH entry the user added", () =>
     Effect.gen(function* () {
@@ -468,4 +491,6 @@ it.layer(NodeServices.layer)("DesktopCliCommand", (it) => {
       expect(beside.registry).toMatchObject({ path: "C:\\Tools", writes: 0 });
     }),
   );
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 });

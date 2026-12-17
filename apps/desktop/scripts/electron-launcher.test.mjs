@@ -1,12 +1,10 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
-import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
-import * as NodeVM from "node:vm";
 
-import { assert, describe, it } from "vite-plus/test";
+import { assert, it } from "vite-plus/test";
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 import {
   makeDevelopmentEnvironmentScript,
   makeDevelopmentLauncherScript,
@@ -249,6 +247,9 @@ it("dev supervisor stops Electron and exits once its parent process goes away", 
   );
   assert.lengthOf(exitCodes, 1, "supervisor did not exit after its parent process went away");
 });
+=======
+import { devAppPattern } from "./dev-app-cleanup.ts";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 
 it
   // oxlint-disable-next-line vibecodinger/no-global-process-runtime -- Native pgrep is unavailable on Windows.
@@ -257,8 +258,13 @@ it
     "/tmp/t3-feature.one/apps/desktop",
     "/tmp/t3-feature.one [two](three)+?^${four}|back\\slash*/apps/desktop",
   ])("dev cleanup matches only the literal root argument: %s", async (desktopDir) => {
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   const pattern = await startupCleanupPattern(desktopDir);
   const flag = `--vibecodinger-dev-root=${desktopDir}`;
+=======
+  const pattern = devAppPattern(desktopDir);
+  const flag = `--t3code-dev-root=${desktopDir}`;
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   const argvCases = [
     [flag],
     [flag, "main.cjs"],

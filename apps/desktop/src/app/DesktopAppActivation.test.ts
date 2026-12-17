@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- This adapter test binds a real local socket or Windows named pipe and verifies its cleanup.
+// oxlint-disable effecttsgo/node-builtin-import -- This adapter test binds a real local socket or Windows named pipe and verifies its cleanup.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -15,7 +15,6 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { afterEach, describe, expect } from "vite-plus/test";
-
 import { startDesktopAppControlServer } from "./DesktopAppActivation.ts";
 
 const openServers: Array<{ close: () => Promise<void> }> = [];
@@ -44,9 +43,14 @@ function request(requestId: string, platform: NodeJS.Platform): DesktopAppActiva
   };
 }
 
-function startOkServer(target: ReturnType<typeof makeTarget>, userId: number | undefined) {
+function startOkServer(
+  target: ReturnType<typeof makeTarget>,
+  userId: number | undefined,
+  platform: NodeJS.Platform,
+) {
   return startDesktopAppControlServer({
     ...target,
+    platform,
     userId,
     handle: async (input) => ({
       version: 1,
@@ -81,6 +85,7 @@ function exchange(address: string, payload: DesktopAppActivationRequest) {
 }
 
 describe("desktop app control server", () => {
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   it.effect("cancels a queued request when the client disconnects", () =>
     Effect.gen(function* () {
       const platform = yield* HostProcess.Platform;
@@ -121,6 +126,8 @@ describe("desktop app control server", () => {
     }),
   );
 
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   it.effect("keeps a newer app's socket when an older app on the same state dir quits", () =>
     Effect.gen(function* () {
       const platform = yield* HostProcess.Platform;
@@ -131,8 +138,8 @@ describe("desktop app control server", () => {
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-app-takeover-test-"),
         );
         const target = makeTarget(NodePath.join(root, "userdata"), platform, userId);
-        const older = await startOkServer(target, userId);
-        await startOkServer(target, userId);
+        const older = await startOkServer(target, userId, platform);
+        await startOkServer(target, userId, platform);
 
         await older.close();
 
@@ -143,6 +150,7 @@ describe("desktop app control server", () => {
       });
     }),
   );
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 
   it.effect("binds its address again after the socket file is removed", () =>
     Effect.gen(function* () {
@@ -169,4 +177,6 @@ describe("desktop app control server", () => {
       });
     }),
   );
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 });

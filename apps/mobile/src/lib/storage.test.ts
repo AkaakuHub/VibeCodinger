@@ -92,7 +92,10 @@ vi.mock("expo-constants", () => ({
 }));
 
 vi.mock("react-native", () => ({
-  AppState: { currentState: "active" },
+  AppState: {
+    currentState: "active",
+    addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+  },
   Platform: {
     OS: "ios",
   },
@@ -118,6 +121,7 @@ describe("mobile connection storage", () => {
     });
   });
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   it("ignores invalid tab-order entries without dropping other saved preferences", async () => {
     mocks.setPreferencesJson(
       JSON.stringify({
@@ -141,6 +145,8 @@ describe("mobile connection storage", () => {
     await expect(loadPreferences()).resolves.toEqual({ baseFontSize: 17 });
   });
 
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   it("falls back to secure storage when SQLite cannot save preferences", async () => {
     mocks.setDatabaseFailures(true, true);
     await expect(savePreferencesPatch({ baseFontSize: 19 })).resolves.toEqual({ baseFontSize: 19 });
@@ -172,6 +178,13 @@ describe("mobile connection storage", () => {
       labels: ["bug"],
       assignee: { login: "octocat", name: null },
     } as const;
+    const projectIssueView = {
+      ...validIssueView,
+      id: "project-assigned",
+      name: "Project assigned",
+      projectId: "proj-1",
+      projectEnvironmentId: "env-1",
+    } as const;
     mocks.setPreferencesJson(
       JSON.stringify({
         baseFontSize: 17,
@@ -184,17 +197,23 @@ describe("mobile connection storage", () => {
             controls: { ...validView.controls, sort: "unknown" },
           },
         ],
-        issueSavedViews: [validIssueView, { ...validIssueView, id: "invalid", involvement: "x" }],
+        issueSavedViews: [
+          validIssueView,
+          projectIssueView,
+          { ...validIssueView, id: "invalid", involvement: "x" },
+          { ...validIssueView, id: "invalid-project", projectId: "" },
+        ],
       }),
       10,
     );
     expect(await loadPreferences()).toEqual({
       baseFontSize: 17,
       pullRequestSavedViews: [validView],
-      issueSavedViews: [validIssueView],
+      issueSavedViews: [validIssueView, projectIssueView],
     });
   });
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   it("reconciles fallback preferences after SQLite recovers", async () => {
     mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 15 }), 10);
     await mocks.setItemAsync(
@@ -225,6 +244,8 @@ describe("mobile connection storage", () => {
     expect(mocks.getStoredValue("vibecodinger.preferences.fallback")).toBeNull();
   });
 
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   it("keeps SQLite authoritative when stale legacy preferences remain", async () => {
     mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 21 }), 30);
     await mocks.setItemAsync("vibecodinger.preferences", JSON.stringify({ baseFontSize: 19 }));

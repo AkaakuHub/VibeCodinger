@@ -11,8 +11,23 @@ import {
 } from "../hooks/useLocalStorage";
 
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 const AUDIO_KEY = "vibecodinger:voice-audio-grant:v1";
 const CLEANUP_KEY = "vibecodinger:voice-cleanup-grant:v1";
+=======
+const AUDIO_KEY = "t3code:voice-audio-grant:v1";
+const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";
+const RAW_AUDIO_KEY = "t3code:voice-raw-audio:v1";
+const RawAudioChoice = Schema.NullOr(Schema.Boolean);
+
+/** Unset and false both dictate. Only unset still needs the first-use hint. */
+export function useRawAudioChoice() {
+  return useLocalStorage(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+export function readRawAudioChoice() {
+  return readLocalStorageValue(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 // "device" is Apple Speech in the macOS desktop app. Audio stays on this device, so it stays out of the shared contract.
 const AudioDestination = Schema.Union([
   VoiceTranscriptionDestination,

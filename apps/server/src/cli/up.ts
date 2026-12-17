@@ -2,6 +2,7 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Config from "effect/Config";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Console from "effect/Console";
+import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -15,8 +16,38 @@ import * as ServerConfig from "../config.ts";
 import * as ManagedLimits from "../policy/managedLimits.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+=======
+import {
+  connectSubcommands,
+  disconnectCloud,
+  headlessFlag,
+  linkEnvironmentForConnect,
+  requireConnectAllowed,
+  runCloudCommand,
+  waitForReachability,
+} from "./connect.ts";
+import {
+  connectRequestCommand,
+  hostRequestFlags,
+  requestHostEnrollment,
+} from "./connectRequest.ts";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 import { resolveHostCliCommand } from "./invocation.ts";
 import * as CliService from "./service.ts";
+import { createUpdateProgress } from "./updateProgress.ts";
+
+export const UpConnectHooks = Context.Reference<{
+  readonly hasCloudPublicConfig: boolean;
+  readonly linkEnvironmentForConnect: typeof linkEnvironmentForConnect;
+  readonly disconnectCloud: typeof disconnectCloud;
+}>("@vibecodinger/server/cli/up/UpConnectHooks", {
+  defaultValue: () => ({
+    hasCloudPublicConfig,
+    linkEnvironmentForConnect,
+    disconnectCloud,
+  }),
+});
 
 /** How other devices reach this machine now. */
 interface Setup {
@@ -35,6 +66,20 @@ const readSetup = Effect.fn("cli.up.read_setup")(function* () {
   const lan = yield* Config.Boolean("VIBECODINGER_LAN")
     .pipe(Config.option)
     .parse(ConfigProvider.fromEnv({ env: entries }));
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+=======
+  const secrets = yield* ServerSecretStore.ServerSecretStore;
+  const { hasCloudPublicConfig: cloudEnabled } = yield* UpConnectHooks;
+  const connectRevoked = cloudEnabled && Option.isSome(yield* secrets.get(CLOUD_LINK_REVOKED));
+  const connect = cloudEnabled
+    ? connectEnabled({
+        cliDesired: yield* CliState.readCliDesiredCloudLink,
+        cliMode: yield* CliState.readCliDesiredLinkMode,
+        managedTunnel: Option.isSome(yield* secrets.get(CLOUD_ENDPOINT_RUNTIME_CONFIG)),
+        revoked: connectRevoked,
+      })
+    : null;
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   // Another home's service doesn't read this home's service.env.
   const servesThisHome = service.installed && service.otherBaseDir === undefined;
   return {
@@ -123,6 +168,7 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
 }) {
   const { baseDir } = yield* ServerConfig.ServerConfig;
   const service = yield* BootService.BootService;
+  const connectHooks = yield* UpConnectHooks;
   const baseDirArgs = Option.match(flags.baseDir, {
     onNone: () => [],
     onSome: (dir) => ["--base-dir", dir],
@@ -136,6 +182,23 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       baseDir,
     });
   }
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+=======
+  if (before.connect === null && Option.getOrElse(flags.connect, () => false)) {
+    return yield* new CliError.UserError({
+      cause: "connect",
+      userMessage: "T3 Connect is unavailable in this build.",
+    });
+  }
+
+  const current = { connect: before.connect === true, lan: before.lan };
+  // A publish-only link is not "on", but a rollback must put it back.
+  const priorPublishOnly =
+    connectHooks.hasCloudPublicConfig &&
+    (yield* CliState.readCliDesiredCloudLink) &&
+    (yield* CliState.readCliDesiredLinkMode) === "publish_only";
+  const plan = planRoutes({ ...before, installed: before.service.installed }, flags);
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   const interactive = !flags.yes && interactiveTerminal();
   const ask = Option.isNone(flags.lan);
   let lan = Option.getOrElse(flags.lan, () => before.lan);
@@ -163,9 +226,23 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
       return yield* ManagedLimits.refuseRemoteClients(policy);
     }
   }
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   if (!before.service.installed && !lan) {
     if (before.lan) yield* CliService.writeServiceEnv(baseDir, { VIBECODINGER_LAN: "false" });
     return yield* Console.log(formatNextSteps(lan, false, hints));
+=======
+  const disconnect = connectHooks.disconnectCloud({
+    baseDir: flags.baseDir,
+    clearAuthorization: false,
+  });
+  // Nothing to run in the background, but a route left on still gets turned off.
+  if (!before.service.installed && !routes.connect && !routes.lan) {
+    if (current.connect || before.connectRevoked) {
+      yield* disconnect;
+    }
+    if (current.lan) yield* CliService.writeServiceEnv(baseDir, { T3CODE_LAN: "false" });
+    return yield* Console.log(formatNextSteps(routes, false, hints));
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   }
   const { installedVersion } = before.service;
   const newer =
@@ -194,10 +271,45 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     if (!confirmed) return yield* Console.log("Nothing changed.");
   }
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   const previousLan = (yield* CliService.readServiceEnv(baseDir)).entries.VIBECODINGER_LAN;
   yield* CliService.writeServiceEnv(baseDir, { VIBECODINGER_LAN: String(lan) });
   const restoreServiceEnv = before.service.installed
     ? CliService.writeServiceEnv(baseDir, { VIBECODINGER_LAN: previousLan })
+=======
+  if (routes.connect && !current.connect) {
+    const linked = yield* connectHooks.linkEnvironmentForConnect({
+      headless: flags.headless,
+      installRelayClient: true,
+    });
+    if (linked === null) return;
+    yield* Console.log(
+      `✓ Signed in to T3 Connect${linked.identity ? ` as ${linked.identity}` : ""}`,
+    );
+  }
+  // A running server unlinks live; when that fails, only a restart stops its tunnel.
+  const unlinkFailed =
+    !routes.connect && (current.connect || before.connectRevoked)
+      ? (yield* disconnect).status === "failed"
+      : false;
+  const previousLan = (yield* CliService.readServiceEnv(baseDir)).entries.T3CODE_LAN;
+  // Also with no service manager: the file records the choice that `t3 status` shows.
+  yield* CliService.writeServiceEnv(baseDir, { T3CODE_LAN: String(routes.lan) });
+  // When the service step fails, an installed service still runs with the old
+  // value, so the file goes back to match it.
+  // A new T3 Connect link is undone too, with any tunnel the failed start saved, so a
+  // rerun sees it as a change and restarts. The sign-in stays.
+  const restoreServiceEnv = before.service.installed
+    ? CliService.writeServiceEnv(baseDir, { T3CODE_LAN: previousLan }).pipe(
+        Effect.andThen(
+          !routes.connect || current.connect
+            ? Effect.void
+            : priorPublishOnly
+              ? CliState.setCliDesiredCloudLink(true, "publish_only")
+              : disconnect.pipe(Effect.asVoid),
+        ),
+      )
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
     : Effect.void;
   // A failed update or restart may still have started the service with the new
   // settings, so restart it once more on the old ones.
@@ -234,9 +346,11 @@ const setUp = Effect.fn("cli.up")(function* (flags: {
     if (update && !interactive) {
       yield* Console.log("Updating VibeCodinger. Running agent turns will stop.");
     }
+    const progress = createUpdateProgress();
     const result = newer
       ? ({ changed: false } as const)
-      : yield* CliService.reconcileService().pipe(
+      : yield* CliService.reconcileService({ onProgress: progress.report }).pipe(
+          Effect.ensuring(Effect.sync(progress.finish)),
           Effect.catchTags({
             BootServicePrerequisiteError: (error) => Effect.succeed({ failed: error.message }),
             BootServiceUnsupportedError: (error) => Effect.succeed({ failed: error.message }),
@@ -306,6 +420,7 @@ export const upCommand = Command.make("up", {
     { command: "vibecodinger up --yes", description: "Take the defaults with no questions." },
     { command: "vibecodinger status --json", description: "Read the settings from a script." },
   ]),
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   Command.withHandler(
     Effect.fn("cli.up.run")(function* (flags) {
       const config = yield* resolveCliAuthConfig(flags, yield* GlobalFlag.LogLevel, {
@@ -320,6 +435,55 @@ export const upCommand = Command.make("up", {
       );
     }),
   ),
+=======
+  Command.withHandler((flags) => runCloudCommand(flags, setUp(flags), { quietLogs: true })),
+);
+
+export const connectCommand = Command.make("connect", {
+  ...projectLocationFlags,
+  headless: headlessFlag,
+  ...hostRequestFlags,
+}).pipe(
+  Command.withDescription(
+    "Set up T3 Connect for this machine. Same as `t3 up --connect`. With --for, ask a signed-in device to add it instead of signing in here.",
+  ),
+  Command.withExamples([
+    { command: "t3 connect", description: "Sign in here and turn on T3 Connect." },
+    {
+      command: "t3 connect --for you@example.com --json",
+      description: "Ask to join that account. Approve from a signed-in device, even hours later.",
+    },
+    { command: "t3 connect request status", description: "Check that request." },
+  ]),
+  Command.withHandler((flags) =>
+    runCloudCommand(
+      flags,
+      Effect.gen(function* () {
+        if (Option.isSome(flags.for)) {
+          return yield* requestHostEnrollment({
+            baseDir: flags.baseDir,
+            address: flags.for.value,
+            json: flags.json,
+          });
+        }
+        if (flags.json) {
+          return yield* new CliError.UserError({
+            cause: "connect",
+            userMessage: "--json needs --for.",
+          });
+        }
+        return yield* setUp({
+          ...flags,
+          connect: Option.some(true),
+          lan: Option.none(),
+          yes: false,
+        });
+      }),
+      { quietLogs: true },
+    ),
+  ),
+  Command.withSubcommands([...connectSubcommands, connectRequestCommand]),
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 );
 
 const setupJson = (setup: Setup) =>

@@ -26,19 +26,40 @@ export const KernelRelease = Context.Reference<string>(
   },
 );
 
+// Both defaults need the same process report. A failed read can be transient.
+let cachedGlibcVersionRuntime: string | undefined;
+
+// Without excludeNetwork, getReport() does a synchronous reverse DNS lookup per open socket.
+function readGlibcVersionRuntime(): string | undefined {
+  if (cachedGlibcVersionRuntime !== undefined) return cachedGlibcVersionRuntime;
+  const report = process.report as (NodeJS.ProcessReport & { excludeNetwork: boolean }) | undefined;
+  if (!report) return undefined;
+  const excludeNetwork = report.excludeNetwork;
+  try {
+    report.excludeNetwork = true;
+    const header = (report.getReport() as { header?: { glibcVersionRuntime?: unknown } }).header;
+    if (typeof header?.glibcVersionRuntime !== "string") return undefined;
+    cachedGlibcVersionRuntime = header.glibcVersionRuntime;
+    return cachedGlibcVersionRuntime;
+  } catch {
+    return undefined;
+  } finally {
+    report.excludeNetwork = excludeNetwork;
+  }
+}
+
 export const LinuxLibc = Context.Reference<"gnu" | "musl">(
   "@vibecodinger/shared/HostProcess/LinuxLibc",
   {
-    defaultValue: () => {
-      try {
-        const report = process.report?.getReport() as
-          | { header?: { glibcVersionRuntime?: unknown } }
-          | undefined;
-        return typeof report?.header?.glibcVersionRuntime === "string" ? "gnu" : "musl";
-      } catch {
-        return "musl";
-      }
-    },
+    defaultValue: () => (readGlibcVersionRuntime() === undefined ? "musl" : "gnu"),
+  },
+);
+
+/** The running glibc, such as `2.39`; undefined off glibc. */
+export const GlibcVersion = Context.Reference<string | undefined>(
+  "@vibecodinger/shared/HostProcess/GlibcVersion",
+  {
+    defaultValue: readGlibcVersionRuntime,
   },
 );
 
@@ -137,11 +158,51 @@ export const Addresses = Context.Reference<Effect.Effect<ReadonlySet<string>>>(
   },
 );
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 export const UserId = Context.Reference<number | undefined>(
   "@vibecodinger/shared/HostProcess/UserId",
   {
     defaultValue: () => process.getuid?.(),
   },
 );
+=======
+/**
+ * Addresses on interfaces with no link-layer address: VPN and other tunnels
+ * (macOS utun, WireGuard, tun), which no LAN peer reaches.
+ */
+export const TunnelAddresses = Context.Reference<Effect.Effect<ReadonlySet<string>>>(
+  "@vibecodinger/shared/HostProcess/TunnelAddresses",
+  {
+    defaultValue: () =>
+      Effect.sync(
+        () =>
+          new Set(
+            Object.values(NodeOS.networkInterfaces())
+              .flat()
+              .flatMap((entry) =>
+                entry && entry.mac === "00:00:00:00:00:00" ? [entry.address] : [],
+              ),
+          ),
+      ),
+  },
+);
+
+export const NetworkInterfaces = Context.Reference<
+  () => ReturnType<typeof NodeOS.networkInterfaces>
+>("@vibecodinger/shared/HostProcess/NetworkInterfaces", {
+  defaultValue: () => NodeOS.networkInterfaces,
+});
+
+export const TotalMemoryBytes = Context.Reference<() => number>(
+  "@vibecodinger/shared/HostProcess/TotalMemoryBytes",
+  {
+    defaultValue: () => NodeOS.totalmem,
+  },
+);
+
+export const UserId = Context.Reference<number | undefined>("@vibecodinger/shared/HostProcess/UserId", {
+  defaultValue: () => process.getuid?.(),
+});
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 
 export const isWindows = Effect.map(Platform, (platform) => platform === "win32");

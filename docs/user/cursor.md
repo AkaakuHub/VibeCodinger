@@ -1,5 +1,6 @@
-# Cursor
+# Grok Build
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 Run Cursor's local agent in T3 Code using your paid Cursor account or `CURSOR_API_KEY`.
 
 ## Prerequisites and sign-in
@@ -29,3 +30,6 @@ pnpm --filter vibecodinger record:cursor-replay --scenario simple
 ```
 
 After adding or changing skills, plugins, or MCP logins, run **Restart agent session** from the command palette.
+=======
+Cursor’s T3 Code integration is now [Grok Build](./providers-grok.md).
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a

@@ -1,5 +1,16 @@
 import { msg } from "gt-react";
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 import { Link } from "@tanstack/react-router";
+=======
+import {
+  backgroundCompactionDescription,
+  managedCapabilityDenial,
+} from "@vibecodinger/client-runtime/contract-labels";
+import { useAuth } from "@clerk/react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { FlaskConicalIcon } from "lucide-react";
+import { useState } from "react";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 import {
   AgentFeedbackMode,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
@@ -7,6 +18,18 @@ import {
 } from "@vibecodinger/contracts";
 import { T, useGT, useMessages } from "gt-react";
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+=======
+import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import {
+  persistClientSettingsUpdate,
+  useClientSettings,
+  useClientSettingsHydrationStatus,
+} from "~/hooks/useSettings";
+import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
+import { Button } from "../ui/button";
+import { toastManager } from "../ui/toast";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -24,19 +47,103 @@ import {
   useScopedSettingsMixed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 import { useSettingsScope } from "./SettingsScopeContext";
+=======
+import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
+import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { threadPopoutsSupported } from "~/threadPopoutStore";
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
 
 /** Features still settling in. */
 export function LabsSettingsPanel() {
+  const hydrationStatus = useClientSettingsHydrationStatus();
+  const accepted = useClientSettings((settings) => settings.labsWarningAccepted);
+  // The settings behind the warning consume a link's #setting target, so the latest one is
+  // kept and replayed on accept.
+  const hash = useLocation({ select: (location) => location.hash });
+  const [targetHash, setTargetHash] = useState(hash);
+  if (hash !== "" && hash !== targetHash) setTargetHash(hash);
+  if (hydrationStatus === "pending") return null;
+  if (accepted) return <LabsSettings />;
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div inert aria-hidden className="flex min-h-0 flex-1 flex-col opacity-40 blur-xs">
+        <LabsSettings />
+      </div>
+      <LabsWarning targetHash={targetHash} />
+    </div>
+  );
+}
+
+/** Shown once per device so nobody turns on a Labs feature without knowing it is unfinished. */
+function LabsWarning({ targetHash }: { readonly targetHash: string }) {
+  const navigate = useNavigate();
+  const gt = useGT();
+  const accept = async () => {
+    try {
+      await persistClientSettingsUpdate((current) => ({ ...current, labsWarningAccepted: true }));
+    } catch {
+      toastManager.add({ type: "error", title: gt`Couldn't save. Try again.` });
+      return;
+    }
+    if (targetHash !== "") void navigate({ to: ".", hash: targetHash, replace: true });
+  };
+  return (
+    <div className="absolute inset-0 flex items-center-safe justify-center overflow-y-auto scrollbar-gutter-both bg-background/40 px-4 py-10">
+      <section
+        role="dialog"
+        aria-labelledby="labs-warning-title"
+        aria-describedby="labs-warning-description"
+        className="dialog-glass w-full max-w-md rounded-2xl border p-6"
+      >
+        <FlaskConicalIcon className="size-6 text-muted-foreground" aria-hidden />
+        <h2 id="labs-warning-title" className="mt-4 text-lg leading-tight font-semibold">
+          <T>Labs features are not stable</T>
+        </h2>
+        <div id="labs-warning-description" className="mt-2 space-y-2 text-sm text-muted-foreground">
+          <p>
+            <T>
+              Everything in Labs is still being built. Features here can change, break, or go away
+              in any update, and some act on your threads and machines.
+            </T>
+          </p>
+          <p>
+            <T>Turn on only what you want to try. You can turn any of them off here later.</T>
+          </p>
+        </div>
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={() => void navigate({ to: "/settings/general" })}>
+            <T>Go back</T>
+          </Button>
+          <Button autoFocus onClick={() => void accept()}>
+            <T>I understand</T>
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function LabsSettings() {
   const gt = useGT();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt("Beta")}>
+      <SettingsSection id="beta" title={gt`Beta`}>
         <BoringSidebarRow />
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
         <LinkedEnvironmentsRow />
+=======
+        <ThreadGroupsRow />
+        <ThreadGroupTintRow />
+        {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
+        {/* Clerk is only mounted when this build has T3 Connect. */}
+        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
-        <PromptSuggestionsRow />
+        <BackgroundCompactionRow />
+        <McpGatewayRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
@@ -54,14 +161,12 @@ function BoringSidebarRow() {
     <SettingsRow
       {...searchableSetting("boring-sidebar")}
       devicePreference
-      description={gt(
-        "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-      )}
+      description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
       control={
         <Switch
           checked={settings.boringSidebarEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
-          aria-label={gt("Boring sidebar (group by project)")}
+          aria-label={gt`Boring sidebar (group by project)`}
         />
       }
     >
@@ -71,6 +176,52 @@ function BoringSidebarRow() {
         </div>
       ) : null}
     </SettingsRow>
+  );
+}
+
+function ThreadGroupsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("thread-groups")}
+      settingKeys={["threadGroupsEnabled"]}
+      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["threadGroupsEnabled"]}
+          checked={settings.threadGroupsEnabled}
+          onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
+          aria-label={gt`Thread groups`}
+        />
+      }
+    />
+  );
+}
+
+function ThreadGroupTintRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-group-tint")}
+      devicePreference
+      description={gt`Tint a thread group and its threads with the group's icon color.`}
+      control={
+        <Switch
+          checked={settings.sidebarThreadGroupTint}
+          onCheckedChange={(checked) =>
+            updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
+          }
+          aria-label={gt`Group color background`}
+        />
+      }
+    />
   );
 }
 
@@ -84,27 +235,74 @@ function BoringSidebarMultilineRow() {
       {...searchableSetting("boring-sidebar-multiline")}
       devicePreference
       className="px-0 py-2 sm:px-0"
-      description={gt(
-        "Show folder threads on two lines: the title, then the branch, pull request, and agent.",
-      )}
+      description={gt`Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.`}
       control={
         <Switch
           checked={settings.boringSidebarMultilineRows}
           onCheckedChange={(checked) =>
             updateSettings({ boringSidebarMultilineRows: Boolean(checked) })
           }
-          aria-label={gt("Two-line folder rows")}
+          aria-label={gt`Two-line folder rows`}
         />
       }
     />
   );
 }
 
-function LinkedEnvironmentsRow() {
+function ThreadPopoutWindowsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-popout-windows")}
+      devicePreference
+      description={gt`Open a thread in its own window, from its title or right-click menu.`}
+      control={
+        <Switch
+          checked={settings.threadPopoutWindowsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Thread pop-out windows`}
+        />
+      }
+    />
+  );
+}
+
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
+function LinkedEnvironmentsRow() {
+=======
+/** Signed out of T3 Connect, the row offers to sign in instead of its switch. */
+function GuestLinksRowWithSignIn() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const { isSignedIn } = useAuth();
+  const { openAuthPrompt } = useT3ConnectAuthPrompt();
+  // `isSignedIn` is undefined until Clerk loads.
+  if (isSignedIn !== false) return <GuestLinksRow />;
+  return (
+    <SettingsRow
+      {...searchableSetting("guest-links")}
+      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.`}
+      control={
+        <Button size="sm" variant="outline" onClick={openAuthPrompt}>
+          <T>Sign in</T>
+        </Button>
+      }
+    />
+  );
+}
+
+function GuestLinksRow() {
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   return (
     <SettingsRow
       serverScoped
@@ -118,16 +316,50 @@ function LinkedEnvironmentsRow() {
             Connections
           </Link>
           . While off, nothing new starts over a link; running tasks finish.
+=======
+  const messages = useMessages();
+  const scope = useOptionalSettingsScope();
+  const primaryPolicy = usePrimaryManagedPolicy();
+  // Guests arrive through T3 Connect, so a policy that turns Connect off turns this off too.
+  const connectDenial = firstManagedDenial(
+    scope
+      ? scope.connectedEnvironments.map((environment) => environment.serverConfig?.managedPolicy)
+      : [primaryPolicy],
+    (policy) => managedCapabilityDenial(policy, "connect", messages),
+  );
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("guest-links")}
+      settingKeys={["guestSharingEnabled"]}
+      // Turning guest links off still works without T3 Connect.
+      managed={settings.guestSharingEnabled ? undefined : connectDenial}
+      description={
+        <T>
+          Share a thread with a guest who watches it live in a browser and sends messages you
+          approve. Needs T3 Connect: sign in and link this machine in{" "}
+          <Link to="/settings/access" className="underline underline-offset-2">
+            Sharing & access
+          </Link>
+          . Turning it off stops every guest link.
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
         </T>
       }
       control={
         <ScopedSwitch
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
           settingKeys={["linkedEnvironmentsEnabled"]}
           checked={settings.linkedEnvironmentsEnabled}
           onCheckedChange={(checked) =>
             updateSettings({ linkedEnvironmentsEnabled: Boolean(checked) })
           }
           aria-label={gt("Linked environments")}
+=======
+          settingKeys={["guestSharingEnabled"]}
+          checked={settings.guestSharingEnabled}
+          onCheckedChange={(checked) => updateSettings({ guestSharingEnabled: Boolean(checked) })}
+          aria-label={gt`Guest links`}
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
         />
       }
     />
@@ -144,15 +376,19 @@ function WorkflowsRow() {
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
       description={gt(
         "Run multi-step workflows from files in the workflows folder of this server's VibeCodinger home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
       )}
+=======
+      description={gt`Run multi-step workflows from files in the workflows folder of this server's T3 home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
       control={
         <ScopedSwitch
           settingKeys={["workflowsEnabled"]}
           checked={settings.workflowsEnabled}
           onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
-          aria-label={gt("Workflows")}
+          aria-label={gt`Workflows`}
         />
       }
     />
@@ -161,7 +397,7 @@ function WorkflowsRow() {
 
 const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
 
-export function WorkflowSkippedRunsRow() {
+function WorkflowSkippedRunsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -174,13 +410,11 @@ export function WorkflowSkippedRunsRow() {
       serverScoped
       {...searchableSetting("workflow-skipped-runs")}
       settingKeys={["workflowSkippedRunsKept"]}
-      description={gt(
-        "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
-      )}
+      description={gt`How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.`}
       resetAction={
         mixed || kept !== DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT ? (
           <SettingResetButton
-            ariaLabel={gt("Reset skipped runs kept to default")}
+            ariaLabel={gt`Reset skipped runs kept to default`}
             onClick={() =>
               updateSettings({ workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT })
             }
@@ -202,8 +436,8 @@ export function WorkflowSkippedRunsRow() {
           >
             <NumberFieldGroup>
               <NumberFieldInput
-                aria-label={gt("Skipped runs kept")}
-                placeholder={mixed ? gt("Mixed") : undefined}
+                aria-label={gt`Skipped runs kept`}
+                placeholder={mixed ? gt`Mixed` : undefined}
                 onKeyDown={commitNumberFieldOnEnter}
               />
             </NumberFieldGroup>
@@ -214,7 +448,33 @@ export function WorkflowSkippedRunsRow() {
   );
 }
 
-function PromptSuggestionsRow() {
+function BackgroundCompactionRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("background-compaction-beta")}
+      settingKeys={["backgroundCompactionEnabled"]}
+      description={m(backgroundCompactionDescription)}
+      control={
+        <ScopedSwitch
+          settingKeys={["backgroundCompactionEnabled"]}
+          checked={settings.backgroundCompactionEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Background compaction`}
+        />
+      }
+    />
+  );
+}
+
+function McpGatewayRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -222,19 +482,15 @@ function PromptSuggestionsRow() {
   return (
     <SettingsRow
       serverScoped
-      {...searchableSetting("prompt-suggestions-beta")}
-      settingKeys={["promptSuggestionsEnabled"]}
-      description={gt(
-        "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
-      )}
+      {...searchableSetting("mcp-gateway-beta")}
+      settingKeys={["mcpGatewayEnabled"]}
+      description={gt`Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.`}
       control={
         <ScopedSwitch
-          settingKeys={["promptSuggestionsEnabled"]}
-          checked={settings.promptSuggestionsEnabled}
-          onCheckedChange={(checked) =>
-            updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
-          }
-          aria-label={gt("Suggest next prompt")}
+          settingKeys={["mcpGatewayEnabled"]}
+          checked={settings.mcpGatewayEnabled}
+          onCheckedChange={(checked) => updateSettings({ mcpGatewayEnabled: Boolean(checked) })}
+          aria-label={gt`MCP gateway`}
         />
       }
     />
@@ -276,7 +532,7 @@ function SimlockHostsRow() {
           onCheckedChange={(checked) =>
             updateSettings({ simlockDeviceHostsEnabled: Boolean(checked) })
           }
-          aria-label={gt("Simlock device hosts")}
+          aria-label={gt`Simlock device hosts`}
         />
       }
     />
@@ -305,15 +561,19 @@ function FastWorktreeCheckoutRow() {
       serverScoped
       {...searchableSetting("worktree-fast-checkout")}
       settingKeys={["fastWorktreeCheckout"]}
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
       description={gt(
         "On a Mac, clone new worktrees from a checkout cached in the VibeCodinger home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
       )}
+=======
+      description={gt`On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.`}
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
       control={
         <ScopedSwitch
           settingKeys={["fastWorktreeCheckout"]}
           checked={settings.fastWorktreeCheckout}
           onCheckedChange={(checked) => updateSettings({ fastWorktreeCheckout: Boolean(checked) })}
-          aria-label={gt("Fast worktree checkout")}
+          aria-label={gt`Fast worktree checkout`}
         />
       }
     />
@@ -361,7 +621,7 @@ function AgentFeedbackRow() {
       settingKeys={["agentFeedback"]}
       description={
         mixed
-          ? gt("The selected machines use different agent feedback modes.")
+          ? gt`The selected machines use different agent feedback modes.`
           : m(AGENT_FEEDBACK_MODE_DESCRIPTIONS[settings.agentFeedback.mode])
       }
       control={
@@ -371,10 +631,10 @@ function AgentFeedbackRow() {
             if (mode !== null) updateSettings({ agentFeedback: { mode } });
           }}
         >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Agent feedback")}>
+          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt`Agent feedback`}>
             <SelectValue>
               {(mode: AgentFeedbackMode | null) =>
-                mode === null ? gt("Mixed") : m(AGENT_FEEDBACK_MODE_LABELS[mode])
+                mode === null ? gt`Mixed` : m(AGENT_FEEDBACK_MODE_LABELS[mode])
               }
             </SelectValue>
           </SelectTrigger>

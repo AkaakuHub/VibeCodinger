@@ -12,7 +12,20 @@ export const PIERRE_TREE_UNSAFE_CSS = `
   [data-truncate-content='visible'] { overflow: hidden; text-overflow: ellipsis; }
   [data-truncate-marker] { display: none; }
   button[data-type='item'], button[data-type='item']::before { border-radius: var(--radius-md); }
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
   svg[data-icon-name='vc-tree-icon-loading'] { opacity: 0.6; }
+=======
+  svg[data-icon-name='t3-tree-icon-loading'] { opacity: 0.6; }
+  @media (forced-colors: active) {
+    :host {
+      --trees-selected-bg-override: Highlight;
+      --trees-selected-fg-override: HighlightText;
+      --trees-selected-focused-border-color-override: HighlightText;
+    }
+    button[data-item-selected='true'] { forced-color-adjust: none; }
+    button[data-item-selected='true'] * { color: HighlightText; }
+  }
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   @media (prefers-reduced-motion: no-preference) {
     svg[data-icon-name='vc-tree-icon-loading'] { animation: vc-tree-spin 1s linear infinite; }
   }

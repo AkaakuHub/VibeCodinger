@@ -5,7 +5,6 @@ import { serializeComposerMessageForServer } from "./composerContext";
 
 import {
   buildProjectThreadStartTurnInput,
-  deriveThreadTitleFromPrompt,
   type ProjectThreadStartTurnSpec,
 } from "./projectThreadStartTurn";
 
@@ -18,6 +17,7 @@ describe("project thread title", () => {
       text: "![photo.png](vc-context://v1/image/photo)",
       title: "Attached image",
     },
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
     {
       type: "file" as const,
       name: "report.pdf",
@@ -32,6 +32,8 @@ describe("project thread title", () => {
       text: "[report.pdf](vc-context://v1/file/report)",
       title: "report.pdf",
     },
+=======
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   ])("titles a $type-only message without changing its data", ({ text, title, ...attachment }) => {
     const uploadedAttachments = [{ ...attachment, id: "prepared-attachment", sizeBytes: 3 }];
     const wire = serializeComposerMessageForServer(text, undefined);
@@ -52,7 +54,6 @@ describe("project thread title", () => {
       branch: null,
       worktreePath: null,
       startFromOrigin: false,
-      worktreeBranchName: "unused",
     } satisfies ProjectThreadStartTurnSpec;
     const input = buildProjectThreadStartTurnInput(spec);
 
@@ -89,20 +90,14 @@ describe("project thread title", () => {
       worktreePath: null,
       startFromOrigin: false,
       worktreeRepositories: ["/workspace/api"],
-      worktreeBranchName: "t3/new",
     });
 
     expect(input.bootstrap.prepareWorktree).toEqual({
       projectCwd: "/workspace",
       baseBranch: "HEAD",
-      branch: "t3/new",
       repositories: [{ path: "/workspace/api" }],
     });
-  });
-
-  it("shortens a long prompt without splitting an emoji", () => {
-    expect(deriveThreadTitleFromPrompt(`${"a".repeat(68)}😀 and the rest of the prompt`)).toBe(
-      `${"a".repeat(68)}...`,
-    );
+    // The server names an unnamed worktree's branch with the project's naming settings.
+    expect(input.bootstrap.prepareWorktree).not.toHaveProperty("branch");
   });
 });

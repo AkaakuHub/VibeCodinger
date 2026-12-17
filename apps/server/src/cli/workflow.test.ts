@@ -1,50 +1,24 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { AuthSessionId, type WorkflowRun } from "@vibecodinger/contracts";
+import type { WorkflowRun } from "@vibecodinger/contracts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NetService from "@vibecodinger/shared/Net";
 import * as ConfigProvider from "effect/ConfigProvider";
-import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
-import { vi } from "vite-plus/test";
 
-import * as McpBridge from "../mcp/AcpMcpStdioBridge.ts";
+import type { McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
+import { ThreadToolSessionConnector } from "./thread.ts";
 import { workflowCommand } from "./workflow.ts";
-
-/** The label of each MCP session the CLI opened, in order. */
-const sessionLabels: Array<string> = [];
-
-vi.mock("../auth/EnvironmentAuth.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../auth/EnvironmentAuth.ts")>();
-  return {
-    ...actual,
-    layerRuntime: Layer.mock(actual.EnvironmentAuth)({
-      issueMcpClientSession: (input) =>
-        Effect.map(
-          DateTime.now,
-          (expiresAt) => (
-            sessionLabels.push(input.label),
-            {
-              sessionId: AuthSessionId.make("test-session"),
-              token: "synthetic-token",
-              expiresAt,
-            }
-          ),
-        ),
-      revokeSession: () => Effect.succeed(true),
-    }),
-  };
-});
 
 const makeRun = (status: WorkflowRun["status"]): WorkflowRun => ({
   runId: "run-1",
@@ -64,12 +38,17 @@ const makeRun = (status: WorkflowRun["status"]): WorkflowRun => ({
   endedAt: ["running", "waiting", "paused"].includes(status) ? null : "2026-11-20T00:00:00.000Z",
 });
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
 /** Runs `vibecodinger workflow <args>` against a live-looking server whose vc_workflow is `call`. */
 const runCli = (
   args: ReadonlyArray<string>,
   call: McpBridge.McpToolSession["call"] = () => Effect.die("no tool call expected"),
   env: NodeJS.ProcessEnv = {},
 ) =>
+=======
+/** Runs `t3 workflow <args>` against a live-looking server whose t3_workflow is `call`. */
+const runCli = (args: ReadonlyArray<string>, call: McpToolSession["call"]) =>
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -82,19 +61,19 @@ const runCli = (
       }),
     });
     const calls: Array<Readonly<Record<string, unknown>>> = [];
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, input) => {
-          calls.push(input);
-          return call(tool, input);
-        },
-      }),
-    );
     const error = yield* Command.runWith(workflowCommand, { version: "0.0.0" })([
       ...args,
       "--base-dir",
       baseDir,
     ]).pipe(
+      Effect.provideService(ThreadToolSessionConnector, () =>
+        Effect.succeed({
+          call: (tool, input) => {
+            calls.push(input);
+            return call(tool, input);
+          },
+        }),
+      ),
       Effect.flip,
       Effect.orElseSucceed(() => undefined),
     );
@@ -102,7 +81,7 @@ const runCli = (
   }).pipe(
     Effect.scoped,
     // Not this process's own: a test run inside an agent's thread would answer as that thread.
-    Effect.provideService(HostProcess.Environment, env),
+    Effect.provideService(HostProcess.Environment, {}),
     Effect.provide(
       Layer.mergeAll(
         NodeServices.layer,
@@ -115,7 +94,7 @@ const runCli = (
 
 /** Answers each action with the run in `status`, as the server does. */
 const serving =
-  (status: WorkflowRun["status"]): McpBridge.McpToolSession["call"] =>
+  (status: WorkflowRun["status"]): McpToolSession["call"] =>
   () =>
     Effect.succeed({ structuredContent: { run: makeRun(status), steps: [] } });
 
@@ -147,14 +126,19 @@ it.effect("cancel sends --reason, and steers nothing when the run cannot take it
   }),
 );
 
-it.effect("reports what the server refused instead of calling it unreachable", () =>
+it.effect("list pages with --limit and --before, and says on stderr when more runs follow", () =>
   Effect.gen(function* () {
-    // A blank key is refused here, before the server is asked.
-    const blank = yield* runCli(["start", "review", "--key", " "], () =>
-      Effect.die("the server is not asked"),
-    );
-    assert.strictEqual(blank.error?.message, "--key cannot be blank.");
+    const page =
+      (more: boolean): McpToolSession["call"] =>
+      () =>
+        Effect.succeed({ structuredContent: { runs: [makeRun("completed")], more } });
+    // Stderr is kept across calls in a test, so the quiet last page goes first.
+    const last = yield* runCli(["list", "--limit", "1", "--before", "run-0"], page(false));
+    assert.isUndefined(last.error);
+    assert.deepStrictEqual(last.calls, [{ action: "list", limit: 1, before: "run-0" }]);
+    assert.deepStrictEqual(last.errors, []);
 
+<<<<<<< 92d9c0fd6c36b580f03e11e4c1ebf323379b0175
     const refused = yield* runCli(["start", "review", "--key", "r1"], () =>
       Effect.fail(
         new McpBridge.AcpMcpBridgeError({
@@ -262,5 +246,10 @@ it.effect("list --tag and questions --kind ask the server for only those", () =>
     );
     assert.deepStrictEqual(asked.calls, [{ action: "questions", kind: "feature" }]);
     assert.include((yield* TestConsole.logLines).join("\n"), "run-1  wanted  feature");
+=======
+    const first = yield* runCli(["list", "--limit", "1"], page(true));
+    assert.deepStrictEqual(first.calls, [{ action: "list", limit: 1 }]);
+    assert.include(first.errors, "More runs follow: pass --before run-1 for the next page.");
+>>>>>>> a04874c751b6bdd5e83549428c8ede4e2219f06a
   }),
 );

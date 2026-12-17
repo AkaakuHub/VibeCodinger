@@ -8,9 +8,6 @@
       "import": "./src/registry.ts"
     }
   },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
-  },
   "dependencies": {
     "@vibecodinger/source-control-azure-devops": "workspace:*",
     "@vibecodinger/source-control-bitbucket": "workspace:*",
