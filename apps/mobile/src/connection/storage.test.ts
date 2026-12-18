@@ -34,17 +34,47 @@ function makeStorage(initial: Readonly<Record<string, string>>) {
 }
 
 describe("mobile connection catalog storage", () => {
+<<<<<<< d25e59fda5d6f95c94e81777cf98523ae70466ce
   it.effect("recovers from a corrupt current catalog", () =>
     Effect.gen(function* () {
       const memory = makeStorage({
         [CONNECTION_CATALOG_KEY]: "{not-json",
+=======
+  it.effect("falls back to valid legacy data when the current catalog is corrupt", () =>
+    Effect.gen(function* () {
+      const memory = makeStorage({
+        [CONNECTION_CATALOG_KEY]: "{not-json",
+        [LEGACY_CONNECTIONS_KEY]: JSON.stringify({
+          connections: [
+            {
+              environmentId: "legacy-environment",
+              environmentLabel: "Legacy",
+              pairingUrl: "https://legacy.example.test/pair",
+              displayUrl: "https://legacy.example.test",
+              httpBaseUrl: "https://legacy.example.test",
+              wsBaseUrl: "wss://legacy.example.test",
+              bearerToken: "legacy-token",
+              authenticationMethod: "bearer",
+            },
+          ],
+        }),
+>>>>>>> ed2e057c53face85ea08f87011c79c282a6c8ee8
       });
       const catalog = yield* make().pipe(
         Effect.provideService(MobileSecureStorage.MobileSecureStorage, memory.storage),
       );
 
+<<<<<<< d25e59fda5d6f95c94e81777cf98523ae70466ce
       expect((yield* catalog.read).targets).toEqual([]);
       expect(memory.deleted).toEqual([CONNECTION_CATALOG_KEY]);
+=======
+      expect((yield* catalog.read).targets).toHaveLength(1);
+      expect(memory.deleted).toEqual([CONNECTION_CATALOG_KEY, LEGACY_CONNECTIONS_KEY]);
+
+      yield* catalog.update((document) => document);
+      expect(memory.values.has(CONNECTION_CATALOG_KEY)).toBe(true);
+      expect(memory.values.has(LEGACY_CONNECTIONS_KEY)).toBe(false);
+>>>>>>> ed2e057c53face85ea08f87011c79c282a6c8ee8
     }),
   );
 });

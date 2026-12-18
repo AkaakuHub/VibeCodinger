@@ -73,9 +73,15 @@ If the file contains credentials, restrict access to that file with `chmod 600`
 
 ## Platform support
 
+<<<<<<< d25e59fda5d6f95c94e81777cf98523ae70466ce
 Linux needs systemd user services. Setup enables lingering so VibeCodinger starts at
 boot and keeps running after logout. If this needs administrator permission,
 setup prints a recovery command before changing the service.
+=======
+- **Linux**: Requires systemd user services with lingering enabled so T3 Code starts at boot and survives logout.
+- **macOS**: Starts at login, stops at logout. Keep the Mac logged in and awake for unattended access. If agents can't read Desktop/Documents/Downloads, grant Full Disk Access to the `t3` path in `~/Library/LaunchAgents/com.t3tools.t3code.service.plist`. That path stays the same across updates, so the grant carries over; a service installed by an older version moves to it on its next update and needs the grant once more.
+- **Windows**: Runs windowless via Task Scheduler (`t3code-<domain>-<user>`) while signed in and auto-restarts on exit. Lock the screen instead of signing out for unattended access.
+>>>>>>> ed2e057c53face85ea08f87011c79c282a6c8ee8
 
 > Note: Signing out of T3 Connect does not stop or uninstall the background service.
 
@@ -103,6 +109,25 @@ also offers to protect them, so you can still reach the machine. Memory
 protection takes effect at once. The server's protection from the kernel's
 out-of-memory killer takes effect after `vibecodinger service restart`. `vibecodinger service status` reports whether
 the protection is in place, and `vibecodinger service protect --undo` removes it.
+
+When the host is in trouble, the sidebar (or a pill at the bottom of the thread
+list on mobile) says so: **Low on memory** (this can happen before
+memory runs out), **Almost out of disk space** (where T3 Code keeps its data and
+worktrees), **Machine overloaded** (work waiting for a CPU), or **Disk I/O waits**
+(some tasks are waiting for disk reads or writes).
+A machine that is merely busy shows nothing. With several machines in trouble,
+one notice covers them all. On Linux the warning names the agents using the most
+memory or CPU, and you can force stop one there to free the machine for the
+rest. Their threads also show a warning icon in the thread list.
+
+You can hide the notice until the problem clears, for an hour, or until tomorrow
+(on mobile, swipe the pill away to hide it until the problem clears). Hiding
+lasts only on that device, and a different problem always shows. A notice hidden
+until the problem clears also shows again if the problem comes back later, or if
+no device was connected to that machine for a while. The thread warning icons
+stay. A machine running an older T3
+Code can't tell when a problem clears, so there only the timed choices are
+offered and a swipe hides the pill for an hour.
 
 ## Troubleshooting
 

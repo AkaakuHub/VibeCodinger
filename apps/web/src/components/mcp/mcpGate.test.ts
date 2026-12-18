@@ -50,6 +50,7 @@ describe("direct MCP setup", () => {
   });
 
   it.each([
+<<<<<<< d25e59fda5d6f95c94e81777cf98523ae70466ce
     new RelayConnectionTarget(identity),
     new SshConnectionTarget({ ...identity, connectionId: "forward" }),
   ])("does not use the %s address", (target) => {
@@ -64,4 +65,31 @@ describe("direct MCP setup", () => {
     expect(resolveMcpGate({ ...ready, approvalCodes: undefined }).kind).toBe("checking");
     expect(resolveMcpGate({ ...ready, approvalCodes: false }).kind).toBe("update");
   });
+=======
+    ["no T3 Connect sign-in", { ...open, signedIn: false }, "sign-in"],
+    ["no tunnel", { ...open, linkState: { ...tunnel, managedTunnelActive: false } }, "turn-on"],
+    [
+      "an offline tunnel",
+      {
+        ...open,
+        reachability: {
+          status: "unreachable",
+          checkedAt: "2026-11-08T00:00:00.000Z",
+          cause: "no_connector",
+          reason: "Cloudflare has no live connection from this machine for the tunnel.",
+          hint: null,
+          fix: "Restart T3 Code.",
+        },
+      },
+      "offline",
+    ],
+    [
+      "a hostname that is not a plain DNS name",
+      { ...open, linkState: { ...tunnel, tunnelHostname: "a.com;touch$IFS/tmp/x" } },
+      "offline",
+    ],
+  ] as const)("stays closed with %s", (_, input, kind) => {
+    expect(resolveMcpGate(input).kind).toBe(kind);
+  });
+>>>>>>> ed2e057c53face85ea08f87011c79c282a6c8ee8
 });
