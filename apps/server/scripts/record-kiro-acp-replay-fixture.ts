@@ -1,7 +1,12 @@
 /**
  * Records a Kiro ACP replay transcript through the real orchestrator and
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
  * KiroAdapterV2, teeing only the protocol logger. Run from apps/server, signed in
  * with `kiro-cli login`, with `kiro-cli` on PATH (or VIBECODINGER_KIRO_BIN):
+=======
+ * KiroAdapter, teeing only the protocol logger. Run from apps/server, signed in
+ * with `kiro-cli login`, with `kiro-cli` on PATH (or T3_KIRO_BIN):
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
  *   node scripts/record-kiro-acp-replay-fixture.ts --scenario simple
  */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -22,19 +27,18 @@ import * as Schema from "effect/Schema";
 import type * as EffectAcpProtocol from "effect-acp/protocol";
 
 import * as TestProviderHost from "@vibecodinger/provider-testing/TestProviderHost";
-import { KIRO_PROVIDER, makeKiroAdapterV2 } from "@vibecodinger/provider-kiro/testing";
+import { KIRO_PROVIDER, makeKiroAdapter } from "@vibecodinger/provider-kiro/testing";
 import { ACP_PROTOCOL } from "@vibecodinger/provider-acp/server/adapter";
 import * as IdAllocator from "@vibecodinger/provider-core/server/IdAllocator";
 import type * as ProviderAdapter from "@vibecodinger/provider-core/server/ProviderAdapter";
 import * as ProviderAdapterRegistry from "../src/orchestration-v2/ProviderAdapterRegistry.ts";
-import { provideDeterministicTestRuntime } from "../src/orchestration-v2/testkit/DeterministicRuntime.ts";
-import { ORCHESTRATOR_REPLAY_FIXTURES } from "../src/orchestration-v2/testkit/fixtures/index.ts";
-import { materializeFixtureInput } from "../src/orchestration-v2/testkit/fixtures/shared.ts";
-import { runOrchestratorV2Scenario } from "../src/orchestration-v2/testkit/OrchestratorScenario.ts";
-import * as ProviderReplayHarness from "../src/orchestration-v2/testkit/ProviderReplayHarness.ts";
+import { provideDeterministicTestRuntime } from "../testkit/DeterministicRuntime.ts";
+import { ORCHESTRATOR_REPLAY_FIXTURES } from "../testkit/fixtures/index.ts";
+import { materializeFixtureInput } from "../testkit/fixtures/shared.ts";
+import { runOrchestratorV2Scenario } from "../testkit/OrchestratorScenario.ts";
+import * as ProviderReplayHarness from "../testkit/ProviderReplayHarness.ts";
 import { checkpointWorkspace } from "@vibecodinger/provider-testing/replayWorkspace";
 import { makeKiroAcpRuntime } from "@vibecodinger/provider-kiro/testing";
-import { buildRuntimeInstructions } from "@vibecodinger/provider-core/server/runtimeInstructions";
 
 const wallClock = Clock.Clock.defaultValue();
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -221,7 +225,7 @@ const VIBECODINGER_INSTRUCTIONS_BODY =
 const PULL_REQUEST_LINKING_BODY = /<pull_request_linking>\n[\s\S]*?\n<\/pull_request_linking>/u;
 
 /** Replaces T3-owned request content so prompt wording changes do not invalidate recordings. */
-function normalizeOutboundFrame(frame: Record<string, unknown>, runtimeInstructions: string) {
+function normalizeOutboundFrame(frame: Record<string, unknown>) {
   const params = isRecord(frame.params) ? frame.params : undefined;
   if (params === undefined) return frame;
   switch (frame.method) {
@@ -246,7 +250,14 @@ function normalizeOutboundFrame(frame: Record<string, unknown>, runtimeInstructi
     case "session/prompt": {
       if (!Array.isArray(params.prompt)) return frame;
       const prompt = params.prompt.filter(
-        (part) => !(isRecord(part) && part.type === "text" && part.text === runtimeInstructions),
+        // Replay rebuilds the runtime notes, which name the model and effort the prompt ran with.
+        (part) =>
+          !(
+            isRecord(part) &&
+            part.type === "text" &&
+            typeof part.text === "string" &&
+            part.text.startsWith("<runtime_info>")
+          ),
       );
       return {
         ...frame,
@@ -347,7 +358,6 @@ function normalizeEntries(input: {
   readonly workspace: string;
   readonly home: string;
   readonly user: string;
-  readonly runtimeInstructions: string;
 }): Array<ProviderReplayEntry> {
   const sessionIds = collectSessionIds(input.entries);
   const replacements: Array<readonly [string, string]> = [
@@ -395,7 +405,7 @@ function normalizeEntries(input: {
     if (entry.type === "runtime_exit" || !isRecord(entry.frame)) return entry;
     const frame =
       entry.type === "expect_outbound"
-        ? normalizeOutboundFrame(entry.frame, input.runtimeInstructions)
+        ? normalizeOutboundFrame(entry.frame)
         : normalizeInboundFrame(entry.frame);
     return {
       ...entry,
@@ -461,7 +471,7 @@ const recordScenario = Effect.fn("recordKiroScenario")(function* (fixtureName: s
   const layerRegistry = ProviderAdapterRegistry.layerFromAdaptersEffect(
     Effect.gen(function* () {
       const environment = yield* HostProcess.Environment;
-      const adapter = yield* makeKiroAdapterV2({
+      const adapter = yield* makeKiroAdapter({
         instanceId: variant.modelSelection.instanceId,
         settings: KIRO_RECORDING_SETTINGS,
         environment,
@@ -485,7 +495,7 @@ const recordScenario = Effect.fn("recordKiroScenario")(function* (fixtureName: s
           ...adapter,
           openSession: (input) =>
             adapter.openSession(input).pipe(
-              Effect.map((session): ProviderAdapter.ProviderAdapterV2SessionRuntime => ({
+              Effect.map((session): ProviderAdapter.ProviderAdapterSessionRuntime => ({
                 ...session,
                 startTurn: (turnInput) => onWallClock(session.startTurn(turnInput)),
                 steerTurn: (turnInput) => onWallClock(session.steerTurn(turnInput)),
@@ -500,13 +510,8 @@ const recordScenario = Effect.fn("recordKiroScenario")(function* (fixtureName: s
     }),
   ).pipe(
     Layer.provide(
-      Layer.mergeAll(
-        TestProviderHost.layer().pipe(
-          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-        ),
-        NodeServices.layer,
-        NodeCrypto.layer,
-        IdAllocator.layer,
+      Layer.mergeAll(TestProviderHost.layer(), IdAllocator.layer).pipe(
+        Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),
   );
@@ -533,11 +538,9 @@ const recordScenario = Effect.fn("recordKiroScenario")(function* (fixtureName: s
   );
   const result = yield* runOrchestratorV2Scenario(scenario, { afterSteps: waitForKiroIdle }).pipe(
     Effect.provide(
-      ProviderReplayHarness.layerWithRegistry(
-        scenario,
-        layerRegistry,
-        variant.runContinuationWorker === true ? { runContinuationWorker: true } : {},
-      ),
+      ProviderReplayHarness.layerWithRegistry(scenario, layerRegistry, {
+        settings: ProviderReplayHarness.enabledInstanceSettings(variant),
+      }),
     ),
     provideDeterministicTestRuntime,
     Effect.scoped,
@@ -568,10 +571,6 @@ const recordScenario = Effect.fn("recordKiroScenario")(function* (fixtureName: s
         workspace: realWorkspace,
         home: recorderEnv.HOME ?? "",
         user: recorderEnv.USER ?? "",
-        runtimeInstructions: buildRuntimeInstructions({
-          harness: "Kiro",
-          model: variant.modelSelection.model,
-        }),
       }),
       { type: "runtime_exit", status: closedCleanly ? "success" : "cancelled" } as const,
     ],

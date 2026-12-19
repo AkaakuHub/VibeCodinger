@@ -16,11 +16,15 @@ const linkEnvironments = Effect.fn("scenario.linkEnvironments")(function* (
   secondOrigin: string,
   fallback: string,
 ) {
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
   const primary = yield* rpcClient(APP_DATA_HOME, primaryOrigin);
   const second = yield* rpcClient(SECOND_HOME, secondOrigin);
   for (const client of [primary, second]) {
     yield* client["server.updateSettings"]({ patch: { linkedEnvironmentsEnabled: true } });
   }
+=======
+  const primary = yield* rpcClient(T3_HOME, primaryOrigin);
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
   const pairing = yield* makeState(SECOND_HOME).cli(["auth", "pairing", "create", "--json"]);
   const { credential } = yield* decodePairing(pairing.stdout);
   yield* primary["peerLinks.link"]({
@@ -58,8 +62,13 @@ test(
         const fetchActual = globalThis.fetch;
         globalThis.fetch = (input, init) => {
           const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
           if (url.origin !== fallback || url.pathname !== "/.well-known/vibecodinger/environment") {
             // @effect-diagnostics-next-line globalFetch:off - This interception runs inside the browser.
+=======
+          if (url.origin !== fallback || url.pathname !== "/.well-known/t3/environment") {
+            // oxlint-disable-next-line effecttsgo/global-fetch -- This interception runs inside the browser.
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
             return fetchActual(input, init);
           }
           // The browser's network silently drops this route. The preferred address is still real.

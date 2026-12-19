@@ -17,17 +17,17 @@ import { gitLabReferenceAutolinks } from "./referenceAutolinks.ts";
 
 const CHECKOUT_COMMAND = /^glab\s+mr\s+checkout\s+(.+)$/i;
 const CHANGE_REQUEST_REFERENCE =
-  /^https?:\/\/[^/?#\s]+\/[^/?#\s]+(?:\/[^/?#\s]+)+\/-\/merge_requests\/(\d+)(?:[/?#].*)?$/i;
+  /^https?:\/\/[^/?#\s]+\/(?!groups\/)[^/?#\s]+(?:\/[^/?#\s]+)+\/-\/merge_requests\/(\d+)(?:[/?#].*)?$/i;
 
 // Self-managed GitLab runs on any hostname and nests projects in groups.
-const CHANGE_REQUEST_PATH = /^\/([^/]+(?:\/[^/]+)+)\/-\/merge_requests\/(\d+)(?:\/|$)/u;
-const COMMIT_PATH = /^\/([^/]+(?:\/[^/]+)+)\/-\/commit\/([0-9a-f]+)\/?$/iu;
+const CHANGE_REQUEST_PATH = /^\/(?!groups\/)([^/]+(?:\/[^/]+)+)\/-\/merge_requests\/(\d+)(?:\/|$)/u;
+const COMMIT_PATH = /^\/(?!groups\/)([^/]+(?:\/[^/]+)+)\/-\/commit\/([0-9a-f]+)\/?$/iu;
 // An incident is an issue that GitLab also serves at `/-/issues/incident/<iid>`. No project is
 // below `/groups/`: a work item there is the group's own, such as an epic.
 const ISSUE_PATH =
   /^\/(?!groups\/)([^/]+(?:\/[^/]+)+)\/-\/(?:issues(?:\/incident)?|work_items)\/(\d+)(?:\/|$)/u;
 // Every GitLab page inside a project sits below its first `/-/`.
-const REPOSITORY_PAGE_PATH = /^\/([^/]+(?:\/[^/]+)+?)\/-\//u;
+const REPOSITORY_PAGE_PATH = /^\/(?!groups\/)([^/]+(?:\/[^/]+)+?)\/-\//u;
 
 const KIND = SourceControlProviderKind.make("gitlab");
 
@@ -51,6 +51,10 @@ function withCanonicalKey<Identity extends { readonly canonicalKey: string }>(
   return canonicalKey === null ? identity : { ...identity, canonicalKey };
 }
 
+function webHost(host: string): string {
+  return host === "altssh.gitlab.com" ? "gitlab.com" : host;
+}
+
 export const definition = defineSourceControl({
   kind: KIND,
   label: "GitLab",
@@ -65,16 +69,16 @@ export const definition = defineSourceControl({
   repositoryPathHint: "group/project",
   publicHost: "gitlab.com",
   publishDescription: "gitlab.com",
-  publishHost: () => "gitlab.com",
+  publishHost: () => null,
   newRepositoryOwner: (account) => ({ owner: account }),
   defaultCloneTransport: "ssh",
   changeRequestUrl: ({ host, repository, number, remoteUrl, webUrl }) =>
     webUrl
       ? changeRequestUrlBelow(webUrl, `-/merge_requests/${number}`)
-      : `${remoteWebOrigin(host, remoteUrl)}/${repository}/-/merge_requests/${number}`,
+      : `${remoteWebOrigin(webHost(host), remoteUrl)}/${repository}/-/merge_requests/${number}`,
   parseChangeRequestUrl: (url) => parseChangeRequestPath(url, CHANGE_REQUEST_PATH),
   parseIssueUrl: (url) => parseIssuePath(url, ISSUE_PATH),
-  commitUrl: (input) => buildCommitUrl(input, "-/commit"),
+  commitUrl: (input) => buildCommitUrl({ ...input, host: webHost(input.host) }, "-/commit"),
   parseCommitUrl: (url) => parseCommitPath(url, COMMIT_PATH),
   repositoryUrlFromPage: (url) => repositoryUrlFromPagePath(url, REPOSITORY_PAGE_PATH),
   // `!12` already links the merge request itself; `#12` is always an issue.
@@ -98,10 +102,12 @@ export const definition = defineSourceControl({
   // `new` is glab's alias for `create`.
   changeRequestCreateCommand: /\bglab\s+mr\s+(?:create|new)\b/u,
   // Bot users, unlike GitHub's, have real profile pages.
-  authorProfileUrl: (login, repositoryUrl) =>
+  authorProfileUrl: ({ login }, repositoryUrl) =>
     new URL(`/${encodeURIComponent(login)}`, repositoryUrl).toString(),
   referenceAutolinks: gitLabReferenceAutolinks,
   reviewSummaryRequired: () => false,
+  // Approvals arrive as system notes, which activity leaves out.
+  omitsReviewVerdicts: true,
   checkoutCommandArgument: (input) => CHECKOUT_COMMAND.exec(input)?.[1]?.trim() ?? null,
   isChangeRequestReference: (url) => CHANGE_REQUEST_REFERENCE.test(url),
   checkoutChangeRequestHost: () => null,

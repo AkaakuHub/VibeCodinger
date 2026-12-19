@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Drives the real shell installer against a local GitHub fixture.
+// oxlint-disable effecttsgo/node-builtin-import -- Drives the real shell installer against a local GitHub fixture.
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -16,6 +16,7 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
   tag_name: `v1.2.4-nightly.20261020.${200 - index}`,
 }));
 
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home", () => {
   it("installs a relative home from a directory ending in a newline", async () => {
     const temporaryRoot = await NodeFSP.realpath(
@@ -71,6 +72,8 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
   });
 });
 
+=======
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
 // regression: #22490
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer channel lookup", () => {
   it.each([
@@ -143,6 +146,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
   });
 });
 
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
 // regression: #35834
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "installer archive download",
@@ -200,6 +204,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
 );
 
 /** Runs an installer for a version that is already unpacked, so only the vibecodinger command step runs. */
+=======
+/** Runs an installer for a version that is already unpacked, so only the t3 command step runs. */
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
 async function installOver(input: {
   readonly script: "install.sh" | "install.ps1";
   readonly home: string;
@@ -565,6 +572,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
     },
   );
 });
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
 
 // regression: #38234
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("concurrent installers", () => {
@@ -667,3 +675,5 @@ if (process.env.VIBECODINGER_TEST_INSTALLER === 'first') await fetch(process.env
     }
   });
 });
+=======
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31

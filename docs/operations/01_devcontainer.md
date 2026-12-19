@@ -4,8 +4,13 @@
 
 ## What works
 
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
 - `vp run dev` (open the printed pairing URL through the forwarded web port; in browser Codespaces, pass the forwarded origin via `VIBECODINGER_DEV_ALLOWED_ORIGINS` if rejected).
 - Linux CI checks: focused `vp test run <files>`, `vp lint <files>`, package typechecks, `vp run build:desktop`, and the resource-monitor Cargo build and tests.
+=======
+- `vp run dev` (open the printed pairing URL through the forwarded web port; in browser Codespaces, pass the forwarded origin via `T3CODE_DEV_ALLOWED_ORIGINS` if rejected).
+- Linux CI checks: focused `vp test run <files>`, `vp run check <paths>`, `vp run build:desktop`, and the resource-monitor Cargo build and tests.
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
 
 ## State and caching
 

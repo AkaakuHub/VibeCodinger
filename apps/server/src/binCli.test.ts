@@ -1,24 +1,25 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Exercises the CLI's real stdout and stderr through a subprocess and an HTTP fixture.
-import * as NodeHttp from "node:http";
-import * as NodeURL from "node:url";
-
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
+import * as NetService from "@vibecodinger/shared/Net";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
-import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import * as SqlClient from "effect/sql/SqlClient";
+import type { Command } from "effect/cli";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as Layer from "effect/Layer";
+import * as TestConsole from "effect/testing/TestConsole";
 
-import { migrationManifest, runMigrations } from "./persistence/Migrations.ts";
-import {
-  makePersistedServerRuntimeState,
-  persistServerRuntimeState,
-} from "./serverRuntimeState.ts";
+import { makeCli, runCliWith } from "./binCli.ts";
 
-it.live("keeps migration warnings out of JSON thread output", () =>
+const CliTestLayer = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+);
+
+it.effect("root help stubs describe each subcommand like the subcommand itself", () =>
   Effect.gen(function* () {
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
     const fs = yield* FileSystem.FileSystem;
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-cli-json-" });
     const stateDir = `${root}/userdata`;
@@ -80,17 +81,43 @@ it.live("keeps migration warnings out of JSON thread output", () =>
       }),
       (server) =>
         Effect.promise(() => new Promise<void>((resolve) => server.close(() => resolve()))),
-    );
-    const address = server.address();
-    assert(address !== null && typeof address !== "string");
-    yield* persistServerRuntimeState({
-      path: `${stateDir}/server-runtime.json`,
-      state: yield* makePersistedServerRuntimeState({
-        config: { host: "127.0.0.1", devUrl: undefined },
-        port: address.port,
-      }),
-    });
+=======
+    const describe = (cli: Command.Command.Any) =>
+      cli.subcommands
+        .flatMap((group) => group.commands)
+        .map(({ name, description, shortDescription }) => ({
+          name,
+          description,
+          shortDescription,
+        }));
+    const stubs = describe(yield* makeCli({ args: [], cloudEnabled: true }));
+    const loaded = describe(yield* makeCli({ cloudEnabled: true }));
+    assert.deepStrictEqual(stubs, loaded);
+  }),
+);
 
+it.effect("makeCli eagerly loads real subcommands for --wizard=true", () =>
+  Effect.gen(function* () {
+    const cli = yield* makeCli({ args: ["--wizard=true"] });
+    const serviceSubcommand = cli.subcommands
+      .flatMap((group) => group.commands)
+      .find((command) => command.name === "service");
+    assert.isDefined(serviceSubcommand);
+    const nestedNames = serviceSubcommand.subcommands.flatMap((group) =>
+      group.commands.map((command) => command.name),
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
+    );
+    assert.include(nestedNames, "status");
+    assert.include(nestedNames, "install");
+  }),
+);
+
+it.effect("runCliWith renders full subcommand help for `t3 --help true service`", () =>
+  Effect.gen(function* () {
+    yield* runCliWith(["--help", "true", "service"], { version: "0.0.0" });
+    const output = (yield* TestConsole.logLines).map(String).join("\n");
+
+<<<<<<< 0e2826a7e09ed1b8013da747fd328652c5ec2be1
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const child = yield* spawner.spawn(
       ChildProcess.make(
@@ -119,4 +146,10 @@ it.live("keeps migration warnings out of JSON thread output", () =>
     assert.strictEqual(Number(exitCode), 0, stderr);
     assert.deepStrictEqual(JSON.parse(stdout), []);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+=======
+    assert.include(output, "t3 service");
+    assert.include(output, "install");
+    assert.include(output, "status");
+  }).pipe(Effect.provide(Layer.merge(CliTestLayer, Layer.fresh(TestConsole.layer)))),
+>>>>>>> a00a90ffbc42066add2694458b2d3e52f7d3ca31
 );
