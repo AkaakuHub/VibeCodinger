@@ -13,14 +13,29 @@ export default defineRule({
   meta: {
     type: "problem",
     docs: {
-      description:
-        "Require mobile lists to render through a header-registered scroll view (renderScrollComponent).",
+      description: "Require mobile scroll views to match their navigation header or modal.",
     },
   },
   create(context) {
     return {
       JSXOpeningElement(node) {
         if (node.name.type !== "JSXIdentifier") return;
+        if (node.name.name === "ScreenScrollView" || node.name.name === "NativeScrollView") {
+          for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+            if (
+              ancestor.type === "JSXElement" &&
+              ancestor.openingElement.name.type === "JSXIdentifier" &&
+              ancestor.openingElement.name.name === "Modal"
+            ) {
+              context.report({
+                node,
+                message:
+                  "Use the sheet's scroll view inside a Modal, which has no navigation header.",
+              });
+              return;
+            }
+          }
+        }
         const prop = SCROLL_COMPONENT_PROP[node.name.name];
         if (!prop) return;
         const registered = node.attributes.some(

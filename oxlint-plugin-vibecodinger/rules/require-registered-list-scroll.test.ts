@@ -7,6 +7,21 @@ const rule = createOxlintRuleHarness("vibecodinger/require-registered-list-scrol
 });
 
 describe("vibecodinger/require-registered-list-scroll", () => {
+  rule.invalid(
+    "rejects a header-registered scroller in a modal with an inline header",
+    `const el = <Modal><SafeAreaView><SheetHeader presentation="inline" /><ScreenScrollView /></SafeAreaView></Modal>;`,
+  );
+
+  rule.valid(
+    "allows the shared sheet body in a modal",
+    `const el = <Modal><SafeAreaView><FitSheet header={<SheetHeader presentation="inline" />}><ListSection /></FitSheet></SafeAreaView></Modal>;`,
+  );
+
+  rule.valid(
+    "allows a header-registered scroller on a navigation screen",
+    `const el = <ScreenScrollView />;`,
+  );
+
   rule.valid(
     "allows a list that renders through a registered scroll view",
     `const el = <LegendList data={rows} renderScrollComponent={NativeScrollView} />;`,
