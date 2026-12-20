@@ -17,6 +17,8 @@ export interface PreparedSshEnvironment {
 }
 
 export interface ProvisionedSshEnvironment extends PreparedSshEnvironment {
+  /** Settles the tunnel opened for this add after the save succeeds or fails. */
+  readonly finishTunnelClaim?: (retain: boolean) => Effect.Effect<void>;
   readonly environmentId: EnvironmentId;
   readonly label: string;
 }
@@ -54,6 +56,29 @@ export class RelayDeviceIdentity extends Context.Service<
   }
 >()("@vibecodinger/client-runtime/platform/capabilities/RelayDeviceIdentity") {}
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
+=======
+/**
+ * A random id this client keeps across launches. Environments it connects to
+ * record its hash, so two environments opened from one device share an owner
+ * in analytics even when nobody is signed in.
+ */
+export class AnalyticsDevice extends Context.Reference<{
+  readonly id: Effect.Effect<Option.Option<string>>;
+}>("@vibecodinger/client-runtime/platform/capabilities/AnalyticsDevice", {
+  defaultValue: () => ({ id: Effect.succeedNone }),
+}) {}
+
+/**
+ * The client's timeline draws history gaps. A thread whose newest turn is too long to load
+ * then opens with that turn's prompt, a gap, and its latest rows.
+ */
+export class TimelineHistoryGaps extends Context.Reference<boolean>(
+  "@vibecodinger/client-runtime/platform/capabilities/TimelineHistoryGaps",
+  { defaultValue: () => false },
+) {}
+
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 export class ClientPresentation extends Context.Service<
   ClientPresentation,
   {

@@ -1,6 +1,6 @@
+import { translatableMessage } from "@vibecodinger/client-runtime/errors";
 import { msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
 import {
   AuthOrchestrationOperateScope,
   type CloudSpeechModelId,
@@ -16,6 +16,7 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
+  prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
 } from "@vibecodinger/client-runtime/voice-input";
@@ -93,6 +94,15 @@ const native = requireOptionalNativeModule<{
 }>("VibeCodingerVoiceTranscription");
 export const hasEnvironmentVoiceCapture = typeof native?.decodeRecording === "function";
 
+export function decodeRecording(uri: string) {
+  if (!native?.decodeRecording)
+    throw new VoiceTranscriptionError({
+      code: "unavailable",
+      ...translatableMessage(msg("Update T3 Code to transcribe on an environment.")),
+    });
+  return native.decodeRecording(uri);
+}
+
 const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscription") =>
   Atom.family((id: EnvironmentId) =>
     Atom.make((get) => {
@@ -127,7 +137,7 @@ export function runSpeech<A, E>(
             if (signal?.aborted || !canSend())
               throw new VoiceTranscriptionError({
                 code: "cancelled",
-                message: m(msg("Your transcription choice changed.")),
+                ...translatableMessage(msg("Your transcription choice changed.")),
               });
             return expoFetch(url, { ...options, redirect: "error" });
           }),
@@ -138,6 +148,24 @@ export function runSpeech<A, E>(
     { signal },
   );
 }
+
+/** The granted environment's connection while it can load a local speech model. */
+export const voicePrewarmConnectionAtom = Atom.make((get) => {
+  const grant = get(voiceGrantAtom);
+  return grant?.destination.kind === "environment"
+    ? get(voiceConnectionAtom(grant.destination.environmentId))
+    : null;
+});
+
+/** Loads the granted environment's model while a composer's mic is on screen. */
+export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: () => boolean) {
+  prewarmEnvironmentSpeech(
+    prepared,
+    (effect) => runSpeech(effect),
+    () => canStart() && appAtomRegistry.get(voicePrewarmConnectionAtom) === prepared,
+  );
+}
+
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
@@ -158,7 +186,7 @@ function environmentTranscriber(
       if (status.state === "missing-model")
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(
+          ...translatableMessage(
             msg(
               "Install a transcription model for this environment in Settings → Voice, then try again.",
             ),
@@ -174,6 +202,7 @@ function environmentTranscriber(
           )
         : "auto";
     },
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
     decode: (uri) => {
       if (!native?.decodeRecording)
         throw new VoiceTranscriptionError({
@@ -182,6 +211,9 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
+=======
+    decode: decodeRecording,
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
     upload: async (pcm, signal) =>
       (
         await runSpeech(

@@ -1,3 +1,4 @@
+import { mediaReferenceFileName } from "@vibecodinger/client-runtime/media-reference";
 import { splitPullRequestBody } from "@vibecodinger/client-runtime/pull-request-markdown";
 import {
   PullRequestImageAttachment,
@@ -7,11 +8,10 @@ import {
 import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
 import { T, useGT, useMessages } from "gt-react-native";
 import { useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { Platform, ScrollView, View } from "react-native";
+import { PullRequestBodyToggle } from "./PullRequestBodyToggle";
 import { pullRequestImageSource } from "./pullRequestMediaSource";
 import { markdownReferenceDefinitions, parseMarkdownDocument } from "../../lib/markdownDocument";
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { FilePreviewItem } from "../../components/ui/FilePreviewModal";
@@ -36,7 +36,7 @@ export function PullRequestDescription(props: {
   const expanded = collapse?.expanded ?? true;
   const gt = useGT();
   const messages = useMessages();
-  const [bodyHeight, setBodyHeight] = useState(0);
+  const [bodyHeight, setBodyHeight] = useState<number>();
   const mediaContext = useContext(PullRequestMediaContext);
   const { themeVariables: colors } = useAppearancePreferences();
   const fadeColor = colors[Platform.OS === "android" ? "--color-sheet-solid" : "--color-screen"];
@@ -57,22 +57,23 @@ export function PullRequestDescription(props: {
     .map((attachment) => {
       return {
         ...pullRequestImageSource(attachment.uri, mediaContext),
-        name: new URL(attachment.uri).pathname.split("/").pop() || gt("Image"),
+        name: mediaReferenceFileName({ kind: "url", url: attachment.uri }) || gt`Image`,
       };
     });
-  const canCollapse = collapse !== undefined && bodyHeight > COLLAPSED_HEIGHT;
-  const collapsed = canCollapse && !expanded;
+  const hasBody = props.markdown.trim() !== "";
+  const canCollapse = bodyHeight !== undefined && bodyHeight > COLLAPSED_HEIGHT;
+  const showReactions = expanded || !hasBody || (bodyHeight !== undefined && !canCollapse);
   return (
     <View className="gap-5">
       <View className="gap-3">
         <PullRequestSectionHeading>
           <T>Description</T>
         </PullRequestSectionHeading>
-        {props.markdown.trim() ? (
+        {hasBody ? (
           <View className="overflow-hidden">
             <View
               style={{
-                height: expanded ? bodyHeight : Math.min(bodyHeight, COLLAPSED_HEIGHT),
+                height: !expanded && canCollapse ? COLLAPSED_HEIGHT : (bodyHeight ?? 0),
                 overflow: "hidden",
               }}
             >
@@ -86,6 +87,7 @@ export function PullRequestDescription(props: {
                 />
               </View>
             </View>
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
             {collapsed ? (
               <View
                 pointerEvents="none"
@@ -149,13 +151,26 @@ export function PullRequestDescription(props: {
                 />
               </Pressable>
             ) : null}
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
           </View>
         ) : (
           <Text className="text-sm text-foreground-muted">
             <T>No description provided.</T>
           </Text>
         )}
-        {props.footer}
+        {showReactions ? props.footer : null}
+        {hasBody && collapse && canCollapse ? (
+          <PullRequestBodyToggle
+            expanded={expanded}
+            fadeColor={fadeColor}
+            accessibilityLabel={expanded ? gt`Collapse description` : gt`Expand description`}
+            onPress={() => {
+              if (expanded) collapse.onCollapse();
+              collapse.onExpandedChange(!expanded);
+            }}
+          />
+        ) : null}
       </View>
       {content.attachments.length ? (
         <View className="gap-3">

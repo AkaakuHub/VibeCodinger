@@ -7,15 +7,21 @@ import * as Layer from "effect/Layer";
 import * as HostProcess from "./HostProcess.ts";
 
 /**
- * One comma-separated list, such as `tanstack_source,github_app_client_id=Iv23…`. A bare name
+ * One comma-separated list, such as `secret_providers,github_app_client_id=Iv23…`. A bare name
  * turns a flag on. Read once when the server starts; changing it takes a restart.
  */
 const VARIABLE = "VIBECODINGER_FEATURE_FLAGS";
 
 const config = Config.all({
   secretProviders: Config.Boolean("secret_providers").pipe(Config.withDefault(false)),
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   tanstackSource: Config.Boolean("tanstack_source").pipe(Config.withDefault(false)),
   /** The public client ID of the VibeCodinger for GitHub app; unset turns its sign-in off. */
+=======
+  /** Agent-made phone Home Screen widgets, which only the unreleased Nitro app can place yet. */
+  homeWidgets: Config.Boolean("home_widgets").pipe(Config.withDefault(false)),
+  /** The public client ID of the T3 Code for GitHub app; unset turns its sign-in off. */
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   githubAppClientId: Config.option(Config.String("github_app_client_id")),
 });
 

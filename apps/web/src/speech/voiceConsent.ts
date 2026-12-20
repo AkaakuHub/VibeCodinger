@@ -1,4 +1,13 @@
-import { VoiceTranscriptionDestination } from "@vibecodinger/contracts";
+import {
+  activeAudioChoice as activeChoice,
+  AudioChoice,
+  type AudioDestination,
+  AudioGrant as Grant,
+  pendingAudioGrant as pendingGrant,
+  VOICE_AUDIO_GRANT_STORAGE_KEY as AUDIO_KEY,
+  voiceAudioGrantSavedKey as savedKey,
+} from "@vibecodinger/client-runtime/voice-input";
+import type { VoiceTranscriptionDestination } from "@vibecodinger/contracts";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 import { randomUUID } from "../lib/utils";
@@ -10,7 +19,10 @@ import {
   writeLocalStorageValue,
 } from "../hooks/useLocalStorage";
 
+export type { AudioDestination };
+
 // Separate keys: a stale window saving ordinary preferences must not restore either grant.
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 const AUDIO_KEY = "vibecodinger:voice-audio-grant:v1";
 const CLEANUP_KEY = "vibecodinger:voice-cleanup-grant:v1";
 // "device" is Apple Speech in the macOS desktop app. Audio stays on this device, so it stays out of the shared contract.
@@ -31,6 +43,20 @@ type AudioChoice = typeof AudioChoice.Type;
 const savedKey = (id: string) => `${AUDIO_KEY}:saved:${id}`;
 const pendingGrant = (choice: AudioChoice) =>
   choice && choice !== "off" && "pending" in choice ? choice.pending : null;
+=======
+const CLEANUP_KEY = "t3code:voice-cleanup-grant:v1";
+const sameGrant = Schema.toEquivalence(Schema.NullOr(Grant));
+const RAW_AUDIO_KEY = "t3code:voice-raw-audio:v1";
+const RawAudioChoice = Schema.NullOr(Schema.Boolean);
+
+/** Unset and false both dictate. Only unset still needs the first-use hint. */
+export function useRawAudioChoice() {
+  return useLocalStorage(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+export function readRawAudioChoice() {
+  return readLocalStorageValue(RAW_AUDIO_KEY, null, RawAudioChoice);
+}
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 const CleanupGrant = Schema.NullOr(Schema.String);
 const decodeChoice = Schema.decodeSync(Schema.fromJsonString(AudioChoice));
 const readChoice = () => readLocalStorageValue(AUDIO_KEY, null, AudioChoice);
@@ -41,13 +67,6 @@ function readSaveMarker(id: string | undefined) {
   } catch {
     return undefined;
   }
-}
-
-function activeChoice(choice: AudioChoice, marker: string | null | undefined) {
-  if (!choice || choice === "off" || !("pending" in choice)) return choice;
-  // Only a confirmed missing marker means the previous grant still applies.
-  if (marker === null) return choice.previous;
-  return marker === "true" ? choice.pending : ("off" as const);
 }
 
 export function useAudioChoice() {

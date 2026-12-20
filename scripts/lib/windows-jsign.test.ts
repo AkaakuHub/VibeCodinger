@@ -40,6 +40,10 @@ function stubJsign(replies: ReadonlyArray<Reply>) {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(reply.exitCode),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -142,6 +146,7 @@ it.layer(NodeServices.layer)("signWithJsign", (it) => {
       }
     }),
   );
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 
   it.effect("gives up after three retries and leaves the input unsigned", () =>
     Effect.gen(function* () {
@@ -153,4 +158,6 @@ it.layer(NodeServices.layer)("signWithJsign", (it) => {
       assert.deepStrictEqual(result.entries, ["vibecodinger.exe"]);
     }),
   );
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 });

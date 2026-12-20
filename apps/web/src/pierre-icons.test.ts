@@ -1,5 +1,6 @@
 import { assert, describe, it } from "vite-plus/test";
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 import {
   hasSpecificPierreIconForFileName,
   resolvePierreIconForEntry,
@@ -54,6 +55,11 @@ describe("Pierre file icons", () => {
     }
   });
 
+=======
+import { T3_PIERRE_ICONS } from "./pierre-icons";
+
+describe("Pierre file icons", () => {
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   it("ships every custom icon referenced by the extended resolver", () => {
     const customIconNames = new Set(
       [
@@ -65,6 +71,7 @@ describe("Pierre file icons", () => {
       assert.include(VIBECODINGER_PIERRE_ICONS.spriteSheet, `id="${iconName}"`);
     }
   });
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 
   it.each([
     ["src/app.test.ts", "vc-file-icon-typescript-test"],
@@ -93,4 +100,6 @@ describe("Pierre file icons", () => {
       baseIcon,
     );
   });
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 });

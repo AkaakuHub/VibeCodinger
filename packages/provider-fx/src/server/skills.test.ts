@@ -56,6 +56,7 @@ describe("discoverFxSkills", () => {
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 
   // For `$review` with two skills of exactly that name, fx's model loads the
   // first in scan order, so only that one is offered; `Review` is a separate
@@ -202,4 +203,6 @@ describe("discoverFxSkills", () => {
       );
     }).pipe(Effect.provide(NodeServices.layer)),
   );
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 });

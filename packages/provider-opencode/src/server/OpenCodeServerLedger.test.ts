@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+// oxlint-disable effecttsgo/node-builtin-import -- spawns a real shell process group and reads its stdout lines with readline
 import * as NodeChildProcess from "node:child_process";
 import * as NodeReadline from "node:readline";
 
@@ -8,12 +9,10 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as OpenCodeRuntime from "./OpenCodeRuntime.ts";
 import * as OpenCodeServerLedger from "./OpenCodeServerLedger.ts";
@@ -145,6 +144,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.live("records a group whose spawned wrapper already exited", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -212,6 +212,8 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   it.live("leaves a recycled pid alone when its start time does not match", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -233,6 +235,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
     }).pipe(provideHost),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.live("leaves a serve process on another port alone", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -255,6 +258,9 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
   );
 
   it.live("leaves the servers of a running VibeCodinger server alone", () =>
+=======
+  it.live("leaves the servers of a running T3 server alone", () =>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -276,6 +282,7 @@ describe.each(observedPlatforms)("OpenCodeServerLedger observing as %s", (platfo
 });
 
 describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () => {
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.live("stops the group when interrupted while the server is being recorded", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -336,6 +343,8 @@ describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () =>
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   // Runs on the test clock, which never advances here: a teardown that sleeps
   // out its grace instead of watching the group would never finish.
   it.effect("stops a running server as soon as its group exits", () =>
@@ -392,6 +401,6 @@ describe.skipIf(observedPlatforms.length === 0)("OpenCode server startup", () =>
       yield* Scope.close(serverScope, Exit.void);
 
       expect(groupExists(pgid)).toBe(false);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 });

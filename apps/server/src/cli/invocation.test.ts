@@ -7,12 +7,7 @@ import * as Path from "effect/Path";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
-import {
-  hostShellWord,
-  resolveHostCliCommand,
-  resolveRootCliCommand,
-  resolveServerInstallation,
-} from "./invocation.ts";
+import { resolveRootCliCommand, resolveServerInstallation } from "./invocation.ts";
 
 it.layer(NodeServices.layer)("root CLI commands", (it) => {
   const rootCommand = (input: {
@@ -58,6 +53,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
     }),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.effect("keeps the arguments, so root runs setup on the same VibeCodinger data directory", () =>
     Effect.gen(function* () {
       const args = ["--base-dir", "/srv/vibecodinger home"];
@@ -85,6 +81,9 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   );
 
   it.effect("names this install's launcher when vibecodinger is not on PATH", () =>
+=======
+  it.effect("names this install's launcher when t3 is not on PATH", () =>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -130,7 +129,41 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
         }),
       ).toBe("sudo /opt/vibecodinger/vibecodinger browser setup");
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
       // A global npm launcher runs the downloaded executable; PATH's `vibecodinger` is that launcher.
+=======
+      // The POSIX install script execs the versioned runtime instead of symlinking it.
+      const runtime = path.join(home, "data/runtime/versions/1.0.0/t3");
+      const otherRuntime = path.join(home, "data/runtime/versions/0.9.0/t3");
+      const runtimeAlias = path.join(home, ".t3/runtime/versions/1.0.0/t3");
+      const installBin = path.join(home, "install-bin");
+      yield* fs.makeDirectory(path.dirname(runtime), { recursive: true });
+      yield* fs.makeDirectory(path.dirname(otherRuntime), { recursive: true });
+      yield* fs.makeDirectory(installBin, { recursive: true });
+      yield* fs.writeFileString(runtime, "", { mode: 0o755 });
+      yield* fs.writeFileString(otherRuntime, "", { mode: 0o755 });
+      yield* fs.symlink(path.join(home, "data"), path.join(home, ".t3"));
+      const installLauncher = path.join(installBin, "t3");
+      const installed = { node: runtime, entry: runtime, executable: true, path: installBin };
+      yield* fs.writeFileString(installLauncher, posixLauncherScript(runtimeAlias), {
+        mode: 0o755,
+      });
+      expect(yield* rootCommand(installed)).toBe('sudo env "PATH=$PATH" t3 browser setup');
+      const launcherAlias = path.join(home, "launcher-alias");
+      yield* fs.makeDirectory(launcherAlias, { recursive: true });
+      yield* fs.symlink(installLauncher, path.join(launcherAlias, "t3"));
+      expect(yield* rootCommand({ ...installed, path: launcherAlias })).toBe(
+        'sudo env "PATH=$PATH" t3 browser setup',
+      );
+      yield* fs.writeFileString(installLauncher, posixLauncherScript(otherRuntime), {
+        mode: 0o755,
+      });
+      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+      yield* fs.writeFileString(installLauncher, posixLauncherScript("./t3"), { mode: 0o755 });
+      expect(yield* rootCommand(installed)).toBe(`sudo ${runtime} browser setup`);
+
+      // A global npm launcher runs the downloaded executable; PATH's `t3` is that launcher.
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
       const prefix = path.join(home, "npm");
       const npmLauncher = path.join(prefix, "lib/node_modules/vibecodinger/bin/vibecodinger.mjs");
       yield* fs.makeDirectory(path.dirname(npmLauncher), { recursive: true });
@@ -158,6 +191,7 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
   );
 });
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 it.layer(NodeServices.layer)("host CLI commands", (it) => {
   it.effect("renders a PowerShell command line on Windows", () =>
     Effect.gen(function* () {
@@ -239,6 +273,8 @@ it.layer(NodeServices.layer)("host CLI commands", (it) => {
   );
 });
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
   it.effect("recognizes runner caches for script packages and the npm launcher", () =>
     Effect.gen(function* () {
@@ -307,6 +343,7 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.effect("proves the downloaded executable was started by a global npm launcher", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -344,6 +381,8 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
     }),
   );
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   it.effect("names the launcher that started a downloaded runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -397,6 +436,7 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
       });
     }),
   );
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 
   it.effect("leaves local, standalone, missing and unreadable installs unknown", () =>
     Effect.gen(function* () {
@@ -423,4 +463,6 @@ it.layer(NodeServices.layer)("manual server installation ownership", (it) => {
       }
     }),
   );
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 });

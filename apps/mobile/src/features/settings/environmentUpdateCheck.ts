@@ -1,13 +1,22 @@
-import { errorDisplayMessage } from "@vibecodinger/client-runtime/errors";
+import {
+  errorDisplayMessage,
+  MarkedText,
+  messageFromError,
+  translatableMessage,
+} from "@vibecodinger/client-runtime/errors";
 import type { EnvironmentId } from "@vibecodinger/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import { type M, msg } from "gt-react-native";
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 import { m } from "../../i18n/messages";
 import { findReleaseUpdate } from "../updates/release-updates";
+=======
+import { findEnvironmentUpdate } from "./environment-maintenance";
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 
 export interface EnvironmentReleaseCheck {
   readonly fromVersion: string;
@@ -18,16 +27,16 @@ export class EnvironmentUpdateCheckError extends Schema.TaggedError<EnvironmentU
   "EnvironmentUpdateCheckError",
   {
     message: Schema.String,
+    i18nMessage: Schema.optionalKey(MarkedText),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {}
 
 const asError = (cause: unknown) =>
   new EnvironmentUpdateCheckError({
-    message:
-      cause instanceof Error
-        ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : m(msg("Could not check for updates.")),
+    ...(cause instanceof Error
+      ? messageFromError(cause)
+      : translatableMessage(msg("Could not check for updates."))),
     cause,
   });
 
@@ -50,7 +59,7 @@ export const environmentReleaseCheckAtom = Atom.family((environmentId: Environme
           orElse: () =>
             Effect.fail(
               new EnvironmentUpdateCheckError({
-                message: m(msg("Checking for updates timed out. Try again.")),
+                ...translatableMessage(msg("Checking for updates timed out. Try again.")),
               }),
             ),
         }),
@@ -68,7 +77,8 @@ export function releaseCheckValue(
 
 export function releaseCheckError(
   result: AsyncResult.AsyncResult<EnvironmentReleaseCheck, Error>,
+  m: M,
 ): string | null {
   if (!AsyncResult.isFailure(result) || result.waiting) return null;
-  return Option.getOrNull(AsyncResult.error(result))?.message ?? null;
+  return errorDisplayMessage(Option.getOrNull(AsyncResult.error(result)), m);
 }

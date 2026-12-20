@@ -1,12 +1,11 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import type { AssistantCitation, MessageId, ScopedThreadRef } from "@vibecodinger/contracts";
-import { msg } from "gt-react";
+import { type M, useMessages, msg } from "gt-react";
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import {
   resolveAssistantCitationRange,
   type AssistantCitationSourceAnchor,
 } from "~/lib/assistantTextSelection";
-import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
 import { observeResize } from "~/lib/observeResize";
 
@@ -17,7 +16,13 @@ const CITATION_HIGHLIGHT_TOTAL_MS =
   1.5 * CITATION_PULSE_DURATION_MS + CITATION_HIGHLIGHT_HOLD_MS + CITATION_HIGHLIGHT_FADE_MS;
 const CITATION_HIGHLIGHT_OPACITY = "--assistant-citation-highlight-opacity";
 const CITATION_HIGHLIGHT_PEAK = 0.45;
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 const COMMENT_HIGHLIGHT_NAME = "vc-assistant-citation-comment";
+=======
+const COMMENT_HIGHLIGHT_NAME = "t3-assistant-citation-comment";
+/** The body belongs to this window. A pop-out mirrors the main window's root attributes. */
+const COMMENT_HIGHLIGHT_MARKER = "data-citation-comment-highlights";
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 
 export function observeAssistantCitationCommentSource({
   anchor,
@@ -29,7 +34,9 @@ export function observeAssistantCitationCommentSource({
   onUnavailable: () => void;
 }): () => void {
   const { source, range, viewport } = anchor;
-  const registry = typeof CSS !== "undefined" ? CSS.highlights : undefined;
+  const view = source.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
+  const body = source.ownerDocument.body;
   let highlight: Highlight | null = null;
   let stopped = false;
   const observer = new MutationObserver((records) => {
@@ -45,6 +52,7 @@ export function observeAssistantCitationCommentSource({
     highlight.delete(range);
     if (highlight.size === 0 && registry?.get(COMMENT_HIGHLIGHT_NAME) === highlight) {
       registry.delete(COMMENT_HIGHLIGHT_NAME);
+      body.removeAttribute(COMMENT_HIGHLIGHT_MARKER);
     }
   };
   const unavailable = () => {
@@ -75,11 +83,14 @@ export function observeAssistantCitationCommentSource({
   };
 
   if (!validate(false)) return dispose;
-  if (typeof Highlight !== "undefined" && registry) {
+  if (view?.Highlight && registry) {
     const existing = registry.get(COMMENT_HIGHLIGHT_NAME);
-    highlight = existing ?? new Highlight();
+    highlight = existing ?? new view.Highlight();
     highlight.add(range);
-    if (!existing) registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
+    if (!existing) {
+      registry.set(COMMENT_HIGHLIGHT_NAME, highlight);
+      body.setAttribute(COMMENT_HIGHLIGHT_MARKER, "");
+    }
   }
   observer.observe(viewport, { childList: true, subtree: true, characterData: true });
   return dispose;
@@ -101,22 +112,28 @@ export interface AssistantCitationTarget extends AssistantCitationRequest {
   onComplete: () => void;
 }
 
-function observeAssistantCitationSource({
-  root,
-  itemKey,
-  request,
-  list,
-}: {
-  root: HTMLElement;
-  itemKey: string;
-  request: AssistantCitationTarget;
-  list: LegendListRef;
-}) {
+function observeAssistantCitationSource(
+  {
+    root,
+    itemKey,
+    request,
+    list,
+  }: {
+    root: HTMLElement;
+    itemKey: string;
+    request: AssistantCitationTarget;
+    list: LegendListRef;
+  },
+  m: M,
+) {
   const activation = request.activationRef.current;
   if (activation.dismissed) return;
   const scrollNode = list.getScrollableNode();
   if (!(scrollNode instanceof HTMLElement)) return;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // The window that shows the quote paints it: a thread pop-out has its own highlight registry.
+  const view = root.ownerDocument.defaultView;
+  const registry = view?.CSS?.highlights;
   let highlighted: Highlight | null = null;
   let ownedRange: Range | null = null;
   let selected: { range: Range; snapshot: Range } | null = null;
@@ -134,8 +151,13 @@ function observeAssistantCitationSource({
     selected.range.endContainer === selected.snapshot.endContainer &&
     selected.range.endOffset === selected.snapshot.endOffset;
   const clear = () => {
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
     if (highlighted && CSS.highlights.get("vc-assistant-citation") === highlighted) {
       CSS.highlights.delete("vc-assistant-citation");
+=======
+    if (highlighted && registry?.get("t3-assistant-citation") === highlighted) {
+      registry.delete("t3-assistant-citation");
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
     }
     highlighted = null;
     ownedRange = null;
@@ -226,9 +248,15 @@ function observeAssistantCitationSource({
       finishHighlight();
       return;
     }
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
     if (typeof Highlight !== "undefined" && typeof CSS !== "undefined" && CSS.highlights) {
       highlighted = new Highlight(range);
       CSS.highlights.set("vc-assistant-citation", highlighted);
+=======
+    if (view?.Highlight && registry) {
+      highlighted = new view.Highlight(range);
+      registry.set("t3-assistant-citation", highlighted);
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
       ownedRange = range;
       root.dataset.citationHighlighted = "true";
     } else {
@@ -357,14 +385,15 @@ export function AssistantCitationSource({
   listRef: RefObject<LegendListRef | null>;
   children: ReactNode;
 }) {
+  const m = useMessages();
   const rootRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- observes this message's DOM for a citation reveal request and scrolls the LegendList to it
   useEffect(() => {
     const root = rootRef.current;
     const list = listRef.current;
     if (!root || !list || !request || request.citation.messageId !== messageId) return;
-    return observeAssistantCitationSource({ root, itemKey, request, list });
-  }, [itemKey, listRef, messageId, request]);
+    return observeAssistantCitationSource({ root, itemKey, request, list }, m);
+  }, [itemKey, listRef, messageId, request, m]);
 
   return (
     <div

@@ -5,10 +5,13 @@ import {
   type EnvironmentProject,
   type EnvironmentThreadShell,
 } from "@vibecodinger/client-runtime/state/shell";
-import { threadSearchSubject } from "@vibecodinger/client-runtime/state/thread-search";
 import type { EnvironmentId } from "@vibecodinger/contracts";
 import {
   foldSearchQuery,
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
+=======
+  projectSearchPathTerm,
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   rankSearchItems,
   scoreThreadSearch,
 } from "@vibecodinger/shared/paletteSearch";
@@ -16,6 +19,7 @@ import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
+import { threadOpens } from "../../state/threadOpens";
 
 export type ArchivedThreadSortOrder = "newest" | "oldest";
 
@@ -67,13 +71,13 @@ export function buildArchivedThreadGroups(input: {
       const groupMatches =
         query.length === 0 ||
         matchesQuery(project.title, query) ||
-        matchesQuery(project.workspaceRoot, query) ||
+        matchesQuery(projectSearchPathTerm(project.workspaceRoot), query) ||
         matchesQuery(environmentLabel, query);
       // Threads match as in every other thread search; the list keeps its own order.
       const matchingThreads = groupMatches
         ? projectThreads
         : rankSearchItems(projectThreads, (thread, options) =>
-            scoreThreadSearch(foldedQuery, threadSearchSubject(thread, null), 0, {
+            scoreThreadSearch(foldedQuery, threadOpens.subject(thread, null), 0, {
               ...options,
               picks: false,
             }),

@@ -21,9 +21,13 @@ describe("replaceTriagePlaybookLink", () => {
 
   it.each([
     ["spaces", "/Users/a b/My Data/triage-playbook.md"],
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
     ["parentheses", "/Users/a/vibecodinger (dev)/triage-playbook.md"],
     ["hash and question mark", "/Users/a/#1/what?/triage-playbook.md"],
     ["a Windows path", "C:\\Users\\a b\\vibecodinger (dev)\\triage-playbook.md"],
+=======
+    ["a Windows path", "C:\\Users\\a b\\t3 (dev)\\triage-playbook.md"],
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   ])("replaces a link whose path has %s", (_name, path) => {
     expect(replaceTriagePlaybookLink(`${appPrompt(path)}It is slow.`, appPrompt(MACHINE_B))).toBe(
       `${appPrompt(MACHINE_B)}It is slow.`,
@@ -33,22 +37,9 @@ describe("replaceTriagePlaybookLink", () => {
     );
   });
 
-  it("replaces a link at the end of the prompt", () => {
-    const link = serializeComposerFileLink(MACHINE_A);
-    expect(replaceTriagePlaybookLink(`Follow ${link}`, appPrompt(MACHINE_B))).toBe(
-      `Follow ${serializeComposerFileLink(MACHINE_B)}`,
-    );
-  });
-
   it("returns the prompt unchanged when it has no playbook link", () => {
     const prompt = `The app crashes, see ${serializeComposerFileLink("/Users/a/log.md")} please.`;
     expect(isTriagePrompt(prompt)).toBe(false);
     expect(replaceTriagePlaybookLink(prompt, appPrompt(MACHINE_B))).toBe(prompt);
-  });
-
-  it("returns the prompt unchanged when the prepared prompt has no playbook link", () => {
-    expect(replaceTriagePlaybookLink(appPrompt(MACHINE_A), "Read the playbook.")).toBe(
-      appPrompt(MACHINE_A),
-    );
   });
 });

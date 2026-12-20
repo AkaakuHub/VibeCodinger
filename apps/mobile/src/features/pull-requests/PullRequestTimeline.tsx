@@ -3,7 +3,7 @@ import {
   pullRequestAnchorMatchesUrl,
 } from "@vibecodinger/shared/pullRequestAnchor";
 import { PullRequestEntryRow } from "./PullRequestEntryRow";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { PullRequestBodyToggle } from "./PullRequestBodyToggle";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import IconGitCommit from "@tabler/icons-react-native/IconGitCommit";
 import {
@@ -14,11 +14,12 @@ import {
 import { StackActions, type NavigationProp } from "@react-navigation/native";
 import { msg, T, useGT, useMessages, Var } from "gt-react-native";
 import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { parseMarkdownDocument } from "../../lib/markdownDocument";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
-import { byTimestamp, relativeTime } from "../../lib/time";
+import { orderByTime } from "@vibecodinger/client-runtime/time-order";
+import { formatCompactRelativeTime } from "@vibecodinger/client-runtime/relative-time";
 import { PullRequestAvatar } from "./PullRequestPresentation";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { PullRequestCommentFooter } from "./PullRequestReactions";
@@ -98,6 +99,16 @@ function TimelineComment({
     [comment.body, messages],
   );
   const preview = content.preview;
+  const hasBody = Boolean(preview.trim() || content.attachments.length);
+  const collapsed = hasBody && long && !expanded;
+  const toggle =
+    hasBody && long ? (
+      <PullRequestBodyToggle
+        expanded={expanded}
+        fadeColor={colors["--color-grouped-card"]}
+        onPress={() => setExpanded(!expanded)}
+      />
+    ) : null;
   const state = normalizedReviewState(comment.reviewState);
   const approved = state === "APPROVED";
   const changes = state === "CHANGES_REQUESTED";
@@ -112,22 +123,37 @@ function TimelineComment({
           <Text className="text-sm">
             {approved ? (
               <T>
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
                 </Text>
                 <Text className="text-foreground-muted"> approved</Text>
               </T>
             ) : changes ? (
               <T>
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
                 </Text>
                 <Text className="text-foreground-muted"> requested changes</Text>
               </T>
             ) : (
               <T>
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
                 <Text className="font-vc-medium">
                   <Var>{comment.author?.login ?? gt("Unknown author")}</Var>
+=======
+                <Text className="font-t3-medium">
+                  <Var>{comment.author?.login ?? gt`Unknown author`}</Var>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
                 </Text>
                 <Text className="text-foreground-muted"> commented</Text>
               </T>
@@ -135,7 +161,7 @@ function TimelineComment({
           </Text>
         </View>
         <Text className="text-2xs text-foreground-tertiary">
-          {relativeTime(comment.createdAt, undefined, messages)}
+          {formatCompactRelativeTime(comment.createdAt, messages)}
         </Text>
       </View>
       {comment.path ? (
@@ -143,7 +169,7 @@ function TimelineComment({
           {comment.path}
         </Text>
       ) : null}
-      {preview.trim() || content.attachments.length ? (
+      {hasBody ? (
         <View
           className={
             linked
@@ -151,14 +177,13 @@ function TimelineComment({
               : "gap-2 overflow-hidden rounded-2xl bg-grouped-card p-3"
           }
         >
-          <View style={long && !expanded ? { maxHeight: 240, overflow: "hidden" } : undefined}>
+          <View style={collapsed ? { maxHeight: 240, overflow: "hidden" } : undefined}>
             <PullRequestMarkdown
-              markdown={
-                long && !expanded ? collapsedTimelineCommentMarkdown(comment.body) : comment.body
-              }
+              markdown={collapsed ? collapsedTimelineCommentMarkdown(comment.body) : comment.body}
               imageGroupMarkdown={comment.body}
             />
           </View>
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
           {long && !expanded ? (
             <View
               pointerEvents="none"
@@ -228,14 +253,19 @@ function TimelineComment({
               />
             </Pressable>
           ) : null}
+=======
+          {collapsed ? toggle : null}
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
         </View>
       ) : null}
       <PullRequestCommentFooter
+        collapsed={collapsed}
         params={params}
         comment={comment}
         permissions={actions.permissions}
         onChanged={actions.onChanged}
       />
+      {expanded ? toggle : null}
     </TimelineEvent>
   );
 }
@@ -253,7 +283,7 @@ export function pullRequestTimelineRows(
   const discussionIds = new Set(
     threads.flatMap((thread) => thread.comments.map((comment) => comment.id)),
   );
-  const events = [
+  const unordered = [
     ...activity.comments
       .filter((comment) => !discussionIds.has(comment.id))
       .map((comment) => ({
@@ -290,7 +320,7 @@ export function pullRequestTimelineRows(
             </Text>
             {thread.comments[0] ? (
               <Text className="text-2xs text-foreground-tertiary">
-                {relativeTime(thread.comments[0].createdAt, undefined, resolve)}
+                {formatCompactRelativeTime(thread.comments[0].createdAt, resolve)}
               </Text>
             ) : null}
           </View>
@@ -302,8 +332,8 @@ export function pullRequestTimelineRows(
                   ? resolve(msg("Open resolved discussion in the overview"))
                   : resolve(msg("Open unresolved discussion in the overview"))
                 : thread.isResolved
-                  ? resolve(msg("Open resolved discussion in {path}", { path: thread.path }))
-                  : resolve(msg("Open unresolved discussion in {path}", { path: thread.path }))
+                  ? resolve(msg`Open resolved discussion in ${{ path: thread.path }}`)
+                  : resolve(msg`Open unresolved discussion in ${{ path: thread.path }}`)
             }
             onPress={() =>
               navigation.navigate("PullRequestDiscussion", { ...params, discussionId: thread.id })
@@ -328,10 +358,10 @@ export function pullRequestTimelineRows(
             </View>
             <Text className="text-xs text-foreground-muted">
               {thread.isResolved
-                ? resolve(msg("Resolved", { $context: "review thread state" }))
-                : resolve(msg("Unresolved", { $context: "review thread state" }))}
+                ? resolve(msg({ context: "review thread state" })`Resolved`)
+                : resolve(msg({ context: "review thread state" })`Unresolved`)}
               {thread.isOutdated
-                ? ` · ${resolve(msg("Outdated", { $context: "review thread state" }))}`
+                ? ` · ${resolve(msg({ context: "review thread state" })`Outdated`)}`
                 : ""}{" "}
               ·{" "}
               {discussionCommentCountLabel(thread.commentCount ?? thread.comments.length, resolve)}
@@ -348,10 +378,7 @@ export function pullRequestTimelineRows(
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={resolve(
-              msg("View commit {sha}, {headline}", {
-                sha: commit.oid.slice(0, 7),
-                headline: commit.messageHeadline,
-              }),
+              msg`View commit ${{ sha: commit.oid.slice(0, 7) }}, ${{ headline: commit.messageHeadline }}`,
             )}
             onPress={() =>
               navigation.dispatch(
@@ -371,7 +398,8 @@ export function pullRequestTimelineRows(
         </TimelineEvent>
       ),
     })),
-  ].sort(byTimestamp(newestFirst));
+  ];
+  const events = orderByTime(unordered, (event) => event.date, newestFirst);
   if (activity.commentsTruncated || activity.reviewThreadsTruncated)
     events.push({
       key: "truncated",

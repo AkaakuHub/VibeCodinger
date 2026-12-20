@@ -10,10 +10,9 @@ import { Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { DEVELOPMENT_ICON_OVERRIDES } from "../../../scripts/lib/brand-assets.ts";
+import { cliAssets } from "../../../scripts/lib/cli-assets.ts";
 import { findEsmImportsOfExternalPackages } from "../../../scripts/lib/cli-executable-imports.ts";
-import { injectLinuxArm64Sea } from "../../../scripts/lib/linux-arm64-sea.ts";
 import rootPackageJson from "../../../package.json" with { type: "json" };
-import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { resolveSpawnCommand } from "@vibecodinger/shared/shell";
 import {
   ServerCliBootstrapTooLargeError,
@@ -122,14 +121,14 @@ const buildExeCmd = Command.make(
 
       yield* Effect.log("[cli] Building single-executable...");
       const target = Option.getOrUndefined(config.target);
-      // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-      const linuxArm64 =
-        !target &&
-        (yield* HostProcess.Platform) === "linux" &&
-        (yield* HostProcess.Architecture) === "arm64";
       const spawnCommand = yield* resolveSpawnCommand("vp", ["pack"]);
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
       const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-cli-asset-" });
       const pack = (packMode: "bundle" | "bootstrap" | "1") =>
+=======
+      const cliAssetDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-asset-" });
+      const pack = (packMode: "bundle" | "1") =>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
         runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
             cwd: serverDir,
@@ -146,12 +145,12 @@ const buildExeCmd = Command.make(
         );
 
       yield* pack("bundle");
-      const cliMainPath = path.join(cliAssetDir, "binMain.mjs");
-      yield* pack(linuxArm64 ? "bootstrap" : "1");
+      yield* pack("1");
 
       // Executables reject non-builtin imports even when bundling succeeds; inspect the emitted graph.
       const bootstrapPath = path.join(serverDir, "dist-exe/bin.mjs");
-      for (const bundlePath of [bootstrapPath, cliMainPath]) {
+      const cliModulePaths = Object.values(cliAssets(cliAssetDir));
+      for (const bundlePath of [bootstrapPath, ...cliModulePaths]) {
         const specifiers = findEsmImportsOfExternalPackages(yield* fs.readFileString(bundlePath));
         if (specifiers.length > 0) {
           return yield* new ServerCliExecutableImportError({ bundlePath, specifiers });
@@ -165,6 +164,7 @@ const buildExeCmd = Command.make(
           bytes: Number(bootstrapBytes),
         });
       }
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
       // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
       if (linuxArm64) {
         yield* injectLinuxArm64Sea({
@@ -175,6 +175,8 @@ const buildExeCmd = Command.make(
           verbose: config.verbose,
         });
       }
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
       yield* Effect.log(
         "[cli] Built dist-exe/vibecodinger (expects client/, resource-monitor/, and the runtime-external node_modules beside it; scripts/build-cli-archive.ts assembles that tree)",
       );

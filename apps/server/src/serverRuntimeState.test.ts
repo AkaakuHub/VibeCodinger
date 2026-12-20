@@ -1,7 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - Injects a real file replacement during the native SQLite transaction.
-import * as NodeFS from "node:fs";
-import * as NodeSqlite from "node:sqlite";
-
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -9,17 +5,17 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Runtime from "effect/Runtime";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as TestClock from "effect/testing/TestClock";
-import { vi } from "vite-plus/test";
 
 import { renderBootServicePlist, renderBootServiceUnit } from "./cloud/bootService.ts";
 import { ServiceLauncherHostProcess } from "./cloud/serviceLauncherClient.ts";
-import { SERVICE_LAUNCHER_CONTEXT_ENV } from "./cloud/serviceProtocol.ts";
+import {
+  SERVICE_LAUNCHER_CONTEXT_ENV,
+  SERVICE_LAUNCHER_PROTOCOL,
+  type SupportedLauncherProtocol,
+} from "./cloud/serviceProtocol.ts";
 import * as ProcessRunner from "./processRunner.ts";
 import * as ServerOwnership from "./serverOwnership.ts";
 import * as ServerRuntimeState from "./serverRuntimeState.ts";
@@ -29,6 +25,7 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   readonly outputs: Readonly<Record<string, { readonly code: number; readonly stdout?: string }>>;
   readonly unitServesOtherHome?: boolean;
   readonly restartPending?: boolean;
+  readonly pendingUpdateProtocol?: SupportedLauncherProtocol;
   readonly activeVersion?: string;
   readonly npmRuntime?: boolean;
   readonly missingServiceState?: boolean;
@@ -48,7 +45,20 @@ const startBesideBootService = Effect.fn("test.startBesideBootService")(function
   if (!input.missingServiceState) {
     yield* fs.writeFileString(
       path.join(serviceHome, "runtime", "service-state.json"),
-      JSON.stringify({ protocol: input.npmRuntime ? 2 : 3, activeVersion }),
+      JSON.stringify({
+        protocol: input.pendingUpdateProtocol ?? (input.npmRuntime ? 2 : SERVICE_LAUNCHER_PROTOCOL),
+        activeVersion,
+        update:
+          input.pendingUpdateProtocol !== undefined
+            ? {
+                id: "handoff",
+                fromVersion: activeVersion,
+                targetVersion: "0.1.15",
+                dbPath: path.join(serviceHome, "userdata", "statev2.sqlite"),
+                status: "pending",
+              }
+            : undefined,
+      }),
     );
   }
   if (input.npmRuntime) {
@@ -173,6 +183,27 @@ describe("server ownership", () => {
     }).pipe(Effect.provide(layerOwnership)),
   );
 
+  it.effect("reports a server running on the other state directory of a base directory", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-owner-base-" });
+      const userdata = path.join(baseDir, "userdata");
+      const dev = path.join(baseDir, "dev");
+      assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* ServerOwnership.holdServerOwnershipLock(
+            path.join(userdata, "server-runtime.json"),
+          );
+          assert.isTrue(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+          assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, userdata));
+        }),
+      );
+      assert.isFalse(ServerOwnership.isOtherServerOnBaseDir(baseDir, dev));
+    }).pipe(Effect.provide(layerOwnership)),
+  );
+
   it.effect("refuses a second owner without touching its record, then allows a restart", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -198,6 +229,7 @@ describe("server ownership", () => {
     }).pipe(Effect.provide(layerOwnership)),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("lock file checks", () => {
     it.effect.each([
       "unchanged",
@@ -281,6 +313,8 @@ describe("server ownership", () => {
     });
   });
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   it.effect("refuses beside a live pre-lock server and ignores a stale record", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -305,6 +339,7 @@ describe("server ownership", () => {
     }).pipe(Effect.provide(layerOwnership)),
   );
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   it.effect("never removes a runtime record another server published", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -327,7 +362,26 @@ describe("server ownership", () => {
     }).pipe(Effect.provide(layerOwnership)),
   );
 
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   describe("beside an installed boot service", () => {
+    it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL] as const)(
+      "reserves the home between children during a protocol %i update",
+      (pendingUpdateProtocol) =>
+        Effect.gen(function* () {
+          const { result } = yield* startBesideBootService({
+            platform: "linux",
+            activeVersion: "0.1.14",
+            pendingUpdateProtocol,
+            outputs: { "systemctl is-active": { code: 0, stdout: "active\n" } },
+          });
+          assert.equal(result._tag, "Failure");
+          if (result._tag !== "Failure") return;
+          assert.equal(Runtime.getErrorExitCode(result.failure), 78);
+          assert.equal(result.failure._tag, "BootServiceUpdatingError");
+        }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    );
+
     it.effect("refuses an old active or scheduled service even without its runtime record", () =>
       Effect.gen(function* () {
         for (const fixture of [
@@ -379,42 +433,13 @@ describe("server ownership", () => {
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     );
 
-    it.effect(
-      "refuses an active npm-installed service with no standalone executable or runtime record",
-      () =>
-        Effect.gen(function* () {
-          const { result } = yield* startBesideBootService({
-            platform: "linux",
-            activeVersion: "0.0.40",
-            npmRuntime: true,
-            outputs: {
-              "systemctl is-active": { code: 0, stdout: "active\n" },
-            },
-          });
-          assert.equal(result._tag, "Failure");
-          if (result._tag !== "Failure") return;
-          assert.equal(result.failure._tag, "OlderBootServiceError");
-          assert.equal(Runtime.getErrorExitCode(result.failure), 78);
-        }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-    );
-
-    it.effect("refuses while the loaded service has not restarted into its lock-aware update", () =>
-      Effect.gen(function* () {
-        const { result } = yield* startBesideBootService({
-          platform: "darwin",
-          restartPending: true,
-          activeVersion: "0.1.0",
-          outputs: {
-            "launchctl print": { code: 0 },
-          },
-        });
-        assert.equal(result._tag === "Failure" && result.failure._tag, "OlderBootServiceError");
-      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-    );
-
     it.effect("allows lock-aware stable services that are loaded or stopped and enabled", () =>
       Effect.gen(function* () {
         for (const fixture of [
+          {
+            platform: "linux",
+            outputs: { "systemctl is-active": { code: 0, stdout: "active\n" } },
+          },
           {
             platform: "darwin",
             outputs: {
@@ -447,6 +472,7 @@ describe("server ownership", () => {
             outputs,
             environment: { [SERVICE_LAUNCHER_CONTEXT_ENV]: "{}" },
             connected: true,
+            pendingUpdateProtocol: SERVICE_LAUNCHER_PROTOCOL,
           },
           {
             platform: "darwin",
@@ -460,6 +486,7 @@ describe("server ownership", () => {
           },
           {
             platform: "linux",
+            pendingUpdateProtocol: SERVICE_LAUNCHER_PROTOCOL,
             outputs: {
               "systemctl is-active": { code: 3, stdout: "inactive\n" },
               "systemctl is-enabled": { code: 1, stdout: "disabled\n" },
@@ -467,24 +494,6 @@ describe("server ownership", () => {
           },
         ] as const) {
           const { result } = yield* startBesideBootService(fixture);
-          assert.equal(result._tag, "Success");
-        }
-      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-    );
-
-    it.effect("allows startup when the service configuration or manager is unavailable", () =>
-      Effect.gen(function* () {
-        for (const fixture of [
-          { outputs: {} },
-          {
-            outputs: {
-              "launchctl print": { code: 113 },
-              "launchctl print-disabled": { code: 1 },
-            },
-          },
-          { outputs: { "launchctl print": { code: 0 } }, missingServiceState: true },
-        ]) {
-          const { result } = yield* startBesideBootService({ platform: "darwin", ...fixture });
           assert.equal(result._tag, "Success");
         }
       }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),

@@ -27,7 +27,7 @@ export function SettingsAboutRouteScreen() {
   const insets = useSafeAreaInsets();
 
   return (
-    <SettingsScreen title={gt("About")}>
+    <SettingsScreen title={gt`About`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -75,7 +75,7 @@ function AppSettingsSection() {
     await settlePromise(() =>
       runAppUpdateCheck({
         applyMode: "immediate",
-        onFailure: (message) => Dialog.alert(gt("Update failed"), message),
+        onFailure: (message) => Dialog.alert(gt`Update failed`, message),
         onStateChange: (state) =>
           setCheckState({
             state,
@@ -97,15 +97,15 @@ function AppSettingsSection() {
 
   const statusLabel =
     updateState === "checking"
-      ? gt("Checking…")
+      ? gt`Checking…`
       : updateState === "downloading"
-        ? gt("Downloading…")
+        ? gt`Downloading…`
         : updateState === "ready"
-          ? gt("Update ready")
+          ? gt`Update ready`
           : updateState === "restarting"
-            ? gt("Restarting…")
+            ? gt`Restarting…`
             : updateState === "current"
-              ? gt("Up to date")
+              ? gt`Up to date`
               : null;
 
   const versionRow = (
@@ -130,25 +130,25 @@ function AppSettingsSection() {
   );
 
   return (
-    <SettingsSection title={gt("App", { $context: "settings section about this mobile app" })}>
-      <SettingsRow
-        icon="internaldrive"
-        label={gt("Client Storage")}
-        target="SettingsClientStorage"
-      />
-      <SettingsRow icon="stethoscope" label={gt("Diagnostics")} target="SettingsDiagnostics" />
+    <SettingsSection title={gt({ context: "settings section about this mobile app" })`App`}>
+      <SettingsRow icon="internaldrive" label={gt`Client Storage`} target="SettingsClientStorage" />
+      <SettingsRow icon="stethoscope" label={gt`Diagnostics`} target="SettingsDiagnostics" />
       <SettingsRow
         icon="doc.on.doc"
-        label={gt("Open source licenses")}
+        label={gt`Open source licenses`}
         target="SettingsOpenSourceLicenses"
       />
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
       <SettingsRow icon="doc.text" label={gt("Legal")} fullScreenTarget="SettingsLegal" />
       {typeof forkReleaseVersion === "string" ? (
         <ForkReleaseUpdateRow version={forkReleaseVersion} />
       ) : null}
+=======
+      <SettingsRow icon="doc.text" label={gt`Legal`} fullScreenTarget="SettingsLegal" />
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
       {updateCheckAvailable ? (
         <Pressable
-          accessibilityLabel={gt("Version {version}", { version: versionLabel })}
+          accessibilityLabel={gt`Version ${{ version: versionLabel }}`}
           accessibilityRole="text"
           disabled={busy}
           onPress={handleVersionPress}

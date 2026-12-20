@@ -11,23 +11,38 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { m } from "../i18n/messages";
+import { translatableDetail } from "@vibecodinger/client-runtime/errors";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 
 export const CONNECTION_CATALOG_KEY = "vibecodinger.connection-catalog.v1";
 
 const CATALOG_ERROR_MESSAGES = {
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
   decode: msg("Could not decode the local connection catalog: {cause}"),
   encode: msg("Could not encode the local connection catalog: {cause}"),
   load: msg("Could not load the local connection catalog: {cause}"),
   save: msg("Could not save the local connection catalog: {cause}"),
   delete: msg("Could not delete the local connection catalog: {cause}"),
+=======
+  decode: ({ cause }: { cause: string }) =>
+    msg`Could not decode the local connection catalog: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) =>
+    msg`Could not encode the local connection catalog: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) =>
+    msg`Could not load the local connection catalog: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) =>
+    msg`Could not save the local connection catalog: ${{ cause }}`,
+  delete: ({ cause }: { cause: string }) =>
+    msg`Could not delete the local connection catalog: ${{ cause }}`,
+  migrate: ({ cause }: { cause: string }) =>
+    msg`Could not migrate the local connection catalog: ${{ cause }}`,
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 };
 
 function catalogError(operation: keyof typeof CATALOG_ERROR_MESSAGES, cause: unknown) {
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: m(CATALOG_ERROR_MESSAGES[operation], { cause: String(cause) }),
+    ...translatableDetail(CATALOG_ERROR_MESSAGES[operation]({ cause: String(cause) })),
   });
 }
 

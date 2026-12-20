@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
-import { m } from "~/i18n/messages";
-import { T, useGT } from "gt-react";
+
+import { useMessages, T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
@@ -21,6 +21,7 @@ import { useSearchableSetting } from "./settingsSearch";
 
 // Toggling relaunches desktop; the switch reflects startup state.
 export function LocalEnvironmentSetting() {
+  const m = useMessages();
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
   const setEnabled = window.desktopBridge?.setLocalEnvironmentEnabled;
@@ -39,7 +40,7 @@ export function LocalEnvironmentSetting() {
       setError(
         cause instanceof Error
           ? (thrownErrorMessage(cause, m) ?? cause.message)
-          : gt("Couldn't change this setting."),
+          : gt`Couldn't change this setting.`,
       );
       setIsUpdating(false);
     }
@@ -51,17 +52,22 @@ export function LocalEnvironmentSetting() {
         {...searchableSetting("local-environment")}
         description={
           enabled
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
             ? gt(
                 "Run agents on this computer. Turn off to use VibeCodinger only with remote environments.",
               )
             : gt("Turned off. Agents only run in remote environments.")
+=======
+            ? gt`Run agents on this computer. Turn off to use T3 Code only with remote environments.`
+            : gt`Turned off. Agents only run in remote environments.`
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
         }
         control={
           <Switch
             checked={enabled}
             disabled={isUpdating}
             onCheckedChange={() => setConfirmOpen(true)}
-            aria-label={gt("Local environment")}
+            aria-label={gt`Local environment`}
           />
         }
       />
@@ -76,16 +82,21 @@ export function LocalEnvironmentSetting() {
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {enabled ? gt("Turn off local environment?") : gt("Turn on local environment?")}
+              {enabled ? gt`Turn off local environment?` : gt`Turn on local environment?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {enabled
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
                 ? gt(
                     "VibeCodinger will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
                   )
                 : gt(
                     "VibeCodinger will restart and start running a server on this computer again.",
                   )}
+=======
+                ? gt`T3 Code will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.`
+                : gt`T3 Code will restart and start running a server on this computer again.`}
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}
@@ -104,9 +115,9 @@ export function LocalEnvironmentSetting() {
                   <T>Restarting…</T>
                 </>
               ) : enabled ? (
-                gt("Restart and turn off")
+                gt`Restart and turn off`
               ) : (
-                gt("Restart and turn on")
+                gt`Restart and turn on`
               )}
             </Button>
           </AlertDialogFooter>

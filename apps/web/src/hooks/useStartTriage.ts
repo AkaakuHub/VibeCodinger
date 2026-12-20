@@ -7,12 +7,11 @@ import {
 } from "@vibecodinger/client-runtime/state/runtime";
 import type { EnvironmentId } from "@vibecodinger/contracts";
 import { useRouter } from "@tanstack/react-router";
-import { msg } from "gt-react";
+import { type M, useMessages, msg } from "gt-react";
 
 import { TRIAGE_CLI_COMMAND } from "~/branding.logic";
 import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { currentClientMetadata } from "~/connection/platform";
-import { m } from "~/i18n/messages";
 import { projectEnvironment } from "~/state/projects";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -20,7 +19,13 @@ import { writeTextToClipboard } from "./useCopyToClipboard";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { useScratchProject } from "./useScratchProject";
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 const copyTriageCliCommand = () =>
+=======
+export const TRIAGE_CLI_COMMAND = "npx t3 triage";
+
+const copyTriageCliCommand = (m: M) =>
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   writeTextToClipboard(TRIAGE_CLI_COMMAND, {
     target: "command",
     unavailableMessage: msg("Clipboard API is unavailable while copying command."),
@@ -28,7 +33,7 @@ const copyTriageCliCommand = () =>
   }).catch(() =>
     toastManager.add({
       type: "error",
-      title: m(msg("Could not copy. Type {command} instead.", { command: TRIAGE_CLI_COMMAND })),
+      title: m(msg`Could not copy. Type ${{ command: TRIAGE_CLI_COMMAND }} instead.`),
     }),
   );
 
@@ -39,6 +44,7 @@ const copyTriageCliCommand = () =>
  * the problem.
  */
 export function useStartTriage() {
+  const m = useMessages();
   const router = useRouter();
   const { scratchWorkspaceRootFor } = useScratchProject();
   const handleNewThread = useNewThreadHandler();
@@ -52,15 +58,12 @@ export function useStartTriage() {
         type: "error",
         title: m(msg("Could not start triage")),
         description: m(
-          msg("{description} Run {command} in a terminal on that machine instead.", {
-            description,
-            command: TRIAGE_CLI_COMMAND,
-          }),
+          msg`${{ description }} Run ${{ command: TRIAGE_CLI_COMMAND }} in a terminal on that machine instead.`,
         ),
         timeout: 0,
         actionProps: {
           children: m(msg("Copy command")),
-          onClick: () => void copyTriageCliCommand(),
+          onClick: () => void copyTriageCliCommand(m),
         },
         // "Copy command" is the copy that helps here, not the error text.
         data: { hideCopyButton: true },

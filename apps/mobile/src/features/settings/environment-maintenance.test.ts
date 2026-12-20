@@ -30,7 +30,6 @@ describe("environment maintenance access", () => {
   it.each([
     { permissions: ["environment:maintain"], expected: true },
     { permissions: ["providers:manage"], expected: false },
-    { permissions: [], expected: false },
   ] as const)(
     "honors exact permissions over legacy scopes: $permissions",
     ({ permissions, expected }) => {
@@ -102,6 +101,7 @@ describe("environment release checks", () => {
     );
     expect(await findReleaseUpdate("1.0.0-preview.20260925.1", signal)).toBeNull();
   });
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 
   it("finds a published preview beyond the ten-entry feed and first API page", async () => {
     const nightlies = Array.from({ length: 10 }, (_, i) => `v1.0.0-nightly.20260930.${i}`);
@@ -148,4 +148,6 @@ describe("environment release checks", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "invalid" })));
     await expect(findReleaseUpdate("1.0.0", signal)).rejects.toThrow();
   });
+=======
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
 });

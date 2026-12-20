@@ -1,23 +1,11 @@
 import { assert, it } from "@effect/vitest";
-
 import * as Option from "effect/Option";
 
-import {
-  countContributors,
-  formatReleaseSummary,
-  isReleaseNoteCommit,
-  readReleaseHighlights,
-  type PullRequest,
-} from "./generate-release-notes.ts";
+import { formatReleaseSummary } from "./generate-release-notes.ts";
 
-const pullRequest = (author: PullRequest["author"]): PullRequest => ({
-  body: "",
-  additions: 1,
-  deletions: 1,
-  changedFiles: 1,
-  author,
-});
+const commit = (subject: string) => ({ subject, authorName: "Ada" });
 
+<<<<<<< 64ec65060d382df695e6ab565f513499d805cce1
 it("counts each person once and leaves out bots", () => {
   const commits = [
     { subject: "fix(web): one (#1)", authorName: "Ada Lovelace" },
@@ -78,30 +66,22 @@ it("counts fixes and performance changes once, outside the selected highlights",
     Option.some(
       "- **One-time tasks.** Schedule a task for a specific time.\n\n### Plus 2 more bug fixes and performance improvements.",
     ),
+=======
+it("leaves mobile-only fixes out of the remaining count", () => {
+  const summary = formatReleaseSummary(
+    [
+      commit("feat(web): add thing (#1)"),
+      commit("fix(mobile): mobile only (#2)"),
+      commit("perf(ios,android): mobile only (#3)"),
+      commit("fix(web,mobile): shared (#4)"),
+      commit("fix: unscoped (#5)"),
+    ],
+    [{ label: "Thing", detail: "Users can do the thing.", commits: [1] }],
+>>>>>>> 3b7fd8f0c4c782137a573a2841b251734a1b8e0e
   );
-  assert.deepStrictEqual(
-    formatReleaseSummary(commits.slice(0, 2), selected),
-    Option.some("- **One-time tasks.** Schedule a task for a specific time."),
-  );
-  assert.deepStrictEqual(formatReleaseSummary(commits.slice(2), selected), Option.none());
-  assert.deepStrictEqual(
-    formatReleaseSummary(commits, []),
-    Option.some("**3 bug fixes and performance improvements.**"),
-  );
-  assert.deepStrictEqual(formatReleaseSummary(commits.slice(-1), []), Option.some(""));
-});
 
-it("counts fixes beyond the seven displayed highlights in the footer", () => {
-  const commits = Array.from({ length: 8 }, (_, i) => ({
-    subject: `fix: change ${i + 1}`,
-    authorName: "",
-  }));
-  const highlights = commits.map((_, i) => ({
-    label: `Fix ${i + 1}`,
-    detail: "A fix.",
-    commits: [i + 1] as const,
-  }));
-  const summary = Option.getOrThrow(formatReleaseSummary(commits, highlights));
-  assert.lengthOf(summary.match(/^- /gm) ?? [], 7);
-  assert.include(summary, "Plus 1 more bug fix.");
+  assert.deepStrictEqual(
+    summary,
+    Option.some("- **Thing.** Users can do the thing.\n\n### Plus 2 more bug fixes."),
+  );
 });
