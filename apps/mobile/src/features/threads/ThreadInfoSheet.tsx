@@ -4,12 +4,12 @@ import type { ThreadDetailsItemId } from "@vibecodinger/shared/threadDetailsItem
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Modal, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
+import { FitSheet } from "../../components/ui/FitSheet";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
-import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { SheetHeader } from "../../components/ui/SheetHeader";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentQuery } from "../../state/query";
@@ -106,64 +106,69 @@ export function ThreadInfoSheet(props: {
   ].filter((item) => item !== null);
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView className="flex-1 bg-sheet">
-        <SheetHeader
-          presentation="inline"
-          title={editing ? gt("Customize") : gt("Thread details")}
-          onClose={onClose}
-          actions={
-            editing
-              ? undefined
-              : [
-                  {
-                    icon: "slider.horizontal.3",
-                    accessibilityLabel: gt("Customize"),
-                    onPress: () => setEditing(true),
-                  },
-                ]
-          }
-          confirm={editing ? { label: gt("Done"), onPress: () => setEditing(false) } : undefined}
-        />
-        <ScreenScrollView
-          key={String(editing)}
-          className="flex-1"
-          contentContainerClassName="gap-3 px-5 pt-4 pb-8"
-        >
-          {editing ? (
-            <ThreadDetailsAppearanceSection showTitle={false} />
-          ) : (
-            <>
-              {isVisible("context") ? <ComposerContextUsage threadRef={props.target} /> : null}
-              {report ? (
-                <ComposerUsageLimits report={report} environmentId={environmentId} />
-              ) : null}
-              {rows.length > 0 ? (
-                <ListSection>
-                  {rows.map(({ id, value, action }, index) => (
-                    <View
-                      key={id}
-                      className={index === 0 ? undefined : "border-t border-border-subtle"}
-                    >
-                      {action ? (
-                        <ListRow label={labels[id]} description={value} onPress={action} />
-                      ) : (
-                        <ListRowLayout
-                          label={labels[id]}
-                          description={id === "changes" ? undefined : value}
-                          detail={id === "changes" ? value : undefined}
-                        />
-                      )}
-                    </View>
-                  ))}
-                </ListSection>
-              ) : null}
-              {isVisible("sideChats") ? (
-                <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
-              ) : null}
-            </>
-          )}
-        </ScreenScrollView>
-      </SafeAreaView>
+      <SafeAreaProvider style={{ flex: 1 }}>
+        <SafeAreaView className="flex-1 bg-sheet" edges={["top", "left", "right"]}>
+          <FitSheet
+            key={String(editing)}
+            contentContainerClassName="gap-3 px-5 pt-4"
+            header={
+              <SheetHeader
+                presentation="inline"
+                title={editing ? gt("Customize") : gt("Thread details")}
+                onClose={onClose}
+                actions={
+                  editing
+                    ? undefined
+                    : [
+                        {
+                          icon: "slider.horizontal.3",
+                          accessibilityLabel: gt("Customize"),
+                          onPress: () => setEditing(true),
+                        },
+                      ]
+                }
+                confirm={
+                  editing ? { label: gt("Done"), onPress: () => setEditing(false) } : undefined
+                }
+              />
+            }
+          >
+            {editing ? (
+              <ThreadDetailsAppearanceSection showTitle={false} />
+            ) : (
+              <>
+                {isVisible("context") ? <ComposerContextUsage threadRef={props.target} /> : null}
+                {report ? (
+                  <ComposerUsageLimits report={report} environmentId={environmentId} />
+                ) : null}
+                {rows.length > 0 ? (
+                  <ListSection>
+                    {rows.map(({ id, value, action }, index) => (
+                      <View
+                        key={id}
+                        className={index === 0 ? undefined : "border-t border-border-subtle"}
+                      >
+                        {action ? (
+                          <ListRow label={labels[id]} description={value} onPress={action} />
+                        ) : (
+                          <ListRowLayout
+                            label={labels[id]}
+                            description={id === "changes" ? undefined : value}
+                            detail={id === "changes" ? value : undefined}
+                          />
+                        )}
+                      </View>
+                    ))}
+                  </ListSection>
+                ) : null}
+                {isVisible("sideChats") ? (
+                  <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
+                ) : null}
+              </>
+            )}
+          </FitSheet>
+        </SafeAreaView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
