@@ -3,7 +3,7 @@ import { collectProviderUsageLimits } from "@vibecodinger/shared/usageLimits";
 import type { ThreadDetailsItemId } from "@vibecodinger/shared/threadDetailsItems";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Modal } from "react-native";
+import { Modal, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ListRow } from "../../components/ui/ListRow";
@@ -62,16 +62,48 @@ export function ThreadInfoSheet(props: {
       : null;
   const row = (id: ThreadDetailsItemId, value: string | null | undefined, action?: () => void) => {
     if (!value || !isVisible(id)) return null;
-    return (
-      <ListSection>
-        {action ? (
-          <ListRow label={labels[id]} description={value} onPress={action} />
-        ) : (
-          <ListRowLayout label={labels[id]} description={value} />
-        )}
-      </ListSection>
-    );
+    return { id, value, action };
   };
+  const rows = [
+    row("environment", [props.environment, props.cwd].filter(Boolean).join("\n")),
+    git.canOpenFiles && git.onOpenFilesInspector
+      ? row("openIn", gt("Open files"), () => {
+          onClose();
+          git.onOpenFilesInspector?.();
+        })
+      : null,
+    row("scripts", git.projectScripts.map((script) => script.name).join("\n")),
+    row(
+      "branch",
+      [status?.refName ?? git.currentBranch, status?.pr ? `#${status.pr.number}` : null]
+        .filter(Boolean)
+        .join(" · "),
+    ),
+    status?.isRepo && git.onOpenGitInspector
+      ? row("gitActions", git.gitOperationLabel ?? "Git", () => {
+          onClose();
+          git.onOpenGitInspector?.();
+        })
+      : null,
+    status?.isRepo ? row("changes", String(status.workingTree.files.length)) : null,
+    row(
+      "servers",
+      servers.data?.servers
+        .filter(
+          (server) => server.terminal?.threadId === threadId || server.agent?.threadId === threadId,
+        )
+        .map((server) => server.url)
+        .join("\n"),
+    ),
+    row(
+      "automations",
+      schedules.data?.tasks
+        .filter((task) => task.threadId === threadId)
+        .map((task) => task.title)
+        .join("\n"),
+    ),
+    row("lineage", selectedThread?.lineage.parentThreadId),
+  ].filter((item) => item !== null);
   return (
     <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView className="flex-1 bg-sheet">
@@ -79,10 +111,18 @@ export function ThreadInfoSheet(props: {
           presentation="inline"
           title={editing ? gt("Customize") : gt("Thread details")}
           onClose={onClose}
-          confirm={{
-            label: editing ? gt("Done") : gt("Customize"),
-            onPress: () => setEditing(!editing),
-          }}
+          actions={
+            editing
+              ? undefined
+              : [
+                  {
+                    icon: "slider.horizontal.3",
+                    accessibilityLabel: gt("Customize"),
+                    onPress: () => setEditing(true),
+                  },
+                ]
+          }
+          confirm={editing ? { label: gt("Done"), onPress: () => setEditing(false) } : undefined}
         />
         <ScreenScrollView
           key={String(editing)}
@@ -97,44 +137,26 @@ export function ThreadInfoSheet(props: {
               {report ? (
                 <ComposerUsageLimits report={report} environmentId={environmentId} />
               ) : null}
-              {row("environment", [props.environment, props.cwd].filter(Boolean).join("\n"))}
-              {git.canOpenFiles && git.onOpenFilesInspector
-                ? row("openIn", gt("Open files"), () => {
-                    onClose();
-                    git.onOpenFilesInspector?.();
-                  })
-                : null}
-              {row("scripts", git.projectScripts.map((s) => s.name).join("\n"))}
-              {row(
-                "branch",
-                [status?.refName ?? git.currentBranch, status?.pr ? `#${status.pr.number}` : null]
-                  .filter(Boolean)
-                  .join(" · "),
-              )}
-              {status?.isRepo && git.onOpenGitInspector
-                ? row("gitActions", git.gitOperationLabel ?? "Git", () => {
-                    onClose();
-                    git.onOpenGitInspector?.();
-                  })
-                : null}
-              {status?.isRepo ? row("changes", String(status.workingTree.files.length)) : null}
-              {row(
-                "servers",
-                servers.data?.servers
-                  .filter(
-                    (s) => s.terminal?.threadId === threadId || s.agent?.threadId === threadId,
-                  )
-                  .map((s) => s.url)
-                  .join("\n"),
-              )}
-              {row(
-                "automations",
-                schedules.data?.tasks
-                  .filter((t) => t.threadId === threadId)
-                  .map((t) => t.title)
-                  .join("\n"),
-              )}
-              {row("lineage", selectedThread?.lineage.parentThreadId)}
+              {rows.length > 0 ? (
+                <ListSection>
+                  {rows.map(({ id, value, action }, index) => (
+                    <View
+                      key={id}
+                      className={index === 0 ? undefined : "border-t border-border-subtle"}
+                    >
+                      {action ? (
+                        <ListRow label={labels[id]} description={value} onPress={action} />
+                      ) : (
+                        <ListRowLayout
+                          label={labels[id]}
+                          description={id === "changes" ? undefined : value}
+                          detail={id === "changes" ? value : undefined}
+                        />
+                      )}
+                    </View>
+                  ))}
+                </ListSection>
+              ) : null}
               {isVisible("sideChats") ? (
                 <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
               ) : null}
