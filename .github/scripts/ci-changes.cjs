@@ -69,7 +69,12 @@ const DESKTOP_LAUNCH = [
   /^scripts\/(smoke-desktop-app\.ts|fixtures\/desktop-launch\/)/,
 ];
 
-const OWN_TEST_JOB = new Set(["vibecodinger", "@vibecodinger/web", "@vibecodinger/monorepo"]);
+const OWN_TEST_JOB = new Set([
+  "vibecodinger",
+  "@vibecodinger/web",
+  "@vibecodinger/mobile",
+  "@vibecodinger/monorepo",
+]);
 
 function readWorkspace() {
   const patterns = [];
@@ -188,6 +193,7 @@ function decide(files, packages, full) {
       test: tested.length > 0,
       // Empty means every package the Test job covers.
       test_packages: everything ? "" : tested.map((pkg) => pkg.name).join(" "),
+      test_mobile: has("@vibecodinger/mobile"),
       test_web: has("@vibecodinger/web"),
       test_server: has("vibecodinger"),
       rust: everything || rust,

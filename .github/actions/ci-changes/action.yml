@@ -11,6 +11,8 @@ outputs:
     value: ${{ steps.detect.outputs.test }}
   test_packages:
     value: ${{ steps.detect.outputs.test_packages }}
+  test_mobile:
+    value: ${{ steps.detect.outputs.test_mobile }}
   test_web:
     value: ${{ steps.detect.outputs.test_web }}
   test_server:

@@ -30,6 +30,7 @@ jobs:
       desktop_launch: ${{ steps.detect.outputs.desktop_launch }}
       test: ${{ steps.detect.outputs.test }}
       test_packages: ${{ steps.detect.outputs.test_packages }}
+      test_mobile: ${{ steps.detect.outputs.test_mobile }}
       test_web: ${{ steps.detect.outputs.test_web }}
       test_server: ${{ steps.detect.outputs.test_server }}
       rust: ${{ steps.detect.outputs.rust }}
@@ -350,7 +351,9 @@ jobs:
         with:
           path: node_modules/.vite/task-cache
           key: ${{ env.CACHE_PREFIX }}${{ github.sha }}
-          restore-keys: ${{ env.CACHE_PREFIX }}
+          restore-keys: |
+            ${{ env.CACHE_PREFIX }}
+            workspace-test-tasks-v1-${{ runner.os }}-${{ runner.arch }}-
 
       # `changes` lists the affected packages, or nothing when all of them are.
       - name: Test
@@ -358,7 +361,7 @@ jobs:
           TEST_PACKAGES: ${{ needs.changes.outputs.test_packages }}
         run: |
           set -o pipefail
-          filters=(--filter '!vibecodinger' --filter '!@vibecodinger/monorepo' --filter '!@vibecodinger/web' --filter '!@vibecodinger/shared' --filter '!@vibecodinger/scripts')
+          filters=(--filter '!vibecodinger' --filter '!@vibecodinger/monorepo' --filter '!@vibecodinger/web' --filter '!@vibecodinger/mobile' --filter '!@vibecodinger/shared' --filter '!@vibecodinger/scripts')
           # These packages test deleted working directories and nested task caches.
           uncached=(--filter @vibecodinger/shared --filter @vibecodinger/scripts)
           if [[ -n "$TEST_PACKAGES" ]]; then
@@ -381,6 +384,52 @@ jobs:
           }
           # The runner's trace writer can crash on surrogate pairs in test output.
           run_tests 2>&1 | python3 -u -c '
+          import sys
+          for line in sys.stdin:
+              sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
+          '
+
+  test_mobile:
+    name: Test Mobile ${{ matrix.shard }}
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_mobile != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/vibecodinger-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          save-pnpm-store: false
+
+      - name: Cache mobile test tasks
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          CACHE_SCOPE: mobile-test-tasks-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ env.CACHE_SCOPE }}${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-${{ github.sha }}
+          restore-keys: |
+            ${{ env.CACHE_SCOPE }}${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-
+            ${{ env.CACHE_SCOPE }}
+
+      - name: Test
+        shell: bash
+        run: |
+          set -o pipefail
+          vp run --cache --filter @vibecodinger/mobile test --shard ${{ matrix.shard }}/${{ strategy.job-total }} 2>&1 | python3 -u -c '
           import sys
           for line in sys.stdin:
               sys.stdout.write(line.encode("ascii", "backslashreplace").decode("ascii"))
@@ -696,6 +745,7 @@ jobs:
         lint,
         build,
         test,
+        test_mobile,
         test_web,
         test_server,
         rust,
