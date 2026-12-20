@@ -344,13 +344,17 @@ jobs:
           cat "$RUNNER_TEMP/apt.log"
           exit "$(cat "$RUNNER_TEMP/apt-status")"
 
+      - name: Resolve test cache week
+        id: test_cache_week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
       - name: Cache workspace test tasks
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           CACHE_PREFIX: workspace-test-tasks-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-
         with:
           path: node_modules/.vite/task-cache
-          key: ${{ env.CACHE_PREFIX }}${{ github.sha }}
+          key: ${{ env.CACHE_PREFIX }}${{ steps.test_cache_week.outputs.week }}
           restore-keys: |
             ${{ env.CACHE_PREFIX }}
             workspace-test-tasks-v1-${{ runner.os }}-${{ runner.arch }}-
@@ -414,13 +418,17 @@ jobs:
         with:
           save-pnpm-store: false
 
+      - name: Resolve test cache week
+        id: test_cache_week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
       - name: Cache mobile test tasks
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         env:
           CACHE_SCOPE: mobile-test-tasks-v1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.shard }}-
         with:
           path: node_modules/.vite/task-cache
-          key: ${{ env.CACHE_SCOPE }}${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-${{ github.sha }}
+          key: ${{ env.CACHE_SCOPE }}${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-${{ steps.test_cache_week.outputs.week }}
           restore-keys: |
             ${{ env.CACHE_SCOPE }}${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json') }}-
             ${{ env.CACHE_SCOPE }}
@@ -570,6 +578,10 @@ jobs:
             node apps/server/node_modules/playwright-core/cli.js install-deps chromium
           fi
 
+      - name: Resolve test cache week
+        id: test_cache_week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
       # GitHub scopes PR caches to their merge ref. Keep one warm cache per PR,
       # lockfile and shard so repeated pushes do not save another large archive.
       - name: Restore server test caches
@@ -580,8 +592,10 @@ jobs:
           path: |
             node_modules/.vitest-cache
             node_modules/.vite/task-cache
-          key: server-tests-v2-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
-          restore-keys: server-tests-v2-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+          key: server-tests-v2-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || steps.test_cache_week.outputs.week }}
+          restore-keys: |
+            server-tests-v2-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            server-tests-v2-${{ matrix.shard }}-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Test
         if: steps.changes.outputs.test_server != 'false'
@@ -777,10 +791,12 @@ jobs:
           name: thread-transfer-results
           path: ${{ runner.temp }}/thread-transfer
 
+  # Maintenance pushes can run checks without building and publishing installers.
   release:
     needs: check
     if: >-
       !cancelled() && needs.check.result == 'success' &&
+      !contains(github.event.head_commit.message, '[skip release]') &&
       github.event_name == 'push' && github.repository == 'AkaakuHub/VibeCodinger' &&
       github.ref == 'refs/heads/main'
     uses: ./.github/workflows/fork-build.yml
