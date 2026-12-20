@@ -1,3 +1,9 @@
+import { resolveAssetUrl } from "@vibecodinger/client-runtime/state/assets";
+import { fileBasename } from "@vibecodinger/shared/path";
+import { assetEnvironment } from "../../state/assets";
+import { readPreparedConnection } from "../../state/session";
+import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { splitFilePathPosition } from "@vibecodinger/shared/fileLinks";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
 import { useAssetUrlState } from "../../assets/assetUrls";
 import { formatFilePathForClipboard } from "@vibecodinger/client-runtime/media-actions";
@@ -79,6 +85,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
   resolveDragPath,
 }: MarkdownFileLinkProps) {
   const gt = useGT();
+  const createUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
+    refresh: true,
+    reportFailure: false,
+  });
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const handleOpenInEditor = () => {
     if (!onOpen) {
@@ -264,12 +274,47 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
             ? ([{ id: "open-in-browser", label: gt("Open in integrated browser") }] as const)
             : []),
           ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
+          ...(threadRef && !isAppBundle
+            ? ([{ id: "download", label: gt("Download") }] as const)
+            : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
         ] as const,
         position,
         source,
       );
 
+      if (clicked === "download" && threadRef) {
+        const { path } = splitFilePathPosition(await resolveDragPath());
+        const connection = readPreparedConnection(threadRef.environmentId);
+        if (!connection) throw new Error(gt("Reconnect to the environment and try again."));
+        const result = await createUrl({
+          environmentId: threadRef.environmentId,
+          input: {
+            resource: {
+              _tag: "media-file",
+              threadId: threadRef.threadId,
+              path,
+              disposition: "attachment",
+            },
+          },
+        });
+        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+        const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
+        if (!url) throw new Error(gt("Could not read file"));
+        const anchor = document.createElement("a");
+        anchor.download = fileBasename(path);
+        if (window.desktopBridge) {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(gt("Could not read file"));
+          const blobUrl = URL.createObjectURL(await response.blob());
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+          anchor.href = blobUrl;
+        } else {
+          anchor.href = url;
+        }
+        anchor.click();
+        return;
+      }
       if (clicked === "preview-media") {
         onOpenMedia?.();
         return;

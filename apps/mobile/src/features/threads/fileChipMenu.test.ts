@@ -70,21 +70,21 @@ describe("file chip downloads", () => {
   ])("offers a host download for %s", (href, path, mimeType) => {
     const target = resolveFileChipTarget(href, "/repo")!;
     expect(fileChipMenu(target).actions).toContainEqual({
-      id: "save",
-      title: "Save or share",
+      id: "download",
+      title: "Download",
     });
     expect(fileChipShareSource(target, threadId)).toEqual({
       name: path.split("/").at(-1),
       mimeType,
-      resource: { _tag: "media-file", threadId, path },
+      resource: { _tag: "media-file", threadId, path, disposition: "attachment" },
     });
   });
 
-  it("does not offer downloads the host asset endpoint cannot serve", () => {
+  it("allows downloads independently of preview support", () => {
     for (const href of ["src/app.ts", "/tmp/archive.7z", "/tmp/clip.mp4.txt"]) {
       const target = resolveFileChipTarget(href, "/repo")!;
-      expect(fileChipShareSource(target, threadId)).toBeNull();
-      expect(fileChipMenu(target).actions.some(({ id }) => id === "save")).toBe(false);
+      expect(fileChipShareSource(target, threadId)).not.toBeNull();
+      expect(fileChipMenu(target).actions.some(({ id }) => id === "download")).toBe(true);
     }
   });
 });
