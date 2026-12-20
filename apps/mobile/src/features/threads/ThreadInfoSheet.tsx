@@ -123,7 +123,7 @@ export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
   return (
     <FitSheet
       key={String(editing)}
-      contentContainerClassName="gap-3 px-5 pt-4"
+      showsVerticalScrollIndicator={false}
       header={
         <SheetHeader
           title={editing ? gt("Customize") : gt("Thread details")}
