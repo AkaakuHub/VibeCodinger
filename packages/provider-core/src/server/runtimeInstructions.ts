@@ -35,7 +35,7 @@ export function buildRuntimeInstructions(runtime: {
     modelName && modelName !== model ? `${modelName} (model slug: ${model})` : model;
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
-  const runtimeInfo = `<runtime_info>If asked, identify VibeCodinger as the app and ${harness} as the harness${modelInfo}${effortInfo}. Embed images, video, and audio with Markdown image syntax and absolute paths. Use absolute Markdown links for every other file you cite or produce, e.g. [http.ts:42](/abs/path/http.ts:42).</runtime_info>`;
+  const runtimeInfo = `<runtime_info>If asked, identify VibeCodinger as the app and ${harness} as the harness${modelInfo}${effortInfo}. Link images by absolute path without embedding them unless explicitly requested. Embed video and audio with absolute paths. Use absolute Markdown links for files, e.g. [http.ts:42](/abs/path/http.ts:42).</runtime_info>`;
   const feedbackLine = AGENT_FEEDBACK_INSTRUCTIONS[runtime.agentFeedback ?? "off"];
   const feedback = feedbackLine ? `\n${feedbackLine}` : "";
   const workspace =
