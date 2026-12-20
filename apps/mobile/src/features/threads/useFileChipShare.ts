@@ -58,12 +58,7 @@ export function useFileChipShare(
           signal: request.signal,
         });
         if (!file) return;
-        try {
-          const { File } = await import("expo-file-system");
-          await new File(file.uri).copy(destination);
-        } finally {
-          file.dispose();
-        }
+        await copyToFolder(file.uri, destination).finally(file.dispose);
         return;
       }
       await downloadAndShareAttachment({
@@ -101,4 +96,9 @@ async function chooseDownloadFolder() {
   } finally {
     finish();
   }
+}
+
+async function copyToFolder(uri: string, destination: import("expo-file-system").Directory) {
+  const { File } = await import("expo-file-system");
+  await new File(uri).copy(destination);
 }

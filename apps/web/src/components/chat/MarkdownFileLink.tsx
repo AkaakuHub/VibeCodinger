@@ -257,6 +257,38 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     });
   };
 
+  const downloadLink = async (threadRef: ScopedThreadRef) => {
+    const { path } = splitFilePathPosition(await resolveDragPath());
+    const connection = readPreparedConnection(threadRef.environmentId);
+    if (!connection) throw new Error(gt("Reconnect to the environment and try again."));
+    const result = await createUrl({
+      environmentId: threadRef.environmentId,
+      input: {
+        resource: {
+          _tag: "media-file",
+          threadId: threadRef.threadId,
+          path,
+          disposition: "attachment",
+        },
+      },
+    });
+    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+    const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
+    if (!url) throw new Error(gt("Could not read file"));
+    const anchor = document.createElement("a");
+    anchor.download = fileBasename(path);
+    if (window.desktopBridge) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(gt("Could not read file"));
+      const blobUrl = URL.createObjectURL(await response.blob());
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+      anchor.href = blobUrl;
+    } else {
+      anchor.href = url;
+    }
+    anchor.click();
+  };
+
   const showFileContextMenu = async (
     position: { x: number; y: number },
     source: ContextMenuSource,
@@ -284,35 +316,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       );
 
       if (clicked === "download" && threadRef) {
-        const { path } = splitFilePathPosition(await resolveDragPath());
-        const connection = readPreparedConnection(threadRef.environmentId);
-        if (!connection) throw new Error(gt("Reconnect to the environment and try again."));
-        const result = await createUrl({
-          environmentId: threadRef.environmentId,
-          input: {
-            resource: {
-              _tag: "media-file",
-              threadId: threadRef.threadId,
-              path,
-              disposition: "attachment",
-            },
-          },
-        });
-        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-        const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
-        if (!url) throw new Error(gt("Could not read file"));
-        const anchor = document.createElement("a");
-        anchor.download = fileBasename(path);
-        if (window.desktopBridge) {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(gt("Could not read file"));
-          const blobUrl = URL.createObjectURL(await response.blob());
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
-          anchor.href = blobUrl;
-        } else {
-          anchor.href = url;
-        }
-        anchor.click();
+        await downloadLink(threadRef);
         return;
       }
       if (clicked === "preview-media") {
