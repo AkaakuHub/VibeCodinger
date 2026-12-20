@@ -121,6 +121,7 @@ import {
   threadRouteIsHydrating,
   threadRouteOpensDraft,
 } from "./thread-route-hydration";
+import { ThreadInfoSheet } from "./ThreadInfoSheet";
 import { ThreadHeader } from "./ThreadHeader";
 import { resumeThread } from "./resume-thread";
 import {
@@ -505,6 +506,7 @@ function ThreadRouteContent(
     environmentIdRaw !== null && threadId !== null ? `${environmentIdRaw}:${threadId}` : null;
   // The chosen mode survives thread switches; "route" only applies while the route
   // supplies an inspector, which is also the default whenever it does.
+  const [detailsKey, setDetailsKey] = useState<string | null>(null);
   const [chosenInspectorMode, setChosenInspectorMode] = useState<ThreadInspectorMode | null>(null);
   const previewTarget = props.inspectorPresentation ? undefined : params.inspector;
   const inspectorMode = (() => {
@@ -1048,10 +1050,20 @@ function ThreadRouteContent(
         onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
         onOpenPullRequest={openPullRequest}
       />
+      {detailsKey !== null && detailsKey === routeThreadIdentity && selectedThreadDetailRef ? (
+        <ThreadInfoSheet
+          target={selectedThreadDetailRef}
+          environment={selectedEnvironmentConnection?.environmentLabel ?? environmentId}
+          cwd={selectedThreadCwd}
+          git={threadGitControlProps}
+          onClose={() => setDetailsKey(null)}
+        />
+      ) : null}
       <ThreadScreenBinding
         header={
           props.inspectorPresentation ? null : (
             <ThreadHeader
+              onDetails={() => setDetailsKey(routeThreadIdentity ?? null)}
               title={selectedThread.title}
               subtitle={threadStatusLabel ?? headerSubtitle}
               gitControls={threadGitControlProps}

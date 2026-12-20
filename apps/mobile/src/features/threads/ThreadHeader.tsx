@@ -19,6 +19,7 @@ export function ThreadHeader(props: {
   readonly subtitle: string;
   readonly gitControls: ThreadGitControlsProps;
   readonly onReturnToThread?: () => void;
+  readonly onDetails?: () => void;
   readonly draft?: boolean;
   readonly hasThreadCwd: boolean;
   readonly inspectorMode: ThreadInspectorMode | null;
@@ -44,6 +45,13 @@ export function ThreadHeader(props: {
         },
       ]
     : [];
+  if (props.onDetails)
+    actions.unshift({
+      accessibilityLabel: gt("Thread details"),
+      icon: "info.circle",
+      separateBackground: false,
+      onPress: props.onDetails,
+    });
   const menus = [gitMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu !== null);
 
   return (
