@@ -1,7 +1,12 @@
 import { resolveAssetUrl } from "@vibecodinger/client-runtime/state/assets";
 import { fileBasename } from "@vibecodinger/shared/path";
 import { assetEnvironment } from "../../state/assets";
-import { readPreparedConnection } from "../../state/session";
+import { AuthFilesystemReadScope } from "@vibecodinger/contracts";
+import {
+  readEnvironmentScope,
+  useEnvironmentScope,
+  readPreparedConnection,
+} from "../../state/session";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { splitFilePathPosition } from "@vibecodinger/shared/fileLinks";
 import { useNativeFileDrag } from "../../useNativeFileDrag";
@@ -89,6 +94,10 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
     refresh: true,
     reportFailure: false,
   });
+  const canDownload = useEnvironmentScope(
+    threadRef?.environmentId ?? null,
+    AuthFilesystemReadScope,
+  );
   const nativeDrag = useNativeFileDrag(environmentId, resolveDragPath);
   const handleOpenInEditor = () => {
     if (!onOpen) {
@@ -259,6 +268,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
 
   const downloadLink = async (threadRef: ScopedThreadRef) => {
     const { path } = splitFilePathPosition(await resolveDragPath());
+    if (!readEnvironmentScope(threadRef.environmentId, AuthFilesystemReadScope)) return;
     const connection = readPreparedConnection(threadRef.environmentId);
     if (!connection) throw new Error(gt("Reconnect to the environment and try again."));
     const result = await createUrl({
@@ -273,6 +283,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
       },
     });
     if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+    if (!readEnvironmentScope(threadRef.environmentId, AuthFilesystemReadScope)) return;
     const url = resolveAssetUrl(connection.httpBaseUrl, result.value.relativeUrl);
     if (!url) throw new Error(gt("Could not read file"));
     const anchor = document.createElement("a");
@@ -306,7 +317,7 @@ export const MarkdownFileLink = memo(function MarkdownFileLink({
             ? ([{ id: "open-in-browser", label: gt("Open in integrated browser") }] as const)
             : []),
           ...(onReveal && revealLabel ? ([{ id: "reveal", label: revealLabel }] as const) : []),
-          ...(threadRef && !isAppBundle
+          ...(threadRef && canDownload && !isAppBundle
             ? ([{ id: "download", label: gt("Download") }] as const)
             : []),
           ...copyItems.map(({ id, label }) => ({ id, label })),
