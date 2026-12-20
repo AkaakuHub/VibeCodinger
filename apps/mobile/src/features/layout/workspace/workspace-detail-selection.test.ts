@@ -27,6 +27,7 @@ const options = {
     "Home",
     "Thread",
     "ThreadFiles",
+    "ThreadInfo",
     "PullRequest",
     "PullRequestReviewers",
     "Settings",
@@ -90,6 +91,15 @@ describe("selectWorkspaceDetail", () => {
     const selected = select(drillIn(thread), threadA);
     expect(page(selected)).toEqual({ names: ["Home", "Thread"], index: 1 });
     expect(selected.routes[1]?.key).toBe(thread.routes[1]?.key);
+  });
+
+  it("returns to the same chat after opening files from thread details", () => {
+    const thread = select(home(), threadA);
+    const details = push(thread, "ThreadInfo", threadA.params);
+    const files = apply(details, StackActions.replace("ThreadFiles", threadA.params));
+    const back = apply(files, StackActions.pop());
+    expect(back.index).toBe(thread.index);
+    expect(back.routes).toEqual(thread.routes);
   });
 
   it("replaces another tab's page and Settings with the selection", () => {

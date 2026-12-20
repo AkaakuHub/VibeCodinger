@@ -26,6 +26,7 @@ const LISTED_OVERLAY_ROUTES: ReadonlySet<string> = new Set([
   "NewTaskRepositories",
   "SettingsLegal",
   "ThreadAgents",
+  "ThreadInfo",
   "ThreadBackgroundWork",
   "ThreadPullRequests",
   "ThreadQueue",

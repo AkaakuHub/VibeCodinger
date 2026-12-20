@@ -1,10 +1,11 @@
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
+import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { DEFAULT_SERVER_SETTINGS, type ScopedThreadRef } from "@vibecodinger/contracts";
 import { collectProviderUsageLimits } from "@vibecodinger/shared/usageLimits";
+import { resolveProjectScripts } from "@vibecodinger/shared/projectScripts";
 import type { ThreadDetailsItemId } from "@vibecodinger/shared/threadDetailsItems";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import { Modal, View } from "react-native";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { View } from "react-native";
 
 import { FitSheet } from "../../components/ui/FitSheet";
 import { ListRow } from "../../components/ui/ListRow";
@@ -14,6 +15,9 @@ import { SheetHeader } from "../../components/ui/SheetHeader";
 import { previewEnvironment } from "../../state/preview";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
+import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { vcsEnvironment } from "../../state/vcs";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import {
   ThreadDetailsAppearanceSection,
@@ -21,23 +25,34 @@ import {
 } from "../settings/appearance/sections/ThreadDetailsAppearanceSection";
 import { ComposerContextUsage } from "./ComposerContextUsage";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
-import type { ThreadGitControlsProps } from "./ThreadGitControls";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 
-export function ThreadInfoSheet(props: {
-  readonly target: ScopedThreadRef;
-  readonly git: ThreadGitControlsProps;
-  readonly cwd: string | null;
-  readonly environment: string;
-  readonly onClose: () => void;
-}) {
+export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
+  const navigation = useNavigation();
   const gt = useGT();
   const [editing, setEditing] = useState(false);
   const [openedAt] = useState(Date.now);
   const { labels, isVisible } = useThreadDetailsPreferences();
-  const { selectedThread, selectedEnvironmentRuntime } = useThreadSelection();
+  const {
+    selectedThread,
+    selectedThreadProject,
+    selectedEnvironmentConnection,
+    selectedEnvironmentRuntime,
+  } = useThreadSelection();
+  const { selectedThreadCwd: cwd } = useSelectedThreadWorktree();
+  const { gitOperationLabel } = useSelectedThreadGitState();
   const config = selectedEnvironmentRuntime?.serverConfig;
-  const { environmentId, threadId } = props.target;
+  const { environmentId, threadId } = route.params;
+  const { data: status } = useEnvironmentQuery(
+    !editing &&
+      cwd !== null &&
+      (isVisible("branch") || isVisible("gitActions") || isVisible("changes"))
+      ? vcsEnvironment.status({ environmentId, input: { cwd } })
+      : null,
+  );
+  const scripts = selectedThreadProject
+    ? resolveProjectScripts(config?.settings ?? DEFAULT_SERVER_SETTINGS, selectedThreadProject)
+    : [];
   const servers = useEnvironmentQuery(
     editing || !isVisible("servers")
       ? null
@@ -48,8 +63,6 @@ export function ThreadInfoSheet(props: {
       ? null
       : serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
-  const { git, onClose } = props;
-  const status = git.gitStatus;
   const report =
     selectedThread && !editing && isVisible("usage")
       ? collectProviderUsageLimits(
@@ -65,25 +78,28 @@ export function ThreadInfoSheet(props: {
     return { id, value, action };
   };
   const rows = [
-    row("environment", [props.environment, props.cwd].filter(Boolean).join("\n")),
-    git.canOpenFiles && git.onOpenFilesInspector
-      ? row("openIn", gt("Open files"), () => {
-          onClose();
-          git.onOpenFilesInspector?.();
-        })
+    row(
+      "environment",
+      [selectedEnvironmentConnection?.environmentLabel ?? environmentId, cwd]
+        .filter(Boolean)
+        .join("\n"),
+    ),
+    selectedThreadProject?.workspaceRoot && cwd
+      ? row("openIn", gt("Open files"), () =>
+          navigation.dispatch(StackActions.replace("ThreadFiles", route.params)),
+        )
       : null,
-    row("scripts", git.projectScripts.map((script) => script.name).join("\n")),
+    row("scripts", scripts.map((script) => script.name).join("\n")),
     row(
       "branch",
-      [status?.refName ?? git.currentBranch, status?.pr ? `#${status.pr.number}` : null]
+      [status?.refName ?? selectedThread?.branch, status?.pr ? `#${status.pr.number}` : null]
         .filter(Boolean)
         .join(" · "),
     ),
-    status?.isRepo && git.onOpenGitInspector
-      ? row("gitActions", git.gitOperationLabel ?? "Git", () => {
-          onClose();
-          git.onOpenGitInspector?.();
-        })
+    status?.isRepo
+      ? row("gitActions", gitOperationLabel ?? "Git", () =>
+          navigation.dispatch(StackActions.replace("GitOverview", route.params)),
+        )
       : null,
     status?.isRepo ? row("changes", String(status.workingTree.files.length)) : null,
     row(
@@ -105,70 +121,59 @@ export function ThreadInfoSheet(props: {
     row("lineage", selectedThread?.lineage.parentThreadId),
   ].filter((item) => item !== null);
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaProvider style={{ flex: 1 }}>
-        <SafeAreaView className="flex-1 bg-sheet" edges={["top", "left", "right"]}>
-          <FitSheet
-            key={String(editing)}
-            contentContainerClassName="gap-3 px-5 pt-4"
-            header={
-              <SheetHeader
-                presentation="inline"
-                title={editing ? gt("Customize") : gt("Thread details")}
-                onClose={onClose}
-                actions={
-                  editing
-                    ? undefined
-                    : [
-                        {
-                          icon: "slider.horizontal.3",
-                          accessibilityLabel: gt("Customize"),
-                          onPress: () => setEditing(true),
-                        },
-                      ]
-                }
-                confirm={
-                  editing ? { label: gt("Done"), onPress: () => setEditing(false) } : undefined
-                }
-              />
-            }
-          >
-            {editing ? (
-              <ThreadDetailsAppearanceSection showTitle={false} />
-            ) : (
-              <>
-                {isVisible("context") ? <ComposerContextUsage threadRef={props.target} /> : null}
-                {report ? (
-                  <ComposerUsageLimits report={report} environmentId={environmentId} />
-                ) : null}
-                {rows.length > 0 ? (
-                  <ListSection>
-                    {rows.map(({ id, value, action }, index) => (
-                      <View
-                        key={id}
-                        className={index === 0 ? undefined : "border-t border-border-subtle"}
-                      >
-                        {action ? (
-                          <ListRow label={labels[id]} description={value} onPress={action} />
-                        ) : (
-                          <ListRowLayout
-                            label={labels[id]}
-                            description={id === "changes" ? undefined : value}
-                            detail={id === "changes" ? value : undefined}
-                          />
-                        )}
-                      </View>
-                    ))}
-                  </ListSection>
-                ) : null}
-                {isVisible("sideChats") ? (
-                  <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
-                ) : null}
-              </>
-            )}
-          </FitSheet>
-        </SafeAreaView>
-      </SafeAreaProvider>
-    </Modal>
+    <FitSheet
+      key={String(editing)}
+      contentContainerClassName="gap-3 px-5 pt-4"
+      header={
+        <SheetHeader
+          title={editing ? gt("Customize") : gt("Thread details")}
+          onClose={() => navigation.goBack()}
+          actions={
+            editing
+              ? undefined
+              : [
+                  {
+                    icon: "slider.horizontal.3",
+                    accessibilityLabel: gt("Customize"),
+                    onPress: () => setEditing(true),
+                  },
+                ]
+          }
+          confirm={editing ? { label: gt("Done"), onPress: () => setEditing(false) } : undefined}
+        />
+      }
+    >
+      {editing ? (
+        <ThreadDetailsAppearanceSection showTitle={false} />
+      ) : (
+        <>
+          {isVisible("context") ? <ComposerContextUsage threadRef={route.params} /> : null}
+          {report ? <ComposerUsageLimits report={report} environmentId={environmentId} /> : null}
+          {rows.length > 0 ? (
+            <ListSection>
+              {rows.map(({ id, value, action }, index) => (
+                <View
+                  key={id}
+                  className={index === 0 ? undefined : "border-t border-border-subtle"}
+                >
+                  {action ? (
+                    <ListRow label={labels[id]} description={value} onPress={action} />
+                  ) : (
+                    <ListRowLayout
+                      label={labels[id]}
+                      description={id === "changes" ? undefined : value}
+                      detail={id === "changes" ? value : undefined}
+                    />
+                  )}
+                </View>
+              ))}
+            </ListSection>
+          ) : null}
+          {isVisible("sideChats") ? (
+            <ThreadSideChatsRow environmentId={environmentId} threadId={threadId} />
+          ) : null}
+        </>
+      )}
+    </FitSheet>
   );
 }
