@@ -42,6 +42,28 @@ export type ContextWindowSnapshot = NullableContextWindowUsage & {
   readonly updatedAt: string;
 };
 
+export function contextWindowMeter(usage: ContextWindowSnapshot) {
+  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  const used =
+    maxTokens !== null && usage.usedPercentage !== null
+      ? Math.round(Math.max(0, Math.min(100, usage.usedPercentage)))
+      : null;
+  const threshold = usage.autoCompactThreshold ?? null;
+  const tick =
+    maxTokens !== null && threshold !== null && threshold > 0 && threshold < maxTokens
+      ? (threshold / maxTokens) * 100
+      : null;
+  const tone =
+    used === null
+      ? null
+      : used >= 90
+        ? ("error" as const)
+        : used >= 80
+          ? ("warning" as const)
+          : null;
+  return { maxTokens, used, threshold, tick, tone };
+}
+
 /**
  * Newest report by timestamp among the active provider thread's turns, since a provider switch leaves
  * the previous provider's report behind. Without an active provider thread, every turn is a candidate.

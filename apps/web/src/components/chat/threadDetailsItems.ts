@@ -1,32 +1,49 @@
+import { THREAD_DETAILS_DEFAULTS } from "@vibecodinger/shared/threadDetailsItems";
 import type { ClientSettings } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
 
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_ITEMS = [
-  { id: "environment", label: msg("Environment and worktree"), defaultVisible: true },
-  { id: "openIn", label: msg("Open in editor"), defaultVisible: true },
-  { id: "scripts", label: msg("Project scripts"), defaultVisible: true },
-  { id: "branch", label: msg("Branch and pull request"), defaultVisible: true },
-  { id: "gitActions", label: msg("Git actions"), defaultVisible: true },
+  {
+    id: "environment",
+    label: msg("Environment and worktree"),
+    defaultVisible: THREAD_DETAILS_DEFAULTS.environment,
+  },
+  { id: "openIn", label: msg("Open in editor"), defaultVisible: THREAD_DETAILS_DEFAULTS.openIn },
+  { id: "scripts", label: msg("Project scripts"), defaultVisible: THREAD_DETAILS_DEFAULTS.scripts },
+  {
+    id: "branch",
+    label: msg("Branch and pull request"),
+    defaultVisible: THREAD_DETAILS_DEFAULTS.branch,
+  },
+  {
+    id: "gitActions",
+    label: msg("Git actions"),
+    defaultVisible: THREAD_DETAILS_DEFAULTS.gitActions,
+  },
   {
     id: "changes",
     label: msg("Changes", { $context: "thread details item: version control changes" }),
-    defaultVisible: true,
+    defaultVisible: THREAD_DETAILS_DEFAULTS.changes,
   },
   {
     id: "servers",
     label: msg("Servers", { $context: "thread details item: running dev servers" }),
-    defaultVisible: true,
+    defaultVisible: THREAD_DETAILS_DEFAULTS.servers,
   },
-  { id: "automations", label: msg("Automations"), defaultVisible: true },
+  {
+    id: "automations",
+    label: msg("Automations"),
+    defaultVisible: THREAD_DETAILS_DEFAULTS.automations,
+  },
   {
     id: "lineage",
     label: msg("Lineage", { $context: "thread details item: parent and child agents" }),
-    defaultVisible: true,
+    defaultVisible: THREAD_DETAILS_DEFAULTS.lineage,
   },
-  { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
-  { id: "usage", label: msg("Usage limits"), defaultVisible: false },
-  { id: "context", label: msg("Context window"), defaultVisible: false },
+  { id: "sideChats", label: msg("Side chats"), defaultVisible: THREAD_DETAILS_DEFAULTS.sideChats },
+  { id: "usage", label: msg("Usage limits"), defaultVisible: THREAD_DETAILS_DEFAULTS.usage },
+  { id: "context", label: msg("Context window"), defaultVisible: THREAD_DETAILS_DEFAULTS.context },
 ] as const;
 
 export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
