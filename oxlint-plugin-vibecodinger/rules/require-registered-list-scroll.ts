@@ -1,4 +1,4 @@
-import { defineRule } from "@oxlint/plugins";
+import { defineRule, type ESTree } from "@oxlint/plugins";
 
 // LegendList takes a render function; KeyboardAwareLegendList takes the component itself.
 const SCROLL_COMPONENT_PROP: Readonly<Record<string, string>> = {
@@ -21,7 +21,11 @@ export default defineRule({
       JSXOpeningElement(node) {
         if (node.name.type !== "JSXIdentifier") return;
         if (node.name.name === "ScreenScrollView" || node.name.name === "NativeScrollView") {
-          for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+          for (
+            let ancestor: ESTree.Node | null = node.parent;
+            ancestor;
+            ancestor = ancestor.parent
+          ) {
             if (
               ancestor.type === "JSXElement" &&
               ancestor.openingElement.name.type === "JSXIdentifier" &&
