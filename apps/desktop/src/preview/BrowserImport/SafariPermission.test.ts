@@ -41,6 +41,7 @@ it.effect("detects Safari access becoming available without reading or importing
     assert.isFalse(yield* Effect.promise(check));
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 
 it.effect("recognizes access when cookies exist only in a named Safari profile", () =>
   Effect.gen(function* () {
@@ -57,3 +58,5 @@ it.effect("recognizes access when cookies exist only in a named Safari profile",
     assert.isTrue(yield* Effect.promise(check));
   }).pipe(Effect.provide(NodeServices.layer)),
 );
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3

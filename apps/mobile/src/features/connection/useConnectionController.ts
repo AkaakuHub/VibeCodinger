@@ -11,18 +11,51 @@ export function useConnectionController() {
     environmentCatalog.setEnabled,
     "environment toggle",
   );
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
+=======
+  const setEnvironmentPinnedMutation = useAtomCommand(
+    environmentCatalog.setPinned,
+    "environment pin",
+  );
+  const refreshRelayEnvironments = useAtomCommand(
+    relayEnvironmentDiscovery.refresh,
+    "relay environment refresh",
+  );
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 
   const setEnvironmentEnabled = (environmentId: EnvironmentId, enabled: boolean) =>
     setEnvironmentEnabledMutation({ environmentId, enabled });
+  const setEnvironmentPinned = (environmentId: EnvironmentId, pinned: boolean) =>
+    setEnvironmentPinnedMutation({ environmentId, pinned });
   const updateEnvironment = (
     environmentId: EnvironmentId,
-    updates: { readonly label: string; readonly displayUrl: string },
+    updates: { readonly displayUrl: string },
   ) =>
     updateBearer({
       environmentId,
-      label: updates.label,
       httpBaseUrl: updates.displayUrl,
     });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   return { removeEnvironment, setEnvironmentEnabled, updateEnvironment };
+=======
+  return {
+    connectedEnvironments,
+    relayEnvironments,
+    availableRelayEnvironments,
+    relayDiscovery: {
+      isRefreshing: discovery.refreshing,
+      isOffline: discovery.offline,
+      error: errorDisplayMessage(Option.getOrNull(discovery.error), messages),
+      errorTraceId: Option.getOrNull(discovery.error)?.traceId ?? null,
+    },
+    connectPairingUrl,
+    connectRelayEnvironment,
+    removeEnvironment,
+    setEnvironmentEnabled,
+    setEnvironmentPinned,
+    updateEnvironment,
+    refreshRelayEnvironments,
+  };
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 }

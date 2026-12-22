@@ -1,10 +1,17 @@
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48:scripts/scenarios/vc.ts
 // `test` for web scenarios: e2e's web test plus `vc`, which seeds state and opens the signed-in
 // app. `vc-mobile.ts` is the same for the iOS app.
+=======
+/// <reference lib="dom" />
+// `test` for web scenarios: e2e's web test plus `t3`, which seeds state and opens the signed-in
+// app. `t3-mobile.ts` is the same for the iOS app.
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3:scripts/scenarios/t3.ts
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { test as base, type Cookie } from "@e2e-dev/web";
 import {
+  type ClientSettings,
   CommandId,
   EnvironmentHttpApi,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -59,12 +66,22 @@ export interface VibeCodingerThread {
   readonly threadId: string;
 }
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48:scripts/scenarios/vc.ts
 export interface VibeCodinger extends VibeCodingerState {
+=======
+export interface T3 extends T3State {
+  /** Registers a project created through the UI for deletion during fixture teardown. */
+  readonly trackProject: (id: string) => void;
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3:scripts/scenarios/t3.ts
   /**
    * Opens the app, signed in, at a path or on a thread `vc.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
    */
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48:scripts/scenarios/vc.ts
   readonly open: (target?: string | VibeCodingerThread) => Promise<void>;
+=======
+  readonly open: (target?: string | T3Thread, settings?: Partial<ClientSettings>) => Promise<void>;
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3:scripts/scenarios/t3.ts
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -206,7 +223,21 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       cli(["thread", ...args, "--wait", "--json"], [0, 2]);
     const [first = "Start", ...rest] = input.messages;
     const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
-    const started = yield* turn(["start", input.project, first, "--title", input.title, ...replay]);
+    // Until its first ACP probe finishes, the replay provider advertises only a placeholder model.
+    const started = yield* turn([
+      "start",
+      input.project,
+      first,
+      "--title",
+      input.title,
+      ...replay,
+    ]).pipe(
+      Effect.retry({
+        schedule: Schedule.spaced("250 millis"),
+        times: 40,
+        while: (error) => error.message.includes("is not advertised by provider devReplay"),
+      }),
+    );
     const { threadId } = yield* decodeLaunched(started.stdout);
     for (const message of rest) yield* turn(["send", threadId, message]);
     return { threadId } satisfies VibeCodingerThread;
@@ -214,6 +245,9 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
+    trackProject: (id: string) => {
+      projects.push(ProjectId.make(id));
+    },
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
@@ -323,12 +357,25 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48:scripts/scenarios/vc.ts
 export const test = base.extend<{ vc: VibeCodinger }>({
   vc: async ({ app, browser }, use) => {
     const { state, cleanup } = makeState(APP_DATA_HOME);
+=======
+export const test = base.extend<{ t3: T3 }>({
+  t3: async ({ app, browser }, use) => {
+    const { state, cleanup, trackProject } = makeState(T3_HOME);
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3:scripts/scenarios/t3.ts
     await use({
       ...state,
-      open: async (target = "/") => {
+      trackProject,
+      open: async (target = "/", settings) => {
+        if (settings) {
+          await browser.addInitScript(
+            (value) => localStorage.setItem("t3code:client-settings:v1", value),
+            JSON.stringify(settings),
+          );
+        }
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));
         await app.open(

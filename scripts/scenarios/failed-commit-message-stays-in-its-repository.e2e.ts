@@ -40,7 +40,11 @@ test(
     );
 
     await browser.setViewport({ width: 1920, height: 1000 });
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
     await vc.open(firstThread);
+=======
+    await t3.open(firstThread, { threadDetailsItems: { gitActions: true } });
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
     const openCommit = async (file: string) => {
       await screen.getByRole("button", "Git action options").tap();
       await screen.getByRole("menuitem", "Commit", { exact: true }).tap();

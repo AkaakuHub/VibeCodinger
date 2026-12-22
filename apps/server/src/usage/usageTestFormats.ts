@@ -1,7 +1,7 @@
 import type { UsageProviderKind } from "@vibecodinger/contracts";
 import type { TranscriptUsageFormat } from "@vibecodinger/provider-core/server/usage";
 import { piUsageFormat } from "@vibecodinger/provider-pi/server/usage";
-import { grokUsageFormat } from "@vibecodinger/provider-grok/server/usage";
+import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import { museUsageFormat } from "@vibecodinger/provider-muse/server/usage";
 
 import { claudeUsageFormat } from "../provider/Drivers/claudeUsage.ts";

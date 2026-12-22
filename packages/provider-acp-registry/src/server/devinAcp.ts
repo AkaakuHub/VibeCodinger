@@ -1,6 +1,7 @@
 import type * as AcpSchema from "effect-acp/compat";
 import type { AcpToolCallState } from "@vibecodinger/provider-acp/server/runtimeModel";
-import type { AcpAdapterV2SubagentUpdate } from "@vibecodinger/provider-acp/server/adapter";
+import type { AcpAdapterSubagentUpdate } from "@vibecodinger/provider-acp/server/adapter";
+import { SKILL_MENTION_PATTERN } from "@vibecodinger/shared/composerInlineTokens";
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -38,7 +39,7 @@ export function normalizeDevinToolCall(tool: AcpToolCallState): AcpToolCallState
 
 export function extractDevinSubagentUpdate(
   tool: AcpToolCallState,
-): AcpAdapterV2SubagentUpdate | undefined {
+): AcpAdapterSubagentUpdate | undefined {
   const meta = record(tool.data.meta);
   const completed = record(meta?.["cognition.ai/subagent_completed"]);
   const started = record(meta?.["cognition.ai/subagent_started"]);
@@ -55,7 +56,18 @@ export function extractDevinSubagentUpdate(
   };
 }
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 // Devin's plan exit offers several allow_once options in no promised order; VibeCodinger never answers with bypass.
+=======
+// Devin invokes skills as `/name`; T3 composers insert `$name`.
+export function rewriteDevinSkillMentions(text: string, skillNames: ReadonlySet<string>): string {
+  return text.replace(SKILL_MENTION_PATTERN, (match, prefix: string, name: string) =>
+    skillNames.has(name) ? `${prefix}/${name}` : match,
+  );
+}
+
+// Devin's plan exit offers several allow_once options in no promised order; T3 never answers with bypass.
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 export function devinAnswerablePermissionOptions(
   request: AcpSchema.RequestPermissionRequest,
 ): ReadonlyArray<AcpSchema.PermissionOption> {

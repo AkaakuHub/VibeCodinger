@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as NodePath from "@effect/platform-node/NodePath";
 import { describe, expect, it } from "@effect/vitest";
+import { vi } from "vite-plus/test";
 import {
   DEFAULT_SERVER_SETTINGS,
   ProviderDriverKind,
@@ -12,11 +12,13 @@ import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { SpawnExecutableResolution } from "@vibecodinger/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
+import * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -24,7 +26,6 @@ import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
-import { prefersHttpMcpTransport } from "./mcpTransport.ts";
 import * as TestProviderHost from "@vibecodinger/provider-testing/TestProviderHost";
 
 const registryUrl = "https://registry.test/registry.json";
@@ -67,6 +68,7 @@ function layerResolver(
     ),
     Layer.succeed(HostProcess.Platform, "linux"),
     Layer.succeed(HostProcess.Architecture, "x64"),
+    Layer.succeed(HostProcess.LinuxLibc, "gnu"),
     Layer.succeed(HostProcess.Environment, environment),
     Layer.succeed(HttpClient.HttpClient, HttpClient.make(execute)),
   );
@@ -249,7 +251,10 @@ describe("AcpRegistrySupport", () => {
         cacheDir,
         toolsDir: `${cacheDir}/tools`,
         registryUrl,
-      }).pipe(Effect.provideService(HostProcess.Environment, hostEnvironment));
+      }).pipe(
+        Effect.provideService(HostProcess.Environment, hostEnvironment),
+        Effect.provideService(HostProcess.HomeDirectory, cacheDir),
+      );
       const localSettings = decodeAcpRegistrySettings({
         source: "local",
         commandPath: "dsh",
@@ -274,6 +279,8 @@ describe("AcpRegistrySupport", () => {
           shell: false,
         },
       });
+      const homeSettings = decodeAcpRegistrySettings({ source: "local", commandPath: "~/dsh" });
+      expect((yield* resolver.resolve(homeSettings, "/workspace")).spawn.command).toBe(commandPath);
       expect(requests).toEqual([]);
       expect(yield* fileSystem.exists(`${cacheDir}/tools`)).toBe(false);
     }).pipe(
@@ -287,6 +294,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("resolves a local executable path and inherits the host environment", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -429,6 +437,8 @@ describe("AcpRegistrySupport", () => {
     ),
   );
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("reports missing or non-executable local commands without registry fallback", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -527,7 +537,56 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("installs into VibeCodinger home a package and launches its exposed command", () => {
+=======
+  describe("on a musl Linux host", () => {
+    const release = "https://github.com/vinhnx/VTCode/releases/download/0.96.14/vtcode-0.96.14";
+    const gnu = { archive: `${release}-x86_64-unknown-linux-gnu.tar.gz`, cmd: "./vtcode" };
+    const musl = { ...gnu, archive: `${release}-x86_64-unknown-linux-musl.tar.gz` };
+    const muslLayer = (agent: AcpRegistrySupport.AcpRegistryAgent, requests: Array<string>) =>
+      Layer.mergeAll(
+        layerResolver((request) => {
+          requests.push(request.url);
+          const response =
+            request.url === registryUrl
+              ? new Response(makeRegistry(agent))
+              : new Response("stopped by fixture", { status: 404 });
+          return Effect.succeed(HttpClientResponse.fromWeb(request, response));
+        }),
+        Layer.succeed(HostProcess.LinuxLibc, "musl"),
+      );
+    const makeCatalog = Effect.gen(function* () {
+      const cacheDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const toolsDir = `${cacheDir}/tools`;
+      const catalog = yield* AcpRegistrySupport.makeAcpRegistryCatalog({
+        cacheDir,
+        toolsDir,
+        registryUrl,
+      });
+      return { cacheDir, toolsDir, catalog };
+    });
+
+    it.effect("downloads the musl build instead of the glibc build", () => {
+      const requests: Array<string> = [];
+      return Effect.gen(function* () {
+        const { catalog } = yield* makeCatalog;
+        yield* Effect.flip(catalog.resolve(settings(), "/workspace"));
+        expect(requests.filter((url) => url !== registryUrl)).toEqual([musl.archive]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          muslLayer(
+            makeAgent({ binary: { "linux-x86_64": gnu, "linux-x86_64-musl": musl } }),
+            requests,
+          ),
+        ),
+      );
+    });
+  });
+
+  it.effect("installs into T3 home a package and launches its exposed command", () => {
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
     const agent = makeAgent({
       npx: { package: "@example/acp@V1.2.3", args: ["--stdio"] },
     });
@@ -586,6 +645,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("uses its managed prefix despite a system-owned npm prefix", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
     return Effect.gen(function* () {
@@ -628,12 +688,17 @@ describe("AcpRegistrySupport", () => {
 
   it.effect("installs into its managed prefix with an npm that ignores npm_config_prefix", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
+=======
+  it.effect("prunes superseded npm installs that no session, terminal or other server uses", () => {
+    let current = makeAgent({ npx: { package: "@example/acp@1.0.0" } });
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
     return Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
       const cacheDir = yield* fileSystem.makeTempDirectoryScoped({
-        prefix: "t3-acp-registry-npm-shim-prefix-",
+        prefix: "t3-acp-registry-prune-npm-",
       });
       const toolchain = yield* makeFakeNpmToolchain(cacheDir);
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
       const environment = { ...toolchain.environment, FAKE_NPM_IGNORE_PREFIX_ENV: "1" };
       const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog({
         cacheDir,
@@ -724,18 +789,41 @@ describe("AcpRegistrySupport", () => {
       for (const env of npmEnvironments) {
         expect(Object.keys(env).filter((key) => key.toLowerCase() === "npm_config_prefix")).toEqual(
           ["npm_config_prefix"],
+=======
+      yield* fileSystem.remove(`${cacheDir}/tools/example-agent`, { recursive: true });
+      const makeCatalog = (isToolsDirShared: Effect.Effect<boolean>) =>
+        AcpRegistrySupport.makeAcpRegistryCatalog({
+          cacheDir,
+          toolsDir: `${cacheDir}/tools`,
+          registryUrl,
+          isToolsDirShared,
+        }).pipe(Effect.provideService(HostProcess.Environment, toolchain.environment));
+      const installedVersions = fileSystem
+        .readDirectory(`${cacheDir}/tools/example-agent`)
+        .pipe(Effect.map((entries) => entries.toSorted()));
+      const resolveVersion = (
+        catalog: AcpRegistrySupport.AcpRegistryCatalog["Service"],
+        version: string,
+        installableVersion = version,
+      ) =>
+        Effect.suspend(() => {
+          current = { ...makeAgent({ npx: { package: `@example/acp@${version}` } }), version };
+          return catalog.refreshIndex({ maxAgeMs: 0 });
+        }).pipe(
+          Effect.andThen(
+            catalog.resolve(settings(), "/workspace", {
+              ...toolchain.environment,
+              FAKE_NPM_MANIFEST: encodeUnknownJson({
+                name: "@example/acp",
+                version: installableVersion,
+                bin: { "example-agent": "dist/cli.js" },
+              }),
+            }),
+          ),
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
         );
-      }
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        layerResolver((request) =>
-          Effect.succeed(HttpClientResponse.fromWeb(request, new Response(makeRegistry(agent)))),
-        ),
-      ),
-    );
-  });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("keeps only the end of a failed install's output in its error", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
     return Effect.gen(function* () {
@@ -746,24 +834,48 @@ describe("AcpRegistrySupport", () => {
       const toolchain = yield* makeFakeNpmToolchain(cacheDir);
       const environment = { ...toolchain.environment, FAKE_NPM_INSTALL_FAILURE_LINES: "40000" };
       const resolver = yield* AcpRegistrySupport.makeAcpRegistryCatalog({
+=======
+      const running = yield* makeCatalog(Effect.succeed(false));
+      const session = yield* Scope.make();
+      yield* resolveVersion(running, "1.0.0").pipe(Scope.provide(session));
+      yield* resolveVersion(running, "2.0.0").pipe(Effect.scoped);
+      expect(yield* installedVersions).toEqual(["1.0.0", "2.0.0"]);
+
+      yield* Scope.close(session, Exit.void);
+      yield* resolveVersion(running, "3.0.0").pipe(Effect.scoped);
+      expect(yield* installedVersions).toEqual(["3.0.0"]);
+
+      yield* AcpRegistrySupport.acpRegistryManagedBinaryDirectories({
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
         cacheDir,
         toolsDir: `${cacheDir}/tools`,
-        registryUrl,
-      }).pipe(Effect.provideService(HostProcess.Environment, environment));
+        platform: "linux",
+        architecture: "x64",
+      });
+      yield* resolveVersion(running, "4.0.0").pipe(Effect.scoped);
+      expect(yield* installedVersions).toEqual(["3.0.0", "4.0.0"]);
 
-      const error = yield* resolver
-        .resolve(settings(), "/workspace", environment)
-        .pipe(Effect.flip);
+      const other = yield* makeCatalog(Effect.succeed(true));
+      yield* resolveVersion(other, "5.0.0").pipe(Effect.scoped);
+      expect(yield* installedVersions).toEqual(["3.0.0", "4.0.0", "5.0.0"]);
 
-      expect(error.reason).toBe("install_failed");
-      expect(error.detail).toContain("exited with code 1");
-      expect(error.detail).toMatch(/npm error see the complete log for details$/u);
-      expect(error.detail.split("exited with code 1: ")[1]?.length).toBeLessThanOrEqual(1_000);
+      // The other server installs 6.0.0 and exits after this start read the 5.0.0 receipt.
+      let otherServerRunning = true;
+      const starting = yield* makeCatalog(
+        Effect.suspend(() => {
+          if (!otherServerRunning) return Effect.succeed(false);
+          otherServerRunning = false;
+          return resolveVersion(other, "6.0.0").pipe(Effect.scoped, Effect.orDie, Effect.as(false));
+        }),
+      );
+      // A reinstall would fail, so this resolves only if the 6.0.0 install survived the prune.
+      yield* resolveVersion(starting, "6.0.0", "0.0.0").pipe(Effect.scoped);
+      expect(yield* installedVersions).toEqual(["3.0.0", "6.0.0"]);
     }).pipe(
       Effect.scoped,
       Effect.provide(
         layerResolver((request) =>
-          Effect.succeed(HttpClientResponse.fromWeb(request, new Response(makeRegistry(agent)))),
+          Effect.succeed(HttpClientResponse.fromWeb(request, new Response(makeRegistry(current)))),
         ),
       ),
     );
@@ -807,6 +919,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("honors an exact Windows PATH override when launching a global package", () => {
     const agent = makeAgent({
       uvx: { package: "fast-agent-acp==0.10.1", args: ["--acp"] },
@@ -860,6 +973,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("installs and reuses a registry binary in the managed cache", () => {
     const binaryBytes = new TextEncoder().encode("#!/bin/sh\necho example\n");
     const agent = makeAgent({
@@ -917,6 +1032,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("gives Antigravity a T3-owned temp directory that is removed with the process", () => {
     const agent = {
       ...makeAgent({ binary: { "linux-x86_64": { archive: archiveUrl, cmd: "./agy" } } }),
@@ -1000,6 +1116,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("keeps a prepared binary ready after the registry advances its version", () => {
     const makeBinaryAgent = (version: string) => ({
       ...makeAgent({
@@ -1216,6 +1334,7 @@ describe("AcpRegistrySupport", () => {
       ),
       Effect.provideService(HostProcess.Platform, "linux"),
       Effect.provideService(HostProcess.Architecture, "x64"),
+      Effect.provideService(HostProcess.LinuxLibc, "gnu"),
     );
   });
 
@@ -1281,6 +1400,7 @@ describe("AcpRegistrySupport", () => {
         ),
         Effect.provideService(HostProcess.Platform, "linux"),
         Effect.provideService(HostProcess.Architecture, "x64"),
+        Effect.provideService(HostProcess.LinuxLibc, "gnu"),
       );
     },
   );
@@ -1358,6 +1478,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("searches reuse an index fetched in the last five minutes", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
     let requests = 0;
@@ -1528,6 +1649,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("discards registry agents with blank names or unsafe versions", () => {
     const distribution = {
       binary: {
@@ -1596,6 +1719,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("rejects package syntax for the wrong runner", () => {
     const invalidAgents = [
       { ...makeAgent({ npx: { package: "example-agent==1.2.3" } }), id: "bad-npx" },
@@ -1640,6 +1764,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("verifies declared SHA-256 before installing a binary", () => {
     const agent = makeAgent({
       binary: {
@@ -1721,6 +1847,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect(
     "installs the registry's current version when a cached index pins a removed build",
     () => {
@@ -1775,6 +1902,8 @@ describe("AcpRegistrySupport", () => {
     },
   );
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("rejects unsafe command paths before downloading an archive", () => {
     const agent = makeAgent({
       binary: {
@@ -1812,6 +1941,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("inspects from disk without waiting for a registry refresh", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
     let requests = 0;
@@ -1892,6 +2022,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("uses the effective provider environment for inspection and resolution", () => {
     const agent = makeAgent({ npx: { package: "@example/acp@1.2.3" } });
     return Effect.gen(function* () {
@@ -1932,6 +2064,7 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("requires a regular executable file in the managed binary cache", () => {
     const agent = makeAgent({
       binary: {
@@ -1980,10 +2113,10 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect.each([
-    { name: "legacy registry", source: undefined, agentId: "example-agent", referenced: true },
     { name: "registry", source: "registry", agentId: "example-agent", referenced: true },
-    { name: "padded registry", source: "registry", agentId: " example-agent ", referenced: true },
     { name: "local command", source: "local", agentId: "example-agent", referenced: false },
   ] as const)(
     "checks $name references before uninstalling only managed binaries",
@@ -2048,6 +2181,7 @@ describe("AcpRegistrySupport", () => {
     },
   );
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("keeps managed package installs when removing the same agent's binaries", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
@@ -2175,6 +2309,8 @@ describe("AcpRegistrySupport", () => {
     });
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("resolves an installed agent while another agent's download is still running", () => {
     const slowArchiveUrl = "https://registry.test/slow-agent.bin";
     const agent = makeAgent({
@@ -2245,6 +2381,7 @@ describe("AcpRegistrySupport", () => {
     });
   });
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
   it.effect("reserves a prepared binary until a configured instance inspects it", () => {
     const agent = makeAgent({
       binary: {
@@ -2293,6 +2430,8 @@ describe("AcpRegistrySupport", () => {
     );
   });
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
   it.effect("refreshes stale disk indexes with max-age, offline backoff, and invalidation", () => {
     const v1 = makeAgent({ npx: { package: "example-agent@1.0.0" } });
     const v2 = {
@@ -2483,6 +2622,48 @@ describe("acpRegistryManagedBinaryDirectories", () => {
         architecture: "x64",
       });
       expect(missing).toEqual([]);
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(
+      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provideService(HostProcess.LinuxLibc, "gnu"),
+    ),
   );
+});
+
+describe("on a Windows host", () => {
+  // Node's report walks worker threads and can corrupt the heap on Windows (nodejs/node#67133).
+  it.effect("never builds a Node diagnostic report to detect Linux libc", () => {
+    const getReport = vi.spyOn(process.report, "getReport");
+    return Effect.gen(function* () {
+      const cacheDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      yield* AcpRegistrySupport.makeAcpRegistryCatalog({
+        cacheDir,
+        toolsDir: `${cacheDir}/tools`,
+        registryUrl,
+      });
+      yield* AcpRegistrySupport.acpRegistryManagedBinaryDirectories({
+        cacheDir,
+        toolsDir: `${cacheDir}/tools`,
+        platform: "win32",
+        architecture: "x64",
+      });
+      expect(getReport).not.toHaveBeenCalled();
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          TestProviderHost.layer().pipe(
+            Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+          ),
+          Layer.succeed(HostProcess.Platform, "win32"),
+          Layer.succeed(HostProcess.Architecture, "x64"),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make(() => Effect.die("no network")),
+          ),
+        ),
+      ),
+      Effect.ensuring(Effect.sync(() => getReport.mockRestore())),
+    );
+  });
 });

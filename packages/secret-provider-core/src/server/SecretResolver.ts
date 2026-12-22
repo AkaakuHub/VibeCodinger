@@ -104,6 +104,7 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     readOptions,
   ) {
     const fresh = readOptions?.fresh === true;
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
     const providers = yield* options.secretProviders;
     const plans = references.map((reference) => planFor(providers, reference));
     let now = yield* Clock.currentTimeMillis;
@@ -116,6 +117,23 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     return yield* semaphore.withPermits(1)(
       Effect.gen(function* () {
         now = yield* Clock.currentTimeMillis;
+=======
+    const isMissingFor =
+      (plans: ReadonlyArray<ReadablePlan | undefined>) =>
+      (reference: SecretReference, index: number) => {
+        const plan = plans[index];
+        return plan !== undefined && (fresh || !isCached(reference, plan));
+      };
+    const initialProviders = yield* options.secretProviders;
+    const initialPlans = references.map((reference) => planFor(initialProviders, reference));
+    if (!references.some(isMissingFor(initialPlans))) return answer(references, initialPlans);
+
+    return yield* semaphore.withPermits(1)(
+      Effect.gen(function* () {
+        const providers = yield* options.secretProviders;
+        const plans = references.map((reference) => planFor(providers, reference));
+        const isMissing = isMissingFor(plans);
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
         const wanted = new Map<
           string,
           {

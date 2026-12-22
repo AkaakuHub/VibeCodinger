@@ -1,16 +1,12 @@
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 import type { MarkdownExtensions } from "~/markdown/wordsHast";
-import {
-  resolveWorkEntryToolPresentation,
-  toolGroupAction,
-} from "@vibecodinger/client-runtime/work-log/presentation";
 import { splitsSurrogatePair } from "@vibecodinger/shared/assistantCitations";
-import { isJavaScriptReplTool } from "@vibecodinger/shared/toolActivity";
+import { markdownProseDirection, type TextDirection } from "~/textDirection";
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
-import { m, type MessageResolver } from "../../i18n/messages";
-import { type TimelineWorkEntry, type TimelineRow } from "./timelineRowContext";
-import { type WorkEntryIconName } from "./TimelineToolActivityIcon";
+import type { MessageResolver } from "../../i18n/messages";
+import { type TimelineWorkEntry } from "./timelineRowContext";
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 export function toolGroupSummaryIconName(
   kind: Extract<TimelineRow, { kind: "work-toggle" }>["summaryKind"],
 ): WorkEntryIconName {
@@ -80,6 +76,12 @@ export function workToneIcon(tone: TimelineWorkEntry["tone"]): {
     iconName: "zap",
     className: "text-foreground/92",
   };
+=======
+export function workToneIconClassName(tone: TimelineWorkEntry["tone"]): string {
+  if (tone === "thinking") return "text-icon-muted";
+  if (tone === "info") return "text-muted-foreground";
+  return "text-foreground/92";
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 }
 
 export function workEntryRawCommand(
@@ -97,7 +99,7 @@ export function buildToolCallExpandedBody(
   workspaceRoot: string | undefined,
   visibleLabel: string,
   viewedImagePath: string | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   const blocks: string[] = [];
   const seen = new Set<string>([visibleLabel.trim()]);
@@ -117,7 +119,10 @@ export function buildToolCallExpandedBody(
           ? workEntry.toolData.input
           : undefined;
     if (input !== undefined) {
-      addBlock(resolve(msg("Tool input\n{input}", { input: JSON.stringify(input, null, 2) })));
+      addBlock(
+        resolve(msg`Tool input
+${{ input: JSON.stringify(input, null, 2) }}`),
+      );
     }
   }
   const command = workEntry.command?.trim();
@@ -151,6 +156,7 @@ export function buildToolCallExpandedBody(
   return blocks.length > 0 ? blocks.join("\n\n") : null;
 }
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconName {
   if (workEntry.structuredPayload?.type === "notification") {
     if (workEntry.structuredPayload.outcome === "failed") return "circle-alert";
@@ -203,11 +209,13 @@ export function workEntryIconName(workEntry: TimelineWorkEntry): WorkEntryIconNa
   return workToneIcon(workEntry.tone).iconName;
 }
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 // Look past the visible label so long destinations and inline delimiters can close.
 // This is bounded lookahead, not document-wide Markdown parity: a closing delimiter
 // or reference definition beyond this prefix remains unresolved by the parser.
-export const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
-export const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
+const THOUGHT_PREVIEW_SOURCE_MAX_LENGTH = 8_192;
+const THOUGHT_PREVIEW_MAX_LENGTH = 2_048;
 
 export function sliceThoughtPreviewSource(text: string): string {
   return text.slice(
@@ -218,14 +226,26 @@ export function sliceThoughtPreviewSource(text: string): string {
   );
 }
 
+/** Reads only what the preview shows, so link targets and text cut from it cannot turn it around. */
+export function thoughtPreviewDirection(source: string): TextDirection | undefined {
+  const shown = source.replace(/(?<=\])\([^()`\n]*\)/g, "").slice(0, THOUGHT_PREVIEW_MAX_LENGTH);
+  return markdownProseDirection(shown, { flatten: true });
+}
+
 const thoughtPreviews = new Map<string, MarkdownExtensions>();
 
-/** Compact reasoning keeps formulas while flattening other Markdown into label text. */
-export function thoughtPreviewMarkdown(fallback: string): MarkdownExtensions {
-  let extensions = thoughtPreviews.get(fallback);
+/**
+ * Compact reasoning keeps formulas while flattening other Markdown into label text.
+ * Already-flattened text passes "text", so a `<Button>` from its code spans still shows.
+ */
+export function thoughtPreviewMarkdown(fallback: string, html?: "text"): MarkdownExtensions {
+  const key = `${html ?? ""}:${fallback}`;
+  let extensions = thoughtPreviews.get(key);
   if (!extensions) {
-    extensions = { preview: { fallback, maxLength: THOUGHT_PREVIEW_MAX_LENGTH } };
-    thoughtPreviews.set(fallback, extensions);
+    extensions = {
+      preview: { fallback, maxLength: THOUGHT_PREVIEW_MAX_LENGTH, ...(html && { html }) },
+    };
+    thoughtPreviews.set(key, extensions);
   }
   return extensions;
 }

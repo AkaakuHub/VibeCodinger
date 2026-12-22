@@ -1,11 +1,8 @@
-import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type EnvironmentId,
-} from "@vibecodinger/contracts";
+import { assetImageCacheKey } from "@vibecodinger/client-runtime/state/asset-image-cache-key";
+import type { AssetResource, EnvironmentId } from "@vibecodinger/contracts";
 import type { ImageSource } from "expo-image";
 
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 /**
  * Signed URLs change on each mint and reconnect, so a URL-keyed cache misses every time.
  * Content that cannot change caches under its identity, and host files under the revision the
@@ -42,6 +39,8 @@ export function assetImageCacheKey(
   }
 }
 
+=======
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 export function assetImageSource(
   environmentId: EnvironmentId,
   resource: AssetResource,

@@ -1,8 +1,13 @@
+<<<<<<< bad6389c02cd65e66a65d0e906b61a4306cb4c48
 import {
   type OrchestrationV2UserInputQuestion,
   TrimmedNonEmptyString,
 } from "@vibecodinger/contracts";
 import type { AcpAdapterV2Flavor } from "@vibecodinger/provider-acp/server/adapter";
+=======
+import { type OrchestrationV2UserInputQuestion, TrimmedNonEmptyString } from "@vibecodinger/contracts";
+import type { AcpAdapterFlavor } from "@vibecodinger/provider-acp/server/adapter";
+>>>>>>> 9cf869c40b1331173b1d6064860685f455bb76c3
 import * as Schema from "effect/Schema";
 
 const isForm = Schema.is(
@@ -26,9 +31,9 @@ const isCompanion = Schema.is(
 );
 
 /** OMP askDialog pairs qN choices with qN__other and puts the question in title. */
-export const extractOmpElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
-> = (request) => {
+export const extractOmpElicitationForm: NonNullable<AcpAdapterFlavor["extractElicitationForm"]> = (
+  request,
+) => {
   if (request.mode !== "form" || !isForm(request.requestedSchema)) return undefined;
   const { properties } = request.requestedSchema;
   const questions: OrchestrationV2UserInputQuestion[] = [];
@@ -57,6 +62,7 @@ export const extractOmpElicitationForm: NonNullable<
       const content: Record<string, string> = {};
       for (const question of questions) {
         const answer = Object.hasOwn(answers, question.id) ? answers[question.id] : undefined;
+        if (answer === undefined) continue;
         if (typeof answer !== "string" || !answer.trim()) return { action: "cancel" };
         if (question.options.some((option) => option.value === answer))
           content[question.id] = answer;
