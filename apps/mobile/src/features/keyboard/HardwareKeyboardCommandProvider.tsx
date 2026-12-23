@@ -16,24 +16,29 @@ import {
 } from "react";
 
 import { copyThreadReference } from "../../lib/copyThreadReference";
-import { m } from "../../i18n/messages";
+
 import {
   firstWorkspaceDetailOpen,
   workspaceHasColumns,
 } from "../layout/workspace/workspace-selection-store";
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import { VibeCodingerKeyboardCommands } from "../../native/VibeCodingerKeyboardCommands";
 import { useThreadShell } from "../../state/entities";
+=======
+import { T3KeyboardCommands } from "../../native/T3KeyboardCommands";
+import { useQuietThreadShell } from "../../state/entities";
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 import type { GitActionProgress } from "../../state/use-vcs-action-state";
 import { GitActionProgressOverlay } from "../threads/GitActionProgressOverlay";
 import { CommandPalette } from "./CommandPalette";
 import {
   dispatchHardwareKeyboardCommand,
-  getHardwareKeyboardCommandRegistrationVersion,
   getRegisteredHardwareKeyboardCommands,
   parseActiveThreadPath,
   subscribeToHardwareKeyboardCommandRegistrations,
   type HardwareKeyboardCommand,
 } from "./hardwareKeyboardCommands";
+import { threadJumpHints } from "./threadKeyboardShortcuts";
 import { selectWorkspaceDetail } from "../layout/workspace/workspace-detail-selection";
 
 const EMPTY_COPY_FEEDBACK: GitActionProgress = {
@@ -59,7 +64,8 @@ export function HardwareKeyboardCommandProvider({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
   const activeThreadRef = useMemo(() => parseActiveThreadPath(pathname), [pathname]);
-  const activeThread = useThreadShell(activeThreadRef);
+  // Quiet, so a streaming thread does not rebuild the copy target, `onCommand` and the palette.
+  const activeThread = useQuietThreadShell(activeThreadRef);
   const copyTarget = useMemo(
     () =>
       activeThreadRef === null
@@ -105,13 +111,13 @@ export function HardwareKeyboardCommandProvider({
     },
     [],
   );
-  const registrationVersion = useSyncExternalStore(
+  const registeredCommands = useSyncExternalStore(
     subscribeToHardwareKeyboardCommandRegistrations,
-    getHardwareKeyboardCommandRegistrationVersion,
-    getHardwareKeyboardCommandRegistrationVersion,
+    getRegisteredHardwareKeyboardCommands,
+    getRegisteredHardwareKeyboardCommands,
   );
   const enabledCommands = useMemo(() => {
-    const commands = new Set<HardwareKeyboardCommand>(getRegisteredHardwareKeyboardCommands());
+    const commands = new Set<HardwareKeyboardCommand>(registeredCommands);
     commands.add("newTask");
     commands.add("commandPalette");
     if (pathname !== "/" && !pathname.startsWith("/threads/")) {
@@ -122,16 +128,20 @@ export function HardwareKeyboardCommandProvider({
     if (pathname !== "/" || navigation.canGoBack()) commands.add("back");
     if (activeThreadRef !== null) {
       commands.add("files");
+      commands.add("agents");
       commands.add("terminal");
       commands.add("review");
       if (pathname.split("/")[4] !== "terminal") commands.add("copyThreadReference");
     }
     return [...commands];
-    // oxlint-disable-next-line react/memo-dependencies -- registrationVersion invalidates the snapshot of the external keyboard-command registry.
-  }, [activeThreadRef, pathname, registrationVersion, navigation]);
+  }, [activeThreadRef, pathname, registeredCommands, navigation]);
 
   const onCommand = useCallback(
     (command: HardwareKeyboardCommand) => {
+      if (command === "threadJumpHold" || command === "threadJumpRelease") {
+        threadJumpHints.setModifierHeld(command === "threadJumpHold");
+        return;
+      }
       if (command === "commandPalette") {
         setPaletteOpen(true);
         return;
@@ -153,7 +163,7 @@ export function HardwareKeyboardCommandProvider({
               : {
                   phase: "error",
                   label: copyTarget.failureTitle,
-                  description: m(msg("Try again.")),
+                  description: messages(msg("Try again.")),
                 },
           );
         });
@@ -181,6 +191,9 @@ export function HardwareKeyboardCommandProvider({
       if (command === "files" && !/\/files(?:\/|$)/.test(pathname)) {
         navigation.navigate("ThreadFiles", thread);
       }
+      if (command === "agents") {
+        navigation.navigate("ThreadAgents", thread);
+      }
       if (command === "terminal" && !/\/terminal(?:\/|$)/.test(pathname)) {
         navigation.navigate("ThreadTerminal", thread);
       }
@@ -188,7 +201,7 @@ export function HardwareKeyboardCommandProvider({
         navigation.navigate("ThreadReview", thread);
       }
     },
-    [copyTarget, navigation, pathname, showCopyFeedback],
+    [messages, copyTarget, navigation, pathname, showCopyFeedback],
   );
 
   const palette = useMemo(

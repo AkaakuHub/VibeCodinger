@@ -9,9 +9,37 @@ import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClien
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 
 import * as Dpop from "../cloud/dpop";
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import * as DpopSigner from "../cloud/dpopSigner";
 
 const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
+=======
+import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
+import {
+  relayTracingConsent,
+  resolveCloudPublicConfig,
+  resolveRelayTracingConfig,
+} from "../cloud/publicConfig";
+import * as ClientTracer from "../observability/clientTracer";
+
+function configuredRelayUrl(): string {
+  return resolveCloudPublicConfig().relayUrl ?? "http://relay.invalid";
+}
+
+const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
+const layerRelayTracing = RelayTracing.layer(
+  resolveRelayTracingConfig(),
+  {
+    serviceName: "t3code-web",
+    serviceVersion: import.meta.env.APP_VERSION,
+    runtime: "browser",
+    serviceInstanceId: ClientTracer.serviceInstanceId,
+    client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
+  },
+  { consent: relayTracingConsent },
+).pipe(Layer.provide(layerHttpClient));
+
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 type RuntimeLayerSource =
   | typeof layerHttpClient
   | typeof Dpop.layer

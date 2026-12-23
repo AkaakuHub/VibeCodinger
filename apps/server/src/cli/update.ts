@@ -18,17 +18,18 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { Argument, Command, Flag, GlobalFlag, Prompt } from "effect/cli";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import {
   ensurePinnedRuntimeInstalled,
-  findPosixLauncher,
+  findPosixLaunchers,
   generatedWindowsShimTarget,
   launcherOwnsVersionsDir,
   isUnpublishedRelease,
   pinnedRuntimePaths,
+  PinnedRuntimeInstallError,
   PinnedRuntimePreflightBlockedError,
   pinnedRuntimeVersionsDir,
   prunePinnedRuntimes,
@@ -41,7 +42,6 @@ import {
   compareExactServiceVersions,
   decodeServiceUnit,
   isExactServiceVersion,
-  SERVICE_LAUNCHER_PROTOCOL,
 } from "../cloud/serviceProtocol.ts";
 import { runStagedServicePreflight } from "../cloud/servicePreflight.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
@@ -49,6 +49,7 @@ import { managedUpdateMirror, managedUpdateRefusal } from "../policy/managedUpda
 import * as ProcessRunner from "../processRunner.ts";
 import { isProcessAlive, readPersistedServerRuntimeState } from "../serverRuntimeState.ts";
 import { projectLocationFlags, resolveCliAuthConfig } from "./config.ts";
+import { hostShellWord } from "./invocation.ts";
 import { createUpdateProgress } from "./updateProgress.ts";
 import * as CliService from "./service.ts";
 
@@ -72,14 +73,49 @@ const decodeReleaseIndex = Schema.decodeUnknownEffect(Schema.fromJsonString(Rele
 const RELEASE_INDEX_TIMEOUT = Duration.seconds(30);
 const RELEASE_INDEX_MAX_PAGES = 10;
 
+const isPinnedRuntimeInstallError = Schema.is(PinnedRuntimeInstallError);
+
+const resolveGithubToken = (
+  explicitToken: string | undefined,
+  environment: Readonly<Record<string, string | undefined>>,
+): string | undefined =>
+  explicitToken?.trim() ||
+  environment.GH_TOKEN?.trim() ||
+  environment.GITHUB_TOKEN?.trim() ||
+  undefined;
+
+const buildAuthenticatedUpdateCommand = (input: {
+  readonly requestedVersion?: string | undefined;
+  readonly channel?: CliReleaseChannel | undefined;
+  readonly allowDowngrade?: boolean;
+  readonly assumeYes?: boolean;
+}): string => {
+  const parts = ["t3", "update"];
+  if (input.requestedVersion !== undefined) {
+    parts.push(input.requestedVersion);
+  } else if (input.channel !== undefined) {
+    parts.push("--channel", input.channel);
+  }
+  if (input.allowDowngrade) parts.push("--allow-downgrade");
+  if (input.assumeYes) parts.push("--yes");
+  parts.push("--github-token", "$(gh auth token)");
+  return parts.join(" ");
+};
+
 export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(function* (
   channel: CliReleaseChannel,
+  explicitGithubToken?: string | undefined,
+  retryCommand?: string | undefined,
 ) {
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* HostProcess.Environment;
-  const githubToken = environment.GH_TOKEN?.trim() || environment.GITHUB_TOKEN?.trim() || undefined;
-  for (let page = 1; page <= RELEASE_INDEX_MAX_PAGES; page += 1) {
-    const request = HttpClientRequest.get(cliReleaseIndexPageUrl(page)).pipe(
+  const githubToken = resolveGithubToken(explicitGithubToken, environment);
+  // GitHub includes every asset and release note. Try a short first page for frequent
+  // background checks, then restart at page one at full size to avoid skipping releases.
+  const recentCount = channel === "nightly" ? 5 : 20;
+  for (let page = channel === "preview" ? 1 : 0; page <= RELEASE_INDEX_MAX_PAGES; page += 1) {
+    const url = page === 0 ? cliReleaseIndexPageUrl(1, recentCount) : cliReleaseIndexPageUrl(page);
+    const request = HttpClientRequest.get(url).pipe(
       HttpClientRequest.setHeader("Accept", "application/vnd.github+json"),
     );
     const authenticatedRequest =
@@ -89,9 +125,26 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
     const body = yield* httpClient.execute(authenticatedRequest).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.text),
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       Effect.mapError(
         () => new CliUpdateError({ reason: "Could not list vibecodinger releases." }),
       ),
+=======
+      Effect.mapError((error) => {
+        const status =
+          HttpClientError.isHttpClientError(error) && error.reason._tag === "StatusCodeError"
+            ? error.reason.response.status
+            : undefined;
+        if (githubToken !== undefined && (status === 401 || status === 403)) {
+          return new CliUpdateError({
+            reason:
+              "GitHub rejected the provided token while listing t3 releases. Check `--github-token` (or GH_TOKEN / GITHUB_TOKEN).",
+            cause: error,
+          });
+        }
+        return new CliUpdateError({ reason: "Could not list t3 releases.", cause: error });
+      }),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       Effect.timeoutOrElse({
         duration: RELEASE_INDEX_TIMEOUT,
         orElse: () =>
@@ -100,13 +153,29 @@ export const resolveNewestVersion = Effect.fn("cli.update.resolve_newest")(funct
     );
     const releases = yield* decodeReleaseIndex(body).pipe(
       Effect.mapError(
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
         () =>
           new CliUpdateError({ reason: "The vibecodinger release index had an unexpected shape." }),
+=======
+        (cause) =>
+          new CliUpdateError({ reason: "The t3 release index had an unexpected shape.", cause }),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       ),
     );
-    const version = newestCliReleaseVersion(releases, channel);
+    const version = newestCliReleaseVersion(releases, channel, {
+      includeDrafts: channel === "preview" && githubToken !== undefined,
+    });
     if (version !== undefined) return version;
     if (releases.length === 0) break;
+  }
+  if (channel === "preview") {
+    const command = retryCommand ?? buildAuthenticatedUpdateCommand({ channel: "preview" });
+    return yield* new CliUpdateError({
+      reason:
+        githubToken === undefined
+          ? `No published preview release was found. If it's behind auth, run \`${command}\`.`
+          : "No preview release was found. Make sure your GitHub token has access to pingdotgg/t3code.",
+    });
   }
   return yield* new CliUpdateError({ reason: `No published ${channel} release was found.` });
 });
@@ -141,12 +210,11 @@ export const resolveMirrorVersion = Effect.fn("cli.update.resolve_mirror")(funct
       orElse: () => Effect.fail(unreadable),
     }),
   );
-  const version = /^version:\s*["']?([^"'\s]+)/m.exec(body)?.[1];
-  if (
-    version === undefined ||
-    !isExactServiceVersion(version) ||
-    cliReleaseChannelOf(version) !== channel
-  ) {
+  const { fromYaml } = yield* Effect.promise(() => import("@vibecodinger/shared/schemaYaml"));
+  const { version } = yield* Schema.decodeEffect(
+    fromYaml(Schema.Struct({ version: Schema.String })),
+  )(body).pipe(Effect.mapError(() => unreadable));
+  if (!isExactServiceVersion(version) || cliReleaseChannelOf(version) !== channel) {
     return yield* unreadable;
   }
   return version;
@@ -167,18 +235,23 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
   const platform = yield* HostProcess.Platform;
   if (input.launchedAs === undefined) return Option.none<string>();
   const versionsDir = pinnedRuntimeVersionsDir(path, input.baseDir);
-  const ownsTarget = (candidate: string) => launcherOwnsVersionsDir(path, versionsDir, candidate);
   const remember = (launcher: string) =>
     recordPinnedRuntimeLauncher({ baseDir: input.baseDir, launcher }).pipe(
       Effect.mapError(
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
         () =>
           new CliUpdateError({
             reason: `Could not record the vibecodinger launcher at ${launcher}.`,
           }),
+=======
+        (cause) =>
+          new CliUpdateError({ reason: `Could not record the t3 launcher at ${launcher}.`, cause }),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       ),
     );
 
   if (platform === "win32") {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
     const shimPath = yield* findWindowsShim(input.launchedAs, versionsDir);
     if (shimPath === undefined) return Option.none<string>();
     const current = yield* fs.readFileString(shimPath).pipe(Effect.option);
@@ -213,10 +286,65 @@ export const repointLauncher = Effect.fn("cli.update.repoint_launcher")(function
     ),
   );
   return Option.some(launcher);
+=======
+    // A shim written through the physical home still belongs to a home named through a junction.
+    const realVersionsDir = yield* fs
+      .realPath(versionsDir)
+      .pipe(Effect.orElseSucceed(() => versionsDir));
+    // So does a shim written through a junction to this home.
+    const ownsTarget = (candidate: string) =>
+      launcherOwnsVersionsDir(path, versionsDir, candidate) ||
+      launcherOwnsVersionsDir(path, realVersionsDir, candidate)
+        ? Effect.succeed(true)
+        : fs.realPath(candidate).pipe(
+            Effect.map((real) => launcherOwnsVersionsDir(path, realVersionsDir, real)),
+            Effect.orElseSucceed(() => false),
+          );
+    const repointed: Array<string> = [];
+    for (const shimPath of yield* findWindowsShims(input.launchedAs, versionsDir)) {
+      const current = yield* fs.readFileString(shimPath).pipe(Effect.option);
+      // Only a shim exactly as written; an edited one is the user's own wrapper.
+      const quoted = Option.isSome(current) ? generatedWindowsShimTarget(current.value) : undefined;
+      if (quoted === undefined || !(yield* ownsTarget(quoted))) continue;
+      yield* remember(shimPath);
+      yield* fs.writeFileString(shimPath, `@echo off\r\n"${input.targetEntryPath}" %*`).pipe(
+        Effect.mapError(
+          (cause) =>
+            new CliUpdateError({
+              reason: `Could not rewrite the t3 launcher at ${shimPath}.`,
+              cause,
+            }),
+        ),
+      );
+      repointed.push(shimPath);
+    }
+    return Option.fromNullishOr(repointed[0]);
+  }
+
+  // argv0 names the runtime, not the script that ran it, so repoint every one that runs it.
+  const launchers = yield* findPosixLaunchers({ launchedAs: input.launchedAs, versionsDir });
+  for (const launcher of launchers) {
+    yield* remember(launcher);
+    yield* writePosixLauncher({
+      launcher,
+      executable: input.targetEntryPath,
+      exclusive: false,
+    }).pipe(
+      Effect.mapError(
+        (cause) =>
+          new CliUpdateError({
+            reason: `Could not repoint the t3 launcher at ${launcher}.`,
+            cause,
+          }),
+      ),
+    );
+  }
+  return Option.fromNullishOr(launchers[0]);
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 });
 
-/** Windows executables see their own path, so locate the installer shim by matching its target. */
-export const findWindowsShim = Effect.fn("cli.update.find_windows_shim")(function* (
+/** Windows executables see their own path, so locate the installer shims by matching their target. */
+const findWindowsShims = Effect.fn("cli.update.find_windows_shims")(function* (
   executablePath: string,
   versionsDir?: string,
 ) {
@@ -247,7 +375,11 @@ export const findWindowsShim = Effect.fn("cli.update.find_windows_shim")(functio
       }
     }
   }
+  const shims: Array<string> = [];
+  const seen = new Set<string>();
   for (const { shimPath, parseTarget } of candidates) {
+    const key = path.resolve(shimPath).toLowerCase();
+    if (seen.has(key)) continue;
     const contents = yield* fs.readFileString(shimPath).pipe(Effect.option);
     if (Option.isNone(contents)) continue;
     const target = parseTarget(contents.value);
@@ -255,11 +387,16 @@ export const findWindowsShim = Effect.fn("cli.update.find_windows_shim")(functio
       target !== undefined &&
       path.resolve(target).toLowerCase() === path.resolve(executablePath).toLowerCase()
     ) {
-      return shimPath;
+      seen.add(key);
+      shims.push(shimPath);
     }
   }
-  return undefined;
+  return shims;
 });
+
+/** The first of {@link findWindowsShims}: the shim a user most likely ran. */
+export const findWindowsShim = (executablePath: string, versionsDir?: string) =>
+  findWindowsShims(executablePath, versionsDir).pipe(Effect.map((shims) => shims[0]));
 
 const updateFlags = {
   ...projectLocationFlags,
@@ -279,6 +416,12 @@ const updateFlags = {
       "Restart the background service without asking. Required to restart it from a script, where there is no prompt.",
     ),
     Flag.withDefault(false),
+  ),
+  githubToken: Flag.String("github-token").pipe(
+    Flag.withDescription(
+      "GitHub token for listing and downloading unlisted preview releases. Defaults to GH_TOKEN or GITHUB_TOKEN.",
+    ),
+    Flag.optional,
   ),
 };
 
@@ -309,14 +452,10 @@ export const updateCommand = Command.make("update", {
         requestedVersion: Option.getOrUndefined(flags.version),
         allowDowngrade: flags.allowDowngrade,
         assumeYes: flags.yes,
+        githubToken: Option.getOrUndefined(flags.githubToken),
       }).pipe(
         Effect.provide(
-          Layer.mergeAll(
-            CliService.layer(config),
-            ProcessRunner.layer,
-            FetchHttpClient.layer,
-            ManagedPolicy.layer,
-          ),
+          Layer.mergeAll(CliService.layer(config), ProcessRunner.layer, ManagedPolicy.layer),
         ),
       );
     }),
@@ -375,6 +514,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   readonly requestedVersion: string | undefined;
   readonly allowDowngrade: boolean;
   readonly assumeYes: boolean;
+  readonly githubToken?: string | undefined;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -386,6 +526,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   const service = yield* BootService.BootService;
   const policy = yield* ManagedPolicy.ManagedPolicy;
   const mirror = managedUpdateMirror(policy.document);
+  const githubToken = resolveGithubToken(input.githubToken, environment);
 
   const currentVersion = packageJson.version;
   const channel = input.channel ?? cliReleaseChannelOf(currentVersion);
@@ -401,13 +542,19 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       reason: `'${input.requestedVersion}' is not an exact vibecodinger version.`,
     });
   }
+  const retryCommand = buildAuthenticatedUpdateCommand({
+    requestedVersion: input.requestedVersion,
+    channel: input.channel,
+    allowDowngrade: input.allowDowngrade,
+    assumeYes: input.assumeYes,
+  });
   const progress = createUpdateProgress();
   progress.status("Checking for updates...");
   const targetVersion = yield* (
     input.requestedVersion !== undefined
       ? Effect.succeed(input.requestedVersion)
       : mirror === undefined
-        ? resolveNewestVersion(channel)
+        ? resolveNewestVersion(channel, githubToken, retryCommand)
         : resolveMirrorVersion(mirror, channel)
   ).pipe(Effect.ensuring(Effect.sync(progress.finish)));
   const targetChannel = cliReleaseChannelOf(targetVersion);
@@ -511,6 +658,8 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     }
   }
 
+  const releaseBaseUrl =
+    mirror?.feedUrl ?? (environment[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined);
   const runtime = yield* ensurePinnedRuntimeInstalled({
     onProgress: progress.report,
     baseDir: input.baseDir,
@@ -521,7 +670,8 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     httpClient,
     platform,
     arch,
-    releaseBaseUrl: mirror?.feedUrl ?? (environment[CLI_RELEASE_BASE_URL_ENV]?.trim() || undefined),
+    releaseBaseUrl,
+    githubToken: releaseBaseUrl === undefined ? githubToken : undefined,
     requirePublishedRelease: mirror !== undefined,
     validate: (runtime) =>
       runStagedServicePreflight({
@@ -529,12 +679,6 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
         runtime,
         targetVersion,
         databasePath: input.databasePath,
-        // The target then runs under its own launcher, so only its database check matters. Older
-        // builds may predate protocol 4; every stable release since 0.0.43 accepts 3.
-        launcherProtocol:
-          compareExactServiceVersions(targetVersion, currentVersion) < 0
-            ? 3
-            : SERVICE_LAUNCHER_PROTOCOL,
       }).pipe(
         Effect.catchTags({
           PinnedRuntimeInstallError: (error) =>
@@ -554,6 +698,7 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
       PinnedRuntimePreflightBlockedError: (error) =>
         Effect.fail(new CliUpdateError({ reason: error.reason })),
     }),
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
     Effect.catchIf(isUnpublishedRelease, () =>
       Effect.fail(
         new CliUpdateError({
@@ -563,7 +708,45 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
               : `${mirror.organization}'s update mirror has no vibecodinger@${targetVersion} for this machine.`,
         }),
       ),
+=======
+    Effect.catchIf(
+      (error): error is PinnedRuntimeInstallError =>
+        isPinnedRuntimeInstallError(error) &&
+        releaseBaseUrl === undefined &&
+        githubToken !== undefined &&
+        error.downloadHost === "api.github.com" &&
+        (error.httpStatus === 401 || error.httpStatus === 403),
+      (error) =>
+        Effect.fail(
+          new CliUpdateError({
+            reason:
+              "GitHub rejected the provided token while downloading t3. Check `--github-token` (or GH_TOKEN / GITHUB_TOKEN).",
+            cause: error,
+          }),
+        ),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     ),
+    Effect.catchIf(isUnpublishedRelease, () => {
+      if (mirror !== undefined) {
+        return Effect.fail(
+          new CliUpdateError({
+            reason: `${mirror.organization}'s update mirror has no t3@${targetVersion} for this machine.`,
+          }),
+        );
+      }
+      if (githubToken === undefined) {
+        return Effect.fail(
+          new CliUpdateError({
+            reason: `No release archive was found for t3@${targetVersion}. If it's behind auth, run \`${retryCommand}\`.`,
+          }),
+        );
+      }
+      return Effect.fail(
+        new CliUpdateError({
+          reason: `No release archive was found for t3@${targetVersion}. Make sure the release exists and your GitHub token has access to pingdotgg/t3code.`,
+        }),
+      );
+    }),
   );
 
   const launchedAs = (yield* HostProcess.IsExecutable) ? yield* resolveLauncherPath : undefined;
@@ -619,7 +802,10 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
   if (Option.isSome(repointed)) {
     yield* Console.log("  Run vibecodinger to get started.\n");
   } else {
-    yield* Console.log(`  Run ${runtime.entryPath}\n`);
+    // Command Prompt and PowerShell share no quoted form, so Windows keeps the bare path.
+    const entry =
+      platform === "win32" ? runtime.entryPath : hostShellWord(platform, runtime.entryPath);
+    yield* Console.log(`  Run ${entry}\n`);
   }
   if (servicePlan?.handedOff === true) {
     yield* Console.log(
@@ -640,9 +826,17 @@ export const runUpdate = Effect.fn("cli.update.run")(function* (input: {
     yield* Console.log(
       `  Background service still running ${running}. Run \`vibecodinger service restart\` when you are ready to switch it to ${targetVersion}.`,
     );
+  } else if (status.installed && status.installedBaseDir === undefined) {
+    yield* Console.log(
+      `  A background service definition was found, but its T3 home could not be determined, so it was left unchanged. Check ${status.unitPath}.`,
+    );
   } else if (status.installed && !servesThisHome) {
     yield* Console.log(
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       `  The background service serves ${status.installedBaseDir ?? "another VibeCodinger data directory"} and was left unchanged.`,
+=======
+      `  The background service serves ${status.installedBaseDir} and was left unchanged.`,
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     );
   }
   if (foreground !== undefined) {

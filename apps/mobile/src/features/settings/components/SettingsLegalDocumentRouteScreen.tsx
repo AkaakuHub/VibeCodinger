@@ -33,11 +33,11 @@ export function SettingsLegalDocumentRouteScreen({
   const headerOptions = (
     <SheetHeader
       title={documentName}
-      accessibilityLabel={gt("Close legal document")}
+      accessibilityLabel={gt`Close legal document`}
       onClose={() => navigation.goBack()}
       actions={[
         {
-          accessibilityLabel: gt("Open legal documents in external browser"),
+          accessibilityLabel: gt`Open legal documents in external browser`,
           icon: "safari",
           onPress: () => void tryOpenExternalUrl(safeExternalUrl),
         },
@@ -61,8 +61,13 @@ export function SettingsLegalDocumentRouteScreen({
             weight="regular"
           />
           <View className="items-center gap-2">
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
             <Text className="text-center font-vc-bold text-lg text-foreground">
               {gt("Couldn't load the {document}", { document: documentName.toLowerCase() })}
+=======
+            <Text className="text-center font-t3-bold text-lg text-foreground">
+              {gt`Couldn't load the ${{ document: documentName.toLowerCase() }}`}
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
             </Text>
             <Text selectable className="text-center text-sm leading-normal text-foreground-muted">
               {loadError}
@@ -70,7 +75,7 @@ export function SettingsLegalDocumentRouteScreen({
           </View>
           <View className="w-full max-w-[320px] gap-2">
             <Button
-              label={gt("Try Again")}
+              label={gt`Try Again`}
               tone="contrast"
               fullWidth
               onPress={() => {
@@ -100,6 +105,7 @@ export function SettingsLegalDocumentRouteScreen({
       <WebView
         key={reloadKey}
         source={{ uri: documentUrl }}
+        contentInsetAdjustmentBehavior="automatic"
         originWhitelist={["http://*", "https://*", "mailto:*"]}
         cacheEnabled={false}
         cacheMode="LOAD_NO_CACHE"
@@ -133,14 +139,12 @@ export function SettingsLegalDocumentRouteScreen({
         }}
         onError={(event) => {
           setLoadProgress(0);
-          setLoadError(event.nativeEvent.description || gt("The page could not be loaded."));
+          setLoadError(event.nativeEvent.description || gt`The page could not be loaded.`);
         }}
         onHttpError={(event) => {
           if (!isLegalDocumentUrl(event.nativeEvent.url)) return;
           setLoadProgress(0);
-          setLoadError(
-            gt("The server returned status {status}.", { status: event.nativeEvent.statusCode }),
-          );
+          setLoadError(gt`The server returned status ${{ status: event.nativeEvent.statusCode }}.`);
         }}
         renderLoading={() => (
           <View className="absolute inset-0 items-center justify-center bg-sheet">

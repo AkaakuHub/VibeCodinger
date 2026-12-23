@@ -39,11 +39,15 @@ const handlers = {
         .pipe(Effect.mapError(unavailable));
     }),
   ),
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   vc_worktree_handoff: McpToolAccess.actsAsCaller((input) =>
+=======
+  t3_worktree_handoff: McpToolAccess.actsAsCaller((input, activeRunId) =>
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* WorktreeMcpService.WorktreeMcpService;
-      return yield* service.handoff(scope, input);
+      return yield* service.handoff(scope, input, activeRunId);
     }),
   ),
   vc_worktree_status: McpToolAccess.readsAsCaller(() =>

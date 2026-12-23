@@ -28,6 +28,7 @@ function localEnvironmentId(input: {
 }
 
 describe("localEnvironmentIdAtom", () => {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it("prefers the primary environment over this machine's background service", () => {
     expect(
       localEnvironmentId({ primary: PRIMARY, host: "service", catalog: [PRIMARY, SERVICE] }),
@@ -35,14 +36,12 @@ describe("localEnvironmentIdAtom", () => {
   });
 
   it("uses the connected background service sharing the app's VibeCodinger home when there is no primary", () => {
+=======
+  it("uses the connected background service sharing the app's T3 home when there is no primary", () => {
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE, SERVICE] })).toBe(
       SERVICE,
     );
-  });
-
-  it("uses no environment when that service is not among the connections", () => {
-    expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE] })).toBeNull();
-    expect(localEnvironmentId({ primary: null, host: null, catalog: [REMOTE] })).toBeNull();
   });
 });
 

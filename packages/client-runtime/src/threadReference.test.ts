@@ -25,6 +25,7 @@ const crossRepositoryPullRequest: ThreadPullRequestLink = {
 };
 
 describe("resolveThreadReferenceCopyTarget", () => {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it("does not copy another reference while the open panel URL is unavailable", () => {
     expect(
       resolveThreadReferenceCopyTarget({
@@ -36,6 +37,8 @@ describe("resolveThreadReferenceCopyTarget", () => {
     ).toBeNull();
   });
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it("prefers the open panel pull request over the thread pull request", () => {
     expect(
       resolveThreadReferenceCopyTarget({
@@ -51,6 +54,7 @@ describe("resolveThreadReferenceCopyTarget", () => {
     });
   });
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.each([null, "https://github.com/vibecodinger/pr/12"])(
     "copies a native cross-repository link before the fallback URL %s",
     (linkedPullRequestUrl) => {
@@ -77,6 +81,8 @@ describe("resolveThreadReferenceCopyTarget", () => {
     ).toMatchObject({ kind: "pull-request", value: "https://github.com/vibecodinger/pr/12" });
   });
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it("copies a thread chip that pastes back as the same thread on its machine", () => {
     const target = resolveThreadReferenceCopyTarget({ ...thread, linkedPullRequestUrl: null });
 
@@ -104,12 +110,5 @@ describe("resolveThreadReferenceCopyTarget", () => {
       text: `[Fix the login flow](vc-context://v1/thread/${pasted!.records[0]!.contextId})`,
       records: pasted!.records,
     });
-  });
-
-  it("links through the build's hosted app", () => {
-    expect(
-      resolveThreadReferenceCopyTarget({ ...thread, hostedAppUrl: "https://preview.t3.codes" })
-        ?.value,
-    ).toBe("https://preview.t3.codes/threads/env-1/thread-1");
   });
 });

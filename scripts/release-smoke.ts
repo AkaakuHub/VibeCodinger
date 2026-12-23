@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- copies the repo to a temp dir and runs release commands with execFileSync
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -18,17 +18,36 @@ const workspaceFiles = [
   "apps/desktop/package.json",
   "apps/web/package.json",
   "apps/mobile/package.json",
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   "apps/mobile/modules/vibecodinger-highlights/package.json",
   "apps/mobile/modules/vibecodinger-source-text/package.json",
   "apps/mobile/modules/vibecodinger-review-diff/package.json",
   "apps/mobile/modules/vibecodinger-terminal/package.json",
+=======
+  "apps/mobile/modules/t3-highlights/package.json",
+  "apps/mobile/modules/t3-source-text/package.json",
+  "apps/mobile/modules/t3-review-diff/package.json",
+  "apps/mobile/modules/t3-terminal/package.json",
+  "apps/mobile-nitro/package.json",
+  "apps/mobile-nitro/Modules/T3Clerk/package.json",
+  "apps/mobile-nitro/Modules/T3Highlights/package.json",
+  "apps/mobile-nitro/Modules/T3Markdown/package.json",
+  "apps/mobile-nitro/Modules/T3Platform/package.json",
+  "apps/mobile-nitro/Modules/T3ReviewDiff/package.json",
+  "apps/mobile-nitro/Modules/T3Terminal/package.json",
+  "apps/mobile-nitro/Modules/T3UIKit/package.json",
+  "apps/mobile-nitro/Modules/T3Voice/package.json",
+  "apps/docs/package.json",
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   "apps/marketing/package.json",
   "oxlint-plugin-vibecodinger/package.json",
+  "packages/audio-cpp/package.json",
   "packages/client-runtime/package.json",
   "packages/contracts/package.json",
   "packages/shared/package.json",
   "packages/ssh/package.json",
   "packages/tailscale/package.json",
+  "packages/terminal-ghostty/package.json",
   "packages/provider-core/package.json",
   "packages/provider-testing/package.json",
   "packages/provider-pi/package.json",
@@ -36,10 +55,10 @@ const workspaceFiles = [
   "packages/provider-acp-registry/package.json",
   "packages/provider-cursor/package.json",
   "packages/provider-fx/package.json",
-  "packages/provider-grok/package.json",
   "packages/provider-kiro/package.json",
   "packages/provider-muse/package.json",
   "packages/provider-opencode/package.json",
+  "packages/issue-tracker-jira/package.json",
   "packages/issue-tracker-linear/package.json",
   "packages/secret-provider-core/package.json",
   "packages/secret-provider-definitions/package.json",

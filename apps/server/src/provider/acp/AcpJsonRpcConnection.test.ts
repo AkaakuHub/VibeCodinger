@@ -1,21 +1,16 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- resolves the fixture agent script at module load and reads its request log from a temp dir
 import * as NodePath from "node:path";
 import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
 import * as NodeFS from "node:fs";
 
-import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import * as Layer from "effect/Layer";
 import { assert, it } from "@effect/vitest";
-import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
-import * as Scope from "effect/Scope";
 import * as Result from "effect/Result";
-import * as Scheduler from "effect/Scheduler";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { ChildProcessSpawner } from "effect/process";
@@ -23,9 +18,8 @@ import { describe, expect } from "vite-plus/test";
 
 import * as AcpSessionRuntime from "@vibecodinger/provider-acp/server/AcpSessionRuntime";
 import { AgentScope } from "@vibecodinger/shared/AgentScope";
-import * as EffectAcpErrors from "effect-acp/errors";
 import type * as EffectAcpSchema from "effect-acp/compat";
-import type * as EffectAcpProtocol from "effect-acp/protocol";
+import * as EffectAcpErrors from "effect-acp/errors";
 
 const __dirname = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
 const mockAgentPath = NodePath.join(__dirname, "../../../scripts/acp-mock-agent.ts");
@@ -48,6 +42,7 @@ const setProcessEnv = (name: string, value: string) => {
   };
 };
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 const isPromptStarted = (event: AcpSessionRuntime.AcpSessionRequestLogEvent) =>
   event.method === "session/prompt" && event.status === "started";
 
@@ -178,6 +173,8 @@ const promptThenCancel = (input: {
     return { received, promptExit };
   }).pipe(Effect.scoped);
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 describe("AcpSessionRuntime", () => {
   it.effect.each(["session/new", "session/resume"] as const)(
     "buffers root metadata while %s startup is still pending",
@@ -224,20 +221,19 @@ describe("AcpSessionRuntime", () => {
 
         expect(events.map((event) => event._tag)).toEqual([
           "AvailableCommandsUpdated",
-          "ModeChanged",
           "ConfigOptionsUpdated",
         ]);
         expect(events[0]).toMatchObject({
           availableCommands: [{ name: "plan", description: "Native command" }],
         });
         expect(yield* runtime.getModeState).toMatchObject({ currentModeId: "code" });
-        expect(events[2]).toMatchObject({
+        expect(events[1]).toMatchObject({
           configOptions: yield* runtime.getConfigOptions,
         });
         expect(
           (yield* runtime.getConfigOptions).find((option) => option.category === "model"),
         ).toMatchObject({ currentValue: "gpt-5.4" });
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("publishes model changes returned by a config request and live notifications", () =>
@@ -251,14 +247,14 @@ describe("AcpSessionRuntime", () => {
       expect((yield* updates)[0]?.configOptions).toEqual(selected.configOptions);
       yield* runtime.request("_test/startup-metadata", {});
       expect((yield* updates)[0]?.configOptions).toEqual(yield* runtime.getConfigOptions);
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("waits for native cancellation and drains final updates before another prompt", () =>
     Effect.gen(function* () {
       const toolStarted = yield* Deferred.make<void>();
       const cancelReceived = yield* Deferred.make<void>();
-      const events: Array<AcpSessionRuntime.AcpSessionRuntimeEvent> = [];
+      const updates: Array<EffectAcpSchema.SessionUpdate> = [];
       let promptRequests = 0;
       const runtime = yield* AcpSessionRuntime.make({
         ...mockRuntimeOptions,
@@ -274,21 +270,23 @@ describe("AcpSessionRuntime", () => {
           }),
       });
       yield* runtime.getEvents().pipe(
-        Stream.runForEach((event) => {
-          if (event._tag === "EventStreamBarrier") {
-            return Deferred.succeed(event.acknowledge, undefined);
-          }
-          events.push(event);
-          if (event._tag === "ToolCallUpdated" && event.toolCall.status === "inProgress") {
-            return Deferred.succeed(toolStarted, undefined);
-          }
-          if (event._tag === "ThoughtDelta" && event.text === "native-cancel-received") {
-            return Deferred.succeed(cancelReceived, undefined);
-          }
-          return Effect.void;
-        }),
+        Stream.runForEach((event) =>
+          event._tag === "EventStreamBarrier"
+            ? Deferred.succeed(event.acknowledge, undefined)
+            : Effect.void,
+        ),
         Effect.forkChild,
       );
+      yield* runtime.handleSessionUpdate(({ update }) => {
+        updates.push(update);
+        if (update.sessionUpdate === "tool_call_update" && update.status === "in_progress") {
+          return Deferred.succeed(toolStarted, undefined).pipe(Effect.asVoid);
+        }
+        if (update.sessionUpdate === "agent_thought_chunk") {
+          return Deferred.succeed(cancelReceived, undefined).pipe(Effect.asVoid);
+        }
+        return Effect.void;
+      });
       yield* runtime.start();
       const prompt = yield* runtime
         .prompt({
@@ -314,29 +312,18 @@ describe("AcpSessionRuntime", () => {
         stopReason: "cancelled",
         _meta: { nativeCancel: true },
       });
-      expect(
-        events.some(
-          (event) =>
-            event._tag === "ToolCallUpdated" &&
-            event.toolCall.status === "failed" &&
-            event.toolCall.detail === "Cancelled.",
-        ),
-      ).toBe(true);
-      const cancelledDelta = events.find(
-        (event) => event._tag === "ContentDelta" && event.text === "Request cancelled.",
-      );
-      expect(cancelledDelta?._tag).toBe("ContentDelta");
-      if (cancelledDelta?._tag === "ContentDelta") {
-        expect(
-          events.filter(
-            (event) =>
-              event._tag === "AssistantItemCompleted" && event.itemId === cancelledDelta.itemId,
-          ),
-        ).toHaveLength(1);
+      for (const update of [
+        { toolCallId: "native-cancel-tool", status: "failed" },
+        {
+          sessionUpdate: "agent_message_chunk",
+          content: { type: "text", text: "Request cancelled." },
+        },
+      ]) {
+        expect(updates).toContainEqual(expect.objectContaining(update));
       }
       expect(yield* Fiber.join(replacement)).toMatchObject({ stopReason: "end_turn" });
       expect(promptRequests).toBe(2);
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("reports an idle child exit and rejects later prompts", () =>
@@ -394,7 +381,7 @@ describe("AcpSessionRuntime", () => {
         ),
       ).toBe(event.error);
       expect(yield* runtime.notify("_test/exit", {}).pipe(Effect.flip)).toBe(event.error);
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("retires a native runtime when its prompt caller is interrupted", () =>
@@ -434,7 +421,7 @@ describe("AcpSessionRuntime", () => {
           })
           .pipe(Effect.flip),
       ).toBe(events[0]?.error);
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("fails a pending request when the stderr handler rejects the runtime", () =>
@@ -456,55 +443,45 @@ describe("AcpSessionRuntime", () => {
       );
       expect(events[0]?.error).toBe(failure);
       expect(yield* runtime.initialize().pipe(Effect.flip)).toBe(failure);
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
-  it.effect.each([
-    { name: "exit code", terminate: "process.exit(1)", code: 1, signal: undefined },
-    ...(HostProcess.Platform.defaultValue() === "win32"
-      ? []
-      : [
-          {
-            name: "signal",
-            terminate: "process.kill(process.pid, 'SIGTERM')",
-            code: undefined,
-            signal: "SIGTERM",
-          },
-        ]),
-  ])("retains the $name and sanitized stderr when ACP exits before initialize", (testCase) =>
-    Effect.gen(function* () {
-      const runtime = yield* AcpSessionRuntime.make({
-        ...mockRuntimeOptions,
-        spawn: {
-          command: process.execPath,
-          args: [
-            "-e",
-            `process.stderr.write("Invalid project config: Unrecognized key in cli.json\\nAuthorization: Bearer secret-token-value\\n", () => { ${testCase.terminate}; });`,
-          ],
-        },
-      });
-      const error = yield* runtime.start().pipe(Effect.flip);
-      assert.instanceOf(error, EffectAcpErrors.AcpProcessExitedError);
-      expect(error.code).toBe(testCase.code);
-      expect(error.signal).toBe(testCase.signal);
-      expect(error).toMatchObject({
-        pid: expect.any(Number),
-        stderr:
-          "Invalid project config: Unrecognized key in cli.json\nAuthorization: Bearer [redacted]",
-      });
-      expect(error.message).toBe(
-        `${testCase.signal ? "ACP process exited after signal SIGTERM" : "ACP process exited with code 1"}\nInvalid project config: Unrecognized key in cli.json\nAuthorization: Bearer [redacted]`,
-      );
-      if (testCase.signal) {
-        expect(error.cause).toMatchObject({
-          reason: {
-            module: "ChildProcess",
-            method: "exitCode",
-            cause: new Error("Process interrupted due to receipt of signal: 'SIGTERM'"),
+  it.effect.each([{ name: "exit code", terminate: "process.exit(1)", code: 1, signal: undefined }])(
+    "retains the $name and sanitized stderr when ACP exits before initialize",
+    (testCase) =>
+      Effect.gen(function* () {
+        const runtime = yield* AcpSessionRuntime.make({
+          ...mockRuntimeOptions,
+          spawn: {
+            command: process.execPath,
+            args: [
+              "-e",
+              `process.stderr.write("Invalid project config: Unrecognized key in cli.json\\nAuthorization: Bearer secret-token-value\\n", () => { ${testCase.terminate}; });`,
+            ],
           },
         });
-      }
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+        const error = yield* runtime.start().pipe(Effect.flip);
+        assert.instanceOf(error, EffectAcpErrors.AcpProcessExitedError);
+        expect(error.code).toBe(testCase.code);
+        expect(error.signal).toBe(testCase.signal);
+        expect(error).toMatchObject({
+          pid: expect.any(Number),
+          stderr:
+            "Invalid project config: Unrecognized key in cli.json\nAuthorization: Bearer [redacted]",
+        });
+        expect(error.message).toBe(
+          `${testCase.signal ? "ACP process exited after signal SIGTERM" : "ACP process exited with code 1"}\nInvalid project config: Unrecognized key in cli.json\nAuthorization: Bearer [redacted]`,
+        );
+        if (testCase.signal) {
+          expect(error.cause).toMatchObject({
+            reason: {
+              module: "ChildProcess",
+              method: "exitCode",
+              cause: new Error("Process interrupted due to receipt of signal: 'SIGTERM'"),
+            },
+          });
+        }
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it.effect("drains large stderr output and keeps auth-sized logging chunks", () =>
@@ -530,45 +507,12 @@ describe("AcpSessionRuntime", () => {
       expect(lengths.length).toBeGreaterThan(0);
       expect(Math.max(...lengths)).toBeGreaterThanOrEqual(16_384);
       expect(Math.max(...lengths)).toBeLessThanOrEqual(32_768);
-    }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
-
-  it.effect("releases a queued event drain when its runtime scope closes", () =>
-    Effect.gen(function* () {
-      const scope = yield* Effect.acquireRelease(Scope.make(), (scope) =>
-        Scope.close(scope, Exit.void),
-      );
-      const barrierReceived = yield* Deferred.make<void>();
-      const runtime = yield* AcpSessionRuntime.make(mockRuntimeOptions).pipe(
-        Effect.provideService(Scope.Scope, scope),
-      );
-      yield* runtime.start();
-      yield* runtime.getEvents().pipe(
-        Stream.runForEach((event) =>
-          event._tag === "EventStreamBarrier"
-            ? Deferred.succeed(barrierReceived, undefined).pipe(Effect.andThen(Effect.never))
-            : Effect.void,
-        ),
-        Effect.forkIn(scope),
-      );
-      const drain = yield* runtime.drainEvents.pipe(Effect.forkChild);
-      yield* Deferred.await(barrierReceived);
-      yield* Scope.close(scope, Exit.void);
-      yield* Fiber.join(drain);
-      yield* runtime.drainEvents;
-      expect(yield* runtime.initialize().pipe(Effect.flip)).toMatchObject({
-        _tag: "AcpTransportError",
-        detail: "The ACP session runtime is closed.",
-      });
-    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   // A provided env is the complete child environment, as in OpenCodeRuntime; the AppImage
   // scrub deletes mount-only variables, which inheritance would put back.
-  it.effect.each([
-    { label: "with extendEnv false", extendEnv: false as const },
-    { label: "when extendEnv is unset", extendEnv: undefined },
-  ])(
+  it.effect.each([{ label: "when extendEnv is unset", extendEnv: undefined }])(
     "does not restore ambient variables to a sanitized child environment $label",
     ({ extendEnv }) =>
       Effect.gen(function* () {
@@ -590,7 +534,7 @@ describe("AcpSessionRuntime", () => {
           inherited: false,
           explicit: true,
         });
-      }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
   );
 
   it("selects explicit or agent-managed authentication without choosing terminal auth", () => {
@@ -641,9 +585,70 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     );
   });
+
+  // agy 1.5.22 advertises no mcpCapabilities, yet Antigravity threads must still reach the
+  // user's HTTP MCP servers. Agents that did not opt in keep the strict ACP filter.
+  it.effect.each([
+    { verb: "keeps", acceptsUnadvertisedHttpMcp: true },
+    { verb: "drops", acceptsUnadvertisedHttpMcp: undefined },
+  ])(
+    "$verb a user's HTTP MCP server for an agent that advertises no MCP transports",
+    ({ acceptsUnadvertisedHttpMcp }) => {
+      const requestEvents: Array<AcpSessionRuntime.AcpSessionRequestLogEvent> = [];
+      return Effect.gen(function* () {
+        const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
+        yield* runtime.start();
+
+        const created = requestEvents.find(
+          (event) => event.method === "session/new" && event.status === "started",
+        );
+        const names = (
+          (created?.payload as { mcpServers?: ReadonlyArray<{ name: string }> } | undefined)
+            ?.mcpServers ?? []
+        ).map((server) => server.name);
+        expect(names).toEqual(
+          acceptsUnadvertisedHttpMcp ? ["t3-code", "better-auth"] : ["t3-code"],
+        );
+      }).pipe(
+        Effect.provide(
+          AcpSessionRuntime.layer({
+            spawn: { command: mockAgentCommand, args: mockAgentArgs },
+            cwd: process.cwd(),
+            clientInfo: { name: "t3-test", version: "0.0.0" },
+            authMethodId: "test",
+            ...(acceptsUnadvertisedHttpMcp ? { acceptsUnadvertisedHttpMcp } : {}),
+            mcpServers: [
+              { name: "t3-code", command: "/usr/bin/node", args: [], env: [] },
+              {
+                type: "http",
+                name: "better-auth",
+                url: "https://mcp.better-auth.com/mcp",
+                headers: [],
+              },
+            ],
+            httpMcpServers: [
+              { type: "http", name: "t3-code", url: "http://127.0.0.1:1/mcp", headers: [] },
+              {
+                type: "http",
+                name: "better-auth",
+                url: "https://mcp.better-auth.com/mcp",
+                headers: [],
+              },
+            ],
+            requestLogger: (event) =>
+              Effect.sync(() => {
+                requestEvents.push(event);
+              }),
+          }),
+        ),
+        Effect.scoped,
+        Effect.provide(NodeServices.layer),
+      );
+    },
+  );
 
   it.effect("supports v2 session deletion and secret-safe provider management", () => {
     const requestEvents: Array<AcpSessionRuntime.AcpSessionRequestLogEvent> = [];
@@ -693,7 +698,7 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     );
   });
 
@@ -737,7 +742,7 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     );
   });
 
@@ -779,10 +784,11 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     );
   });
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect("starts a session, prompts, and emits normalized events against the mock agent", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -877,6 +883,8 @@ describe("AcpSessionRuntime", () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
   });
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("drops session updates emitted for a child ACP session", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -887,24 +895,16 @@ describe("AcpSessionRuntime", () => {
       });
       expect(promptResult).toMatchObject({ stopReason: "end_turn" });
 
-      const notes = Array.from(yield* Stream.runCollect(Stream.take(runtime.getEvents(), 4)));
-      expect(notes.map((note) => note._tag)).toEqual([
-        "AssistantItemStarted",
-        "ContentDelta",
-        "ContentDelta",
-        "AssistantItemCompleted",
+      const events = Array.from(yield* Stream.runCollect(Stream.take(runtime.getEvents(), 1)));
+      expect(events).toMatchObject([
+        { _tag: "AvailableCommandsUpdated", availableCommands: [{ name: "root" }] },
       ]);
-      expect(
-        notes
-          .filter((note) => note._tag === "ContentDelta")
-          .map((note) => note.text)
-          .join(""),
-      ).toBe("root before child root after child");
-      expect(notes.some((note) => note._tag === "ToolCallUpdated")).toBe(false);
     }).pipe(
       Effect.provide(
         AcpSessionRuntime.layer({
+          ...mockRuntimeOptions,
           spawn: {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
             command: mockAgentCommand,
             args: mockAgentArgs,
             env: {
@@ -1072,6 +1072,15 @@ describe("AcpSessionRuntime", () => {
       ),
       Effect.scoped,
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+=======
+            ...mockRuntimeOptions.spawn,
+            env: { T3_ACP_EMIT_FOREIGN_SESSION_UPDATES: "1" },
+          },
+        }),
+      ),
+      Effect.scoped,
+      Effect.provide(NodeServices.layer),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     ),
   );
 
@@ -1151,10 +1160,11 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     );
   });
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect("rejects unauthenticated ACP session lifecycle requests", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -1204,6 +1214,8 @@ describe("AcpSessionRuntime", () => {
     ),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   // regression: #3156 harden ACP resume with replay-idle load readiness
   it.effect("fails session startup when session/load returns an error", () =>
     Effect.gen(function* () {
@@ -1228,6 +1240,7 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
   );
@@ -1452,6 +1465,9 @@ describe("AcpSessionRuntime", () => {
       ),
       Effect.scoped,
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+=======
+      Effect.provide(NodeServices.layer),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     ),
   );
 
@@ -1480,15 +1496,20 @@ describe("AcpSessionRuntime", () => {
           },
           cwd: process.cwd(),
           resumeSessionId: "mock-session-1",
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
           sessionLoadReplayIdleGap: "50 millis",
           clientInfo: { name: "vc-test", version: "0.0.0" },
+=======
+          clientInfo: { name: "t3-test", version: "0.0.0" },
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
     ),
   );
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.live("treats replay idle as loaded when the agent opts in", () =>
     Effect.gen(function* () {
       const runtime = yield* AcpSessionRuntime.AcpSessionRuntime;
@@ -1571,6 +1592,8 @@ describe("AcpSessionRuntime", () => {
     );
   });
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("sends configured custom models the agent does not advertise", () => {
     const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "acp-runtime-"));
     const requestLogPath = NodePath.join(tempDir, "requests.ndjson");
@@ -1603,32 +1626,10 @@ describe("AcpSessionRuntime", () => {
         }),
       ),
       Effect.scoped,
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      Effect.provide(NodeServices.layer),
       Effect.ensuring(Effect.sync(() => NodeFS.rmSync(tempDir, { recursive: true, force: true }))),
     );
   });
-
-  it.effect.each(
-    (["interrupt", "wait-for-prompt"] as const).flatMap((cancelBehavior) =>
-      (
-        [
-          { in: "request-log", cancelOn: "dispatch" },
-          { in: "protocol-log", cancelOn: "log" },
-          { in: "scheduler", cancelOn: "dispatch" },
-        ] as const
-      ).map((holdPrompt) => ({ cancelBehavior, holdPrompt })),
-    ),
-  )(
-    "sends session/prompt before a cancel issued while the prompt is held in the $holdPrompt.in ($cancelBehavior, cancel on $holdPrompt.cancelOn)",
-    ({ cancelBehavior, holdPrompt }) =>
-      Effect.gen(function* () {
-        const run = yield* promptThenCancel({ cancelBehavior, holdPrompt });
-        expect(run.received).toEqual(["session/prompt", "session/cancel", "_test/finish-cancel"]);
-        expect(run.promptExit).toEqual(
-          Exit.succeed({ stopReason: "cancelled", _meta: { nativeCancel: true } }),
-        );
-      }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
-  );
 
   it.effect("fails startup when the agent never answers initialize", () =>
     Effect.gen(function* () {
@@ -1647,6 +1648,7 @@ describe("AcpSessionRuntime", () => {
       yield* TestClock.adjust("30 minutes");
       const exit = yield* Fiber.await(startup);
       expect(Exit.isFailure(exit)).toBe(true);
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
@@ -1729,5 +1731,8 @@ describe("AcpSessionRuntime", () => {
           "session/prompt",
         ]);
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+=======
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   );
 });

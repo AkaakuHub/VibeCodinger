@@ -3,15 +3,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { type EasDeviceHostConfig, SecretProviderId, ThreadId } from "@vibecodinger/contracts";
 import * as SecretResolver from "@vibecodinger/secret-provider-core/server/SecretResolver";
-import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Exit from "effect/Exit";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Path from "effect/Path";
 import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
@@ -19,6 +14,7 @@ import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as DeviceService from "./DeviceService.ts";
+import { AGENT_DEVICE_VERSION } from "./DeviceToolchain.ts";
 import * as EasDeviceHost from "./EasDeviceHost.ts";
 
 const APP_ID = "d763fcb8-d37c-41ea-a773-b54a0ab4a454";
@@ -35,32 +31,10 @@ const config = (overrides: Partial<EasDeviceHostConfig> = {}): EasDeviceHostConf
   ...overrides,
 });
 
-interface Gate {
-  readonly requested: Deferred.Deferred<void>;
-  readonly release: Deferred.Deferred<void>;
-}
-const makeGate = Effect.all({
-  requested: Deferred.make<void>(),
-  release: Deferred.make<void>(),
-});
-
 /** Expo's API and one session's preview host, recording what was asked of them. */
 const fakeExpo = (
   options: {
-    readonly status?: () => string;
-    readonly failCreate?: boolean;
-    /** Expo answers the create with GraphQL errors: a refusal. */
-    readonly rejectCreate?: boolean;
     readonly failStop?: () => boolean;
-    readonly failList?: () => boolean;
-    readonly active?: ReadonlyArray<{ id: string; status: string; name: string }>;
-    readonly previewGate?: Gate;
-    readonly createGate?: Gate;
-    /** Holds the first session read it answers with a gate. */
-    readonly sessionGate?: () => Gate | undefined;
-    readonly activeIncludesCreated?: boolean;
-    readonly failPreview?: boolean;
-    readonly omitCreatedFromActive?: boolean;
     /** The session's agent-device daemon answers with a server error. */
     readonly failAgent?: () => boolean;
   } = {},
@@ -70,22 +44,12 @@ const fakeExpo = (
   let created = 0;
   let createdName = "";
   const previews: string[] = [];
-  let previewFails = options.failPreview ?? false;
-  let createFails = options.failCreate ?? false;
-  let sessionGated = false;
   const http = HttpClient.make((request) =>
-    Effect.gen(function* () {
+    Effect.sync(() => {
       const url = new URL(request.url);
       if (url.origin === "https://preview.test") {
         previews.push(`${url.pathname}${url.search}`);
         expect(request.headers.authorization).toBe("Bearer preview-token");
-        if (options.previewGate) {
-          yield* Deferred.succeed(options.previewGate.requested, undefined);
-          yield* Deferred.await(options.previewGate.release);
-        }
-        if (previewFails) {
-          return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
-        }
         if (url.pathname.endsWith("/api/screenshot")) {
           return HttpClientResponse.fromWeb(request, new Response(Uint8Array.of(137, 80, 78, 71)));
         }
@@ -122,32 +86,16 @@ const fakeExpo = (
       calls.push({ operation, variables: body.variables });
       if (operation === "VibeCodingerCreateEasSimulatorSession") {
         createdName = body.variables.input?.name ?? "";
-        if (options.createGate) {
-          yield* Deferred.succeed(options.createGate.requested, undefined);
-          yield* Deferred.await(options.createGate.release);
-        }
-        if (createFails)
-          return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
-        if (options.rejectCreate)
-          return HttpClientResponse.fromWeb(
-            request,
-            Response.json({
-              errors: [
-                {
-                  message: "Device run sessions are not enabled for this account.",
-                  extensions: { errorType: "USER" },
-                },
-              ],
-              data: null,
-            }),
-          );
       }
       if (operation === "VibeCodingerStopEasSimulatorSession" && options.failStop?.()) {
         return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
       }
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       if (operation === "VibeCodingerActiveEasSimulatorSessions" && options.failList?.()) {
         return HttpClientResponse.fromWeb(request, new Response("bad gateway", { status: 502 }));
       }
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       // The account's feature gate is off, as for an Expo admin whom the create still admits.
       if (body.query.includes("accountFeatureGates")) {
         return HttpClientResponse.fromWeb(
@@ -166,6 +114,7 @@ const fakeExpo = (
           }),
         );
       }
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       const sessionGate =
         operation === "VibeCodingerEasSimulatorSession" ? options.sessionGate?.() : undefined;
       if (sessionGate && !sessionGated) {
@@ -173,6 +122,8 @@ const fakeExpo = (
         yield* Deferred.succeed(sessionGate.requested, undefined);
         yield* Deferred.await(sessionGate.release);
       }
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       const data =
         operation === "VibeCodingerCreateEasSimulatorSession"
           ? { deviceRunSession: { createDeviceRunSession: { id: `session-${++created}` } } }
@@ -182,9 +133,7 @@ const fakeExpo = (
                   byId: {
                     deviceRunSessionsPaginated: {
                       edges: [
-                        ...(options.omitCreatedFromActive
-                          ? []
-                          : [{ node: { id: "orphan", status: "NEW", name: createdName } }]),
+                        { node: { id: "orphan", status: "NEW", name: createdName } },
                         {
                           node: {
                             id: "someone-else",
@@ -192,18 +141,6 @@ const fakeExpo = (
                             name: "VibeCodinger · Expo Simulators · 000000",
                           },
                         },
-                        ...(options.active ?? []).map((node) => ({ node })),
-                        ...(options.activeIncludesCreated && created > 0
-                          ? [
-                              {
-                                node: {
-                                  id: `session-${created}`,
-                                  status: "STARTING",
-                                  name: createdName,
-                                },
-                              },
-                            ]
-                          : []),
                       ],
                     },
                   },
@@ -214,7 +151,7 @@ const fakeExpo = (
                   deviceRunSessions: {
                     byId: {
                       id: body.variables.id,
-                      status: options.status?.() ?? "IN_PROGRESS",
+                      status: "IN_PROGRESS",
                       remoteConfig: {
                         __typename: "AgentDeviceRunSessionRemoteConfig",
                         agentDeviceRemoteSessionUrl: "https://agent.test",
@@ -234,6 +171,7 @@ const fakeExpo = (
     }),
   );
   const named = (operation: string) => calls.filter((call) => call.operation === operation);
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   const stopped = () =>
     named("VibeCodingerStopEasSimulatorSession").map((call) => call.variables.id);
   const allowPreview = () => {
@@ -243,6 +181,10 @@ const fakeExpo = (
     createFails = false;
   };
   return { http, named, stopped, allowPreview, allowCreate, releases, previews };
+=======
+  const stopped = () => named("T3StopEasSimulatorSession").map((call) => call.variables.id);
+  return { http, named, stopped, releases, previews };
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 };
 
 const makeSecretResolver = (values: Record<string, string> = {}) =>
@@ -260,11 +202,15 @@ const layerWith = (secrets: Layer.Layer<SecretResolver.SecretResolver>) =>
     secrets,
   ).pipe(Layer.provideMerge(NodeServices.layer));
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 const layer = Layer.mergeAll(
   ProcessRunner.layer,
   ServerConfig.layerTest(process.cwd(), { prefix: "vibecodinger-eas-host-" }),
   makeSecretResolver(),
 ).pipe(Layer.provideMerge(NodeServices.layer));
+=======
+const layer = layerWith(makeSecretResolver());
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
 const makeHost = (
   expo: ReturnType<typeof fakeExpo>,
@@ -290,6 +236,7 @@ describe("Expo Simulators host", () => {
       ]);
 
       expect(yield* ready.devices.boot(catalog[0]!)).toBe("session-1");
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       expect(expo.named("VibeCodingerCreateEasSimulatorSession")[0]?.variables.input).toMatchObject(
         {
           appId: APP_ID,
@@ -299,6 +246,16 @@ describe("Expo Simulators host", () => {
           maxIdleTimeMinutes: 5,
         },
       );
+=======
+      expect(expo.named("T3CreateEasSimulatorSession")[0]?.variables.input).toMatchObject({
+        appId: APP_ID,
+        platform: "IOS",
+        type: "AGENT_DEVICE",
+        packageVersion: AGENT_DEVICE_VERSION,
+        maxRunTimeMinutes: 25,
+        maxIdleTimeMinutes: 5,
+      });
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       const listed = (yield* ready.devices.list).devices;
       expect(listed.find((device) => device.id === "session-1")?.booted).toBe(true);
       expect(yield* ready.devices.agentEndpoint!("session-1")).toEqual({
@@ -362,36 +319,6 @@ describe("Expo Simulators host", () => {
       expect(expo.named("VibeCodingerCreateEasSimulatorSession")).toHaveLength(0);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
-
-  it.effect("still stops its sessions when the secret becomes unreadable after they start", () => {
-    const readable = { value: true };
-    return Effect.gen(function* () {
-      const expo = fakeExpo();
-      const source = { provider: SecretProviderId.make("homelab"), reference: "expo#token" };
-      const scope = yield* Scope.make();
-      const host = yield* makeHost(expo, config({ accessToken: source }), scope);
-      const ready = yield* host.ensureReady(() => Effect.void);
-      const [catalogDevice] = (yield* ready.devices.list).devices;
-      expect(yield* ready.devices.boot(catalogDevice!)).toBe("session-1");
-
-      readable.value = false;
-      yield* ready.devices.shutdown({ ...catalogDevice!, id: "session-1" });
-      expect(expo.stopped()).toEqual(["session-1"]);
-      yield* Scope.close(scope, Exit.void);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        layerWith(
-          Layer.succeed(SecretResolver.SecretResolver, {
-            label: (provider) => Effect.succeed(provider),
-            read: (references) =>
-              Effect.succeed(references.map(() => (readable.value ? "expo-token" : undefined))),
-            invalidate: () => Effect.void,
-          }),
-        ),
-      ),
-    );
-  });
 
   it.effect("runs an Android session through serve-emu beside an iOS one", () =>
     Effect.gen(function* () {
@@ -493,6 +420,7 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect(
     "keeps a refused create's record for the reaper without counting it after a restart",
     () =>
@@ -600,6 +528,8 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("keeps a session it could not stop counted, listed, and retried", () =>
     Effect.gen(function* () {
       let stopFails = true;
@@ -622,6 +552,7 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect("lets go of a stopping session Expo has ended although its stop keeps failing", () =>
     Effect.gen(function* () {
       let status = "IN_PROGRESS";
@@ -694,6 +625,8 @@ describe("Expo Simulators host", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("releases each thread's agent session on close and keeps the session running", () =>
     Effect.gen(function* () {
       let agentFails = false;

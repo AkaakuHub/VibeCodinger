@@ -6,6 +6,7 @@ import {
 } from "@vibecodinger/contracts";
 import { parseVibeCodingerProjectFile } from "@vibecodinger/shared/vibeCodingerProjectFile";
 import { executeAtomQuery } from "@vibecodinger/client-runtime/state/runtime";
+import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 
 import {
@@ -29,6 +30,7 @@ function toVibeCodingerProjectFile(
   return parseVibeCodingerProjectFile(data.contents);
 }
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef:apps/web/src/lib/vibeCodingerProjectFileDefaults.ts
 export async function readVibeCodingerProjectFile(
   environmentId: EnvironmentId,
   workspaceRoot: string,
@@ -39,21 +41,55 @@ export async function readVibeCodingerProjectFile(
     { reportDefect: false, reportFailure: false },
   );
   return toVibeCodingerProjectFile(
+=======
+// Matches the destination read bound used when a draft changes project or machine.
+const REFRESH_WAIT_MS = 5_000;
+
+export async function readT3ProjectFile(
+  environmentId: EnvironmentId,
+  workspaceRoot: string,
+  signal?: AbortSignal,
+): Promise<T3ProjectFile | null> {
+  const query = getProjectFileQueryAtom(environmentId, workspaceRoot, T3_PROJECT_FILE_NAME);
+  const current = appAtomRegistry.get(query);
+  // A refresh that fails, or stalls on a reconnecting host, keeps the last file read.
+  const lastRead = Option.getOrNull(AsyncResult.value(current));
+  const refreshWait = AbortSignal.timeout(REFRESH_WAIT_MS);
+  const result = await executeAtomQuery(appAtomRegistry, query, {
+    // This read settles on a cached failure and unmounts before revalidate-on-mount can retry it.
+    refresh: AsyncResult.isFailure(current) && !current.waiting,
+    reportDefect: false,
+    reportFailure: false,
+    signal:
+      lastRead === null ? signal : AbortSignal.any(signal ? [signal, refreshWait] : [refreshWait]),
+  });
+  return toT3ProjectFile(
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f:apps/web/src/lib/t3ProjectFileDefaults.ts
     environmentId,
     workspaceRoot,
-    result._tag === "Success" ? result.value : null,
+    result._tag === "Success" ? result.value : lastRead,
   );
 }
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef:apps/web/src/lib/vibeCodingerProjectFileDefaults.ts
 /** The project's vibecodinger.json from an earlier read, or `undefined` when none has loaded yet. */
 export function peekVibeCodingerProjectFile(
+=======
+/** The project's settled t3.json, or `undefined` while none has loaded or a refresh is in flight. */
+export function peekT3ProjectFile(
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f:apps/web/src/lib/t3ProjectFileDefaults.ts
   environmentId: EnvironmentId,
   workspaceRoot: string,
 ): VibeCodingerProjectFile | null | undefined {
   const result = appAtomRegistry.get(
     getProjectFileQueryAtom(environmentId, workspaceRoot, VIBECODINGER_PROJECT_FILE_NAME),
   );
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef:apps/web/src/lib/vibeCodingerProjectFileDefaults.ts
   return AsyncResult.isSuccess(result)
     ? toVibeCodingerProjectFile(environmentId, workspaceRoot, result.value)
+=======
+  return AsyncResult.isSuccess(result) && !result.waiting
+    ? toT3ProjectFile(environmentId, workspaceRoot, result.value)
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f:apps/web/src/lib/t3ProjectFileDefaults.ts
     : undefined;
 }

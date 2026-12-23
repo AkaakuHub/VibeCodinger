@@ -1,12 +1,17 @@
 import type { OrchestrationV2Run, OrchestrationV2TurnItem } from "@vibecodinger/contracts";
 import * as DateTime from "effect/DateTime";
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import {
   FEEDBACK_TRACE_TURNS,
   type FeedbackTrace,
   resolveVibeCodingerToolName,
 } from "./FeedbackReport.ts";
 import { scrubFeedbackText } from "./scrubFeedback.ts";
+=======
+import { FEEDBACK_TRACE_TURNS, type FeedbackTrace, resolveT3ToolName } from "./FeedbackReport.ts";
+import { scrubFeedbackText } from "@vibecodinger/shared/telemetryScrub";
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
 const MAX_ENTRIES = 80;
 const MAX_TEXT_CHARS = 1_000;

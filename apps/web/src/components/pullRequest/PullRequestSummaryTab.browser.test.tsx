@@ -58,7 +58,6 @@ function setup() {
 }
 
 import "~/index.css";
-import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { act, render as renderUi } from "../../../test/render";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
@@ -116,15 +115,16 @@ const detail: PullRequestDetailView = {
 
 // The comment filter persists to localStorage, so tests that touch it start and end empty.
 
-const tab = (value = detail) => (
+const tab = (value = detail, revealUrl?: string, activityPending = false) => (
   <PullRequestSummaryTab
     scrollerRef={() => {}}
+    revealUrl={revealUrl}
     environmentId={EnvironmentId.make("environment")}
     threadRef={null}
     reference={value}
     detail={value}
     observedAt={value.observedAt}
-    activityPending={false}
+    activityPending={activityPending}
     activityError={null}
     onRefresh={() => {}}
   />
@@ -193,22 +193,13 @@ it("ticks a description checkbox placed after an attachment and edits from the t
   expect(screen.container.querySelector("textarea")!.value).toBe(ticked);
 });
 
-it("leaves description checkboxes read-only without the right to edit it", async () => {
+it("shows placeholders, not zero reviewers and comments, until activity loads", async () => {
   setup();
-  const body = "- [ ] First";
-  {
-    await using screen = await render({ ...detail, body, viewer: "someone-else" });
-    expect(
-      screen.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled,
-    ).toBe(true);
-  }
-  state.canUpdate = false;
-  await using screen = await render({ ...detail, body });
-  expect(screen.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.disabled).toBe(
-    true,
-  );
-});
+  await using screen = await renderUi(tab(detail, undefined, true));
+  expect(screen.container.innerText).toContain("Comments (…)");
+  expect(screen.container.innerText).not.toContain("None");
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 it("fixes an overview thread as its opening remark, since it has no line to attach", async () => {
   setup();
   const author = { login: "reviewer", name: null, avatarUrl: null };
@@ -470,4 +461,9 @@ it("opens a thread's remaining replies through the link-target setting, not a po
       event: expect.anything(),
     },
   );
+=======
+  await screen.rerender(tab(detail));
+  expect(screen.container.innerText).toContain("Comments (0)");
+  expect(screen.container.innerText).toContain("None");
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 });

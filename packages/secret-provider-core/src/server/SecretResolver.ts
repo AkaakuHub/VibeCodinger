@@ -104,6 +104,7 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     readOptions,
   ) {
     const fresh = readOptions?.fresh === true;
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
     const providers = yield* options.secretProviders;
     const plans = references.map((reference) => planFor(providers, reference));
     let now = yield* Clock.currentTimeMillis;
@@ -116,26 +117,41 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     return yield* semaphore.withPermits(1)(
       Effect.gen(function* () {
         now = yield* Clock.currentTimeMillis;
+=======
+    const isMissingFor =
+      (plans: ReadonlyArray<ReadablePlan | undefined>) =>
+      (reference: SecretReference, index: number) => {
+        const plan = plans[index];
+        return plan !== undefined && (fresh || !isCached(reference, plan));
+      };
+    const initialProviders = yield* options.secretProviders;
+    const initialPlans = references.map((reference) => planFor(initialProviders, reference));
+    if (!references.some(isMissingFor(initialPlans))) return answer(references, initialPlans);
+
+    return yield* semaphore.withPermits(1)(
+      Effect.gen(function* () {
+        const providers = yield* options.secretProviders;
+        const plans = references.map((reference) => planFor(providers, reference));
+        const isMissing = isMissingFor(plans);
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
         const wanted = new Map<
           string,
           {
             readonly plan: ReadablePlan;
-            readonly byReference: Map<string, Array<SecretReference>>;
+            readonly byReference: Map<string, SecretReference>;
           }
         >();
         references.forEach((reference, index) => {
           const plan = plans[index];
           if (plan === undefined || !isMissing(reference, index)) return;
           const group = wanted.get(reference.provider) ?? { plan, byReference: new Map() };
-          group.byReference.set(reference.reference, [
-            ...(group.byReference.get(reference.reference) ?? []),
-            reference,
-          ]);
+          group.byReference.set(reference.reference, reference);
           wanted.set(reference.provider, group);
         });
         const answered = new Map<string, string | undefined>();
         for (const { plan, byReference } of wanted.values()) {
           const values = yield* plan.driver.read(plan.config, [...byReference.keys()]);
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
           now = yield* Clock.currentTimeMillis;
           for (const [index, sameReference] of [...byReference.values()].entries()) {
             const value = values[index];
@@ -155,6 +171,14 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
                   Effect.forkIn(scope),
                 );
               }
+=======
+          [...byReference.values()].forEach((reference, index) => {
+            const value = values[index];
+            const readable = value !== undefined && value.trim() !== "";
+            answered.set(cacheKey(reference), value);
+            if (!fresh || readable || !isCached(reference, plan)) {
+              cache.set(cacheKey(reference), { config: plan.configKey, value });
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
             }
           }
         }

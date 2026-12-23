@@ -1,21 +1,40 @@
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import type {
   EnvironmentId,
   ManagedPolicySummary,
   ProviderDriverKind,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { EnvironmentId, ManagedPolicySummary, ProviderDriverKind } from "@vibecodinger/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
+import { mSource, msg } from "gt-react";
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
-import { useServerConfigs } from "./entities";
+import { serverEnvironment } from "./server";
 import { usePrimaryEnvironmentId } from "./environments";
+
+const EMPTY_MANAGED_POLICY_ATOM = Atom.make<ManagedPolicySummary | undefined>(undefined).pipe(
+  Atom.withLabel("web-managed-policy:empty"),
+);
+
+const managedPolicyAtomFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get): ManagedPolicySummary | undefined =>
+      get(serverEnvironment.configValueAtom(environmentId))?.managedPolicy,
+  ).pipe(Atom.withLabel(`web-managed-policy:${environmentId}`)),
+);
 
 /** The policy an environment's administrator applies, or undefined when it is unmanaged. */
 export function useManagedPolicy(
   environmentId: EnvironmentId | null | undefined,
 ): ManagedPolicySummary | undefined {
-  const serverConfigs = useServerConfigs();
-  return environmentId == null ? undefined : serverConfigs.get(environmentId)?.managedPolicy;
+  return useAtomValue(
+    environmentId == null ? EMPTY_MANAGED_POLICY_ATOM : managedPolicyAtomFamily(environmentId),
+  );
 }
 
 export function usePrimaryManagedPolicy(): ManagedPolicySummary | undefined {
@@ -37,6 +56,19 @@ export function firstManagedDenial(
   return undefined;
 }
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
+=======
+/** What usage-data notices say when the policy turns product analytics off. */
+export function managedTelemetryOffMessage(
+  policy: ManagedPolicySummary | undefined,
+  resolve: MessageResolver = mSource,
+): string | undefined {
+  return policy?.limits?.telemetry === false
+    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
+    : undefined;
+}
+
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 export interface ManagedInstanceLocks {
   /** Keys inside the instance's `config` users cannot change. */
   readonly configKeys: ReadonlySet<string>;
@@ -51,7 +83,7 @@ export interface ManagedInstanceLocks {
 export function managedInstanceLocks(
   policy: ManagedPolicySummary | undefined,
   driver: ProviderDriverKind,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ManagedInstanceLocks | undefined {
   const paths = policy?.limits?.providers?.lockedInstanceFields?.[driver];
   if (policy === undefined || paths === undefined || paths.length === 0) return undefined;
@@ -61,6 +93,6 @@ export function managedInstanceLocks(
     configKeys: fieldsUnder("config."),
     environmentNames: fieldsUnder("environment."),
     wholeEnvironment: paths.includes("environment"),
-    reason: resolve(msg("Managed by {organization}.", { organization: policy.organization })),
+    reason: resolve(msg`Managed by ${{ organization: policy.organization }}.`),
   };
 }

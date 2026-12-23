@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Serves a fake GitHub Release over real HTTP to the published launcher.
+// oxlint-disable effecttsgo/node-builtin-import -- Serves a fake GitHub Release over real HTTP to the published launcher.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
@@ -351,6 +351,15 @@ fs.readFileSync = (file, ...rest) => {
           [VERSION],
         );
 
+        // A surviving marker alone cannot make a missing executable runnable.
+        yield* fs.remove(path.join(staleOnlyDir, "t3"));
+        const repaired = yield* run(process.execPath, [launcher, "--version"], {
+          cwd: root,
+          env: { ...env, T3CODE_HOME: staleOnlyHome },
+        });
+        assert.equal(repaired.stdout.trim(), VERSION, repaired.stderr);
+        assert.equal(repaired.exitCode, 0);
+
         release.corruptChecksum();
         const corrupt = yield* run(process.execPath, [launcher, "--version"], {
           cwd: root,
@@ -364,6 +373,7 @@ fs.readFileSync = (file, ...rest) => {
         );
       }),
   );
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "does not publish an unusable release",
     () =>
@@ -505,4 +515,6 @@ console.log(process.pid, provider.pid);
         assert.notInclude(stdout, orphaned, "the runtime's provider outlived the launcher");
       }),
   );
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 });

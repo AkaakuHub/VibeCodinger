@@ -1,14 +1,16 @@
 import { McpAttachmentInput } from "./input.ts";
 import {
-  AttachmentCreateUploadUrlInput,
+  AgentAttachmentCreateUploadUrlInput,
   AttachmentCreateUploadUrlResult,
   AttachmentDeleteInput,
   MessageId,
   RunId,
   ThreadId,
   OrchestrationV2RunStatus,
+  OrchestratorMcpClientRequestId,
   OrchestratorMcpFailure,
 } from "@vibecodinger/contracts";
+import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
@@ -34,8 +36,13 @@ const shared = {
 const AttachmentUploadTool = Tool.make("vc_attachment_prepare_upload", {
   ...shared,
   description:
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
     "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `vc_thread_send_attachments` with the returned `attachmentId`.",
   parameters: Schema.Struct({ upload: AttachmentCreateUploadUrlInput }),
+=======
+    "Get an upload URL. POST the file's exact bytes to `uploadUrl` (else this server's `relativeUrl`), then send via `t3_thread_send_attachments` with the returned `attachmentId`.",
+  parameters: Schema.Struct({ upload: AgentAttachmentCreateUploadUrlInput }),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   success: Schema.Struct({
     ...AttachmentCreateUploadUrlResult.fields,
     uploadUrl: Schema.optionalKey(Schema.String),
@@ -49,11 +56,12 @@ const AttachmentDiscardTool = Tool.make("vc_attachment_discard", {
 }).annotate(Tool.Destructive, true);
 const AttachmentSendTool = Tool.make("vc_thread_send_attachments", {
   ...shared,
-  dependencies: [...shared.dependencies, DocumentText.DocumentText],
+  dependencies: [...shared.dependencies, DocumentText.DocumentText, Digest.Digest],
   description:
-    "Send uploaded attachments as a new message to a thread. No retry key. Target modes cannot exceed yours. Success does not mean the provider read them or finished.",
+    "Send attachments to a thread within your mode limits. Retry with the same `clientRequestId`. Success confirms T3 accepted it.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
+    clientRequestId: Schema.optional(OrchestratorMcpClientRequestId),
     message: Schema.optional(Schema.String.check(Schema.isMaxLength(120000))),
     attachments: Schema.Array(McpAttachmentInput).check(
       Schema.isMinLength(1),

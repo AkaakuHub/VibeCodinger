@@ -1,4 +1,7 @@
 import { providerAuthReturnUrl } from "@vibecodinger/shared/providerAuthReturnUrl";
+import { rawAsset } from "../rawAsset.ts";
+
+const template = rawAsset("provider/codexAuthCallback.raw.html");
 
 export const codexAuthReturnUrl = providerAuthReturnUrl;
 
@@ -18,6 +21,7 @@ export function codexAuthCallbackPage(
   const title = success ? "You're signed in" : "Sign-in couldn't finish";
   const description = success
     ? destination
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       ? "Returning to VibeCodinger. You're ready to continue."
       : "Return to VibeCodinger to continue. You can close this tab."
     : "Return to VibeCodinger and try signing in again.";
@@ -39,4 +43,22 @@ a{display:inline-flex;align-items:center;justify-content:center;margin-top:28px;
 <h1>${escapeHtml(title)}</h1><p>${description}</p>
 ${destination ? `<a href="${escapeHtml(destination)}">Return to VibeCodinger</a>` : ""}
 </main><script nonce="${escapeHtml(nonce)}">history.replaceState(null,"","/auth/callback");</script></body></html>`;
+=======
+      ? "Returning to T3 Code. You're ready to continue."
+      : "Return to T3 Code to continue. You can close this tab."
+    : "Return to T3 Code and try signing in again.";
+  const values: Record<string, string> = {
+    title: escapeHtml(title),
+    description,
+    nonce: escapeHtml(nonce),
+    status: success ? "success" : "failure",
+    icon: success ? "m5 12 4 4L19 6" : "m6 6 12 12M6 18 18 6",
+    refresh:
+      success && destination
+        ? `<meta http-equiv="refresh" content="1;url=${escapeHtml(destination)}">`
+        : "",
+    link: destination ? `<a href="${escapeHtml(destination)}">Return to T3 Code</a>` : "",
+  };
+  return template.replace(/__([a-z]+)__/g, (_, key: string) => values[key]!);
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 }

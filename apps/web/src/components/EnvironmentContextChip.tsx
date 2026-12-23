@@ -1,11 +1,15 @@
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import {
   type EnvironmentContextRecord,
   resolveEnvironmentMachineKind,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentContextRecord } from "@vibecodinger/contracts";
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
 import { useGT } from "gt-react";
 
-import { useEnvironment } from "~/state/environments";
+import { useEnvironmentLabel, useEnvironmentMachine } from "~/state/environments";
 import { ContextChip, ContextChipLabel } from "./ContextChip";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -19,24 +23,27 @@ export function EnvironmentContextChip(props: {
   copyMarkdown?: string;
 }) {
   const gt = useGT();
-  const environment = useEnvironment(props.record.environmentId);
-  const label = environment?.label.trim() || props.record.label;
+  const knownLabel = useEnvironmentLabel(props.record.environmentId);
+  const machineKind = useEnvironmentMachine(props.record.environmentId);
+  const label = knownLabel?.trim() || props.record.label;
   return (
     <SharedTooltipTrigger
       render={
         <ContextChip
           kind="environment"
           tabIndex={0}
-          aria-label={gt("Machine, {label}", { label })}
+          aria-label={gt`Machine, ${{ label }}`}
           data-markdown-copy={props.copyMarkdown}
         >
-          <EnvironmentMachineIcon
-            kind={resolveEnvironmentMachineKind(environment?.serverConfig ?? null)}
-          />
+          <EnvironmentMachineIcon kind={machineKind} />
           <ContextChipLabel>{label}</ContextChipLabel>
         </ContextChip>
       }
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       label={environment ? gt("VibeCodinger environment") : gt("Machine not in this app")}
+=======
+      label={knownLabel !== null ? gt`T3 Code environment` : gt`Machine not in this app`}
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
     />
   );
 }

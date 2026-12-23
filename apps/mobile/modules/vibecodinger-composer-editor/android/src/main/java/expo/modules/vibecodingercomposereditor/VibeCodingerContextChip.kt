@@ -16,6 +16,7 @@ import kotlin.math.min
 class VibeCodingerContextChip(
   content: Content,
   fontSize: Float,
+  chipTypeface: Typeface,
   private val color: Int,
   maximumWidth: Float,
   density: Float
@@ -30,15 +31,25 @@ class VibeCodingerContextChip(
 
   private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
     textSize = fontSize
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerContextChip.kt
     typeface = chipTypeface()
     color = this@VibeCodingerContextChip.color
+=======
+    typeface = chipTypeface
+    color = this@T3ContextChip.color
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ContextChip.kt
   }
   private val em = fontSize
 
   private val detailPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
     textSize = fontSize * 0.84f
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef:apps/mobile/modules/vibecodinger-composer-editor/android/src/main/java/expo/modules/vibecodingercomposereditor/VibeCodingerContextChip.kt
     typeface = chipTypeface()
     color = this@VibeCodingerContextChip.color
+=======
+    typeface = chipTypeface
+    color = this@T3ContextChip.color
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f:apps/mobile/modules/t3-composer-editor/android/src/main/java/expo/modules/t3composereditor/T3ContextChip.kt
   }
   private val detailText = if (content.detail.isEmpty()) "" else " ${content.detail}"
   private val detailWidth = if (detailText.isEmpty()) 0f else detailPaint.measureText(detailText)
@@ -87,13 +98,13 @@ class VibeCodingerContextChip(
   }
 
   companion object {
-    private const val CHIP_FONT_FAMILY = "DMSans-Medium"
+    private const val DM_SANS_MEDIUM = "DMSans-Medium"
 
-    // Matches the iOS chips; builds without the bundled font keep the platform medium.
-    private fun chipTypeface(): Typeface {
+    /** Matches the iOS chips: DM Sans text gets DM Sans Medium, anything else the platform medium. */
+    fun typefaceFor(fontFamily: String): Typeface {
       val fonts = ReactFontManager.getInstance()
-      return if (CHIP_FONT_FAMILY in fonts.customFontFamilies) {
-        fonts.getTypeface(CHIP_FONT_FAMILY, Typeface.NORMAL, null)
+      return if (fontFamily.startsWith("DMSans") && DM_SANS_MEDIUM in fonts.customFontFamilies) {
+        fonts.getTypeface(DM_SANS_MEDIUM, Typeface.NORMAL, null)
       } else {
         Typeface.create("sans-serif-medium", Typeface.NORMAL)
       }

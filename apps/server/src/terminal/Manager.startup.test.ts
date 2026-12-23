@@ -1,11 +1,9 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- this test substitutes real stalled children for selected probes.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import { DEFAULT_TERMINAL_ID, type TerminalSessionSnapshot } from "@vibecodinger/contracts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import type { PtyExitEvent, PtyProcess } from "@vibecodinger/shared/PtyAdapter";
+import { type PtyExitEvent, type PtyProcess } from "@vibecodinger/shared/PtyAdapter";
 import { SpawnExecutableResolution } from "@vibecodinger/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -14,14 +12,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as TestClock from "effect/testing/TestClock";
-import { expect, vi } from "vite-plus/test";
+import { expect } from "vite-plus/test";
 import * as ProcessRunner from "../processRunner.ts";
 import { makeWithOptions } from "./Manager.ts";
 
 const node = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const services = Layer.mergeAll(node, ProcessRunner.layer.pipe(Layer.provide(node)));
-
-vi.mock("node:child_process", { spy: true });
 
 function fakePtyProcess(): PtyProcess {
   const exitListeners = new Set<(event: PtyExitEvent) => void>();
@@ -41,6 +37,7 @@ function fakePtyProcess(): PtyProcess {
 }
 
 it.layer(services, { excludeTestServices: true })("terminal startup deadlines", (it) => {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "starts local fallbacks while concurrent shell probes time out",
     () =>
@@ -99,6 +96,8 @@ it.layer(services, { excludeTestServices: true })("terminal startup deadlines", 
       }).pipe(Effect.provide(TestClock.layer())),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect.each([
     { name: "reports a timeout when no shell resolves", stalled: "lookup", fallback: false },
     { name: "starts a fallback shell after a lookup stalls", stalled: "lookup", fallback: true },

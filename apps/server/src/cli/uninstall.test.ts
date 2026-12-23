@@ -1,21 +1,21 @@
-// @effect-diagnostics nodeBuiltinImport:off - The test observes a real cleanup-shell spawn failure.
-import * as NodeChildProcess from "node:child_process";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Path from "effect/Path";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NetService from "@vibecodinger/shared/Net";
-import { afterEach, expect, vi } from "vite-plus/test";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
 import { posixLauncherScript } from "../cloud/pinnedRuntime.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import {
   findOwnedLauncher,
   findRecordedLaunchers,
@@ -23,16 +23,29 @@ import {
   uninstallCommand,
 } from "./uninstall.ts";
 
-vi.mock("node:child_process", { spy: true });
+const layerTest = Layer.mergeAll(NodeServices.layer, NetService.layer, FetchHttpClient.layer);
 
-afterEach(() => vi.restoreAllMocks());
+const makeSystemdProcessRunner = () =>
+  ProcessRunner.ProcessRunner.of({
+    run: (input) =>
+      Effect.succeed({
+        stdout: "",
+        stderr: "",
+        code: ChildProcessSpawner.ExitCode(input.command === "busctl" ? 1 : 0),
+        timedOut: false,
+        stdoutTruncated: false,
+        stderrTruncated: false,
+        stdoutInvalidUtf8: false,
+        stderrInvalidUtf8: false,
+      }),
+  });
 
-it.live(
-  "runs the Windows cleanup from System32 and reports failure when its shell cannot start",
-  () =>
+it.layer(layerTest)("t3 uninstall command", (it) => {
+  it.effect("names another home's service it leaves installed", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       const baseDir = yield* fs.makeTempDirectoryScoped({
         prefix: "vibecodinger-uninstall-shell-",
       });
@@ -71,21 +84,66 @@ it.live(
         });
       });
       const result = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+=======
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
+      const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-service-home-" });
+      const unitPath = path.join(
+        home,
+        ".config",
+        "systemd",
+        "user",
+        BootService.BOOT_SERVICE_UNIT_FILE,
+      );
+      yield* fs.makeDirectory(path.dirname(unitPath), { recursive: true });
+      yield* fs.writeFileString(
+        unitPath,
+        BootService.renderBootServiceUnit({
+          program: ["/home/me/.t3/runtime/versions/1.0.0/t3", "__service-launcher"],
+          baseDir: "/home/me/.t3",
+          logPath: "/home/me/.t3/userdata/logs/boot-service.log",
+          unitPath,
+        }),
+      );
+      const bootServiceLayer = BootService.layer({
+        baseDir,
+        logsDir: path.join(baseDir, "userdata", "logs"),
+        cliVersion: packageJson.version,
+      }).pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            Layer.succeed(ProcessRunner.ProcessRunner, makeSystemdProcessRunner()),
+            Layer.succeed(HostProcess.Platform, "linux"),
+            Layer.succeed(HostProcess.UserId, 1000),
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: { HOME: home } })),
+          ),
+        ),
+      );
+
+      const output = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
         "--base-dir",
         baseDir,
         "--yes",
       ]).pipe(
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
         Effect.result,
         Effect.provideService(HostProcess.Environment, {
           ComSpec: path.join(baseDir, "missing-cmd.exe"),
           SystemRoot: String.raw`C:\Windows`,
         }),
         Effect.provideService(HostProcess.Platform, "win32"),
+=======
+        Effect.andThen(TestConsole.logLines),
+        Effect.map((lines) => lines.join("\n")),
+        Effect.provide(bootServiceLayer),
+        Effect.provideService(HostProcess.Environment, {}),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
         Effect.provideService(HostProcess.IsExecutable, false),
         Effect.provide(
           Layer.mergeAll(
             ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
             Layer.fresh(TestConsole.layer),
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
           ),
         ),
       );
@@ -154,6 +212,67 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))(
             }),
           ),
         );
+=======
+          ),
+        ),
+      );
+      assert.include(output, "--base-dir '/home/me/.t3'");
+    }),
+  );
+
+  it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "removes a pre-recording install's command when run through npx",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-uninstall-cli-test-" });
+        const baseDir = path.join(home, ".t3");
+        const entry = (version: string) => path.join(baseDir, "runtime/versions", version, "t3");
+        const installed = entry("0.1.0");
+        for (const executable of [installed, entry(packageJson.version)]) {
+          yield* fs.makeDirectory(path.dirname(executable), { recursive: true });
+          yield* fs.writeFileString(executable, "", { mode: 0o755 });
+        }
+        const binDir = path.join(home, ".local/bin");
+        const launcher = path.join(binDir, "t3");
+        yield* fs.makeDirectory(binDir, { recursive: true });
+        yield* fs.symlink(installed, launcher);
+        const bootServiceLayer = BootService.layer({
+          baseDir,
+          logsDir: path.join(baseDir, "userdata", "logs"),
+          cliVersion: packageJson.version,
+        }).pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(ProcessRunner.ProcessRunner, makeSystemdProcessRunner()),
+              Layer.succeed(HostProcess.Platform, "linux"),
+              Layer.succeed(HostProcess.UserId, 1000),
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: { HOME: home } })),
+            ),
+          ),
+        );
+
+        yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
+          "--base-dir",
+          baseDir,
+          "--yes",
+        ]).pipe(
+          Effect.provide(bootServiceLayer),
+          Effect.provideService(HostProcess.Environment, { PATH: binDir }),
+          Effect.provideService(HostProcess.HomeDirectory, home),
+          Effect.provideService(HostProcess.IsExecutable, true),
+          Effect.provideService(HostProcess.InvokedAs, entry(packageJson.version)),
+          Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        );
+
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "runtime")));
+        assert.isFalse(yield* fs.exists(path.join(baseDir, "userdata")));
+        assert.isFalse(yield* fs.readLink(launcher).pipe(Effect.isSuccess));
+      }),
+  );
+});
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
         const output = yield* Command.runWith(uninstallCommand, { version: packageJson.version })([
           "--base-dir",
@@ -287,17 +406,39 @@ it.layer(NodeServices.layer)("vibecodinger uninstall launcher", (it) => {
       // On Windows only an unedited vibecodinger.cmd is ours; a hand-edited wrapper belongs to the user.
       const cmd = path.join(root, "bin/vibecodinger.cmd");
       const edited = path.join(root, "bin/edited.cmd");
+      // A shim written through a junctioned home names the junction, not the real path.
+      const cmdThroughAlias = path.join(root, "bin/t3-alias.cmd");
+      const aliasExe = path.join(root, "alias/runtime/versions/1.0.0/t3");
       yield* fs.writeFileString(cmd, `@echo off\r\n"${exe}" %*`);
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       yield* fs.writeFileString(
         edited,
         `@echo off\r\nset "VIBECODINGER_HOME=D:\\other"\r\n"${exe}" %*`,
       );
       yield* fs.writeFileString(path.join(root, "runtime/launchers"), `${cmd}\r\n${edited}\r\n`);
+=======
+      yield* fs.writeFileString(edited, `@echo off\r\nset "T3CODE_HOME=D:\\other"\r\n"${exe}" %*`);
+      yield* fs.writeFileString(cmdThroughAlias, `@echo off\r\n"${aliasExe}" %*`);
+      yield* fs.writeFileString(
+        path.join(root, "runtime/launchers"),
+        `${cmd}\r\n${edited}\r\n${cmdThroughAlias}\r\n`,
+      );
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       assert.deepStrictEqual(
         yield* findRecordedLaunchers(versionsDir).pipe(
           Effect.provideService(HostProcess.Platform, "win32"),
         ),
-        [cmd],
+        [cmd, cmdThroughAlias],
+      );
+      assert.equal(
+        yield* fs
+          .writeFileString(shim, `@echo off\r\n"${aliasExe}" %*`)
+          .pipe(
+            Effect.andThen(findOwnedLauncher({ launchedAs: aliasExe, versionsDir })),
+            Effect.provideService(HostProcess.Platform, "win32"),
+            Effect.provideService(HostProcess.Environment, { PATH: shimDir }),
+          ),
+        shim,
       );
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );

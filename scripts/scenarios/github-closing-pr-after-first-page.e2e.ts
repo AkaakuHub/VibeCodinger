@@ -11,8 +11,13 @@ import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
 
 import { APP_DIR, APP_DATA_HOME } from "../e2e.config.ts";
 import { run, ScenarioError } from "./shell.ts";
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
 import { prepareHome, start } from "./start-app.ts";
 import { makeState, runPromise, test, WEB } from "./vc.ts";
+=======
+import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
+import { makeState, runPromise, test, WEB } from "./t3.ts";
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
 
 const HOST = "github.scenario.invalid";
 const SCOPE = "scenario/demo";
@@ -128,6 +133,7 @@ function startFixtureServer(webOrigin: string) {
           webOrigin,
         ],
         env: {
+          ...SCENARIO_MACHINE_ENV,
           PATH: `${path.join(HOME, "bin")}:${searchPath}`,
           HOME,
           GH_HOST: HOST,
@@ -192,7 +198,12 @@ test(
         selectedProjectId: projectId,
       });
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(origin);

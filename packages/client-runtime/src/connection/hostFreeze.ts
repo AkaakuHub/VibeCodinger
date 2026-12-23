@@ -1,6 +1,6 @@
 import type { ServerEventLoopStall } from "@vibecodinger/contracts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mSource, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export interface HostFreezeNotice {
   readonly title: string;
@@ -14,25 +14,29 @@ export interface HostFreezeNotice {
 export function hostFreezeNotice(
   hostLabel: string,
   stall: ServerEventLoopStall | undefined,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mSource,
 ): HostFreezeNotice | null {
   if (stall === undefined) return null;
   const { loadAverage, cpuCount } = stall;
   return {
     title: resolve(
-      msg("{host} froze for {seconds}s", {
-        host: hostLabel,
-        seconds: Math.round(stall.durationMs / 1000),
-      }),
+      msg`${{ host: hostLabel }} froze for ${{ seconds: Math.round(stall.durationMs / 1000) }}s`,
     ),
     description:
       loadAverage !== undefined && loadAverage > cpuCount
         ? resolve(
-            msg("Its CPU is overloaded (load {load} on {cpuCount} cores).", {
-              load: Math.round(loadAverage),
-              cpuCount,
-            }),
+            msg`Its CPU is overloaded (load ${{ load: Math.round(loadAverage) }} on ${plural(
+              { cpuCount },
+              {
+                one: part`${{ cpuCount }} core`,
+                other: part`${{ cpuCount }} cores`,
+              },
+            )}).`,
           )
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
         : resolve(msg("VibeCodinger on {host} was too busy to answer.", { host: hostLabel })),
+=======
+        : resolve(msg`T3 Code on ${{ host: hostLabel }} was too busy to answer.`),
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   };
 }

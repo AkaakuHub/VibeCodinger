@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -59,6 +60,8 @@ const issue = (
   botActor: null,
   assignee: THEO,
   labels: { nodes: [{ id: "lbl_bug", name: "Bug", color: "#f00" }] },
+  // The detail query's own read of every label; a listing ignores it.
+  allLabels: { nodes: [{ id: "lbl_bug", name: "Bug", color: "#f00" }] },
   ...overrides,
 });
 
@@ -121,7 +124,12 @@ function fakeLinear(
   const host = Layer.succeed(
     IssueTrackerHost.IssueTrackerHost,
     IssueTrackerHost.IssueTrackerHost.of({
-      credentials: { get: () => Effect.succeed(Option.fromNullishOr(stored)) },
+      credentials: {
+        get: () =>
+          Effect.succeed(
+            Option.map(Option.fromNullishOr(stored), (token) => ({ token, fields: {} })),
+          ),
+      },
     }),
   );
   // Every optional write is implemented here; the type says so for the calls below.
@@ -135,6 +143,7 @@ function fakeLinear(
 const target = { cwd: "/w/web", host: "linear.app", scope: "ENG" };
 
 describe("LinearIssueTracker", () => {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect("matches an issue number only in the team it names", () =>
     Effect.gen(function* () {
       const numbers: Array<number | undefined> = [];
@@ -196,6 +205,8 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("parses Linear issue links with their workspace and team", () =>
     Effect.gen(function* () {
       const api = yield* fakeLinear({}).tracker;
@@ -321,6 +332,7 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
   it.effect("reacts to a comment only when it belongs to the issue named", () =>
     Effect.gen(function* () {
       const created: Array<unknown> = [];
@@ -409,6 +421,8 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
+=======
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
   it.effect("reads an issue with its comments, reactions, history and linked pull requests", () =>
     Effect.gen(function* () {
       const { tracker } = fakeLinear({
@@ -475,7 +489,7 @@ describe("LinearIssueTracker", () => {
       const detail = yield* api.getIssue({ ...target, key: "eng-7" });
       expect(detail.viewer).toBe("julius");
       expect(detail.body).toBe("body");
-      expect((yield* api.probeCredential("token")).workspace).toBe("acme");
+      expect((yield* api.probeCredential({ token: "token", fields: {} })).workspace).toBe("acme");
       // The team's own workflow, in Linear's order, with the category each state falls in.
       expect(detail.states.map((entry) => [entry.name, entry.category])).toEqual([
         ["Todo", "open"],
@@ -511,35 +525,191 @@ describe("LinearIssueTracker", () => {
     }),
   );
 
-  it.effect("closes through the team's completed state, without a key or outside the team", () =>
+  it.effect("reports a failed viewer lookup when removing a reaction", () =>
     Effect.gen(function* () {
-      const updates: Array<Record<string, unknown>> = [];
-      const { tracker } = fakeLinear(
+      let limited = true;
+      const deleted: unknown[] = [];
+      const { tracker } = fakeLinear({
+        T3Issue: () => ({ issue: bareDetail("ENG-7") }),
+        T3IssueReactions: () => ({
+          issue: {
+            reactions: [
+              { id: "theirs", emoji: "rocket", user: THEO },
+              { id: "mine", emoji: "rocket", user: JULIUS },
+            ],
+          },
+        }),
+        T3Viewer: () =>
+          limited
+            ? new Response(null, { status: 429 })
+            : { viewer: JULIUS, organization: { urlKey: "acme" }, teams: { nodes: [] } },
+        T3ReactionDelete: ({ id }) => {
+          deleted.push(id);
+          return { reactionDelete: { success: true } };
+        },
+      });
+      const api = yield* tracker;
+      const remove = api.setReaction({
+        ...target,
+        key: "ENG-7",
+        content: "rocket",
+        reacted: false,
+      });
+      const result = yield* remove.pipe(
+        Effect.match({ onFailure: (error) => error.reason, onSuccess: () => "removed" }),
+      );
+      expect(result).toBe("rate-limited");
+      expect(deleted).toEqual([]);
+      // An absent reaction needs no viewer lookup.
+      yield* api.setReaction({ ...target, key: "ENG-7", content: "heart", reacted: false });
+      limited = false;
+      yield* remove;
+      expect(deleted).toEqual(["mine"]);
+    }),
+  );
+
+  it.effect("reads every label before the label picker replaces the issue's labels", () =>
+    Effect.gen(function* () {
+      const labels = Array.from({ length: 51 }, (_, index) => ({
+        id: `label_${index}`,
+        name: `Label ${index}`,
+        color: "#f00",
+      }));
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      const updates: Array<unknown> = [];
+      const { tracker } = fakeLinear({
+        T3Viewer: () => ({
+          viewer: JULIUS,
+          organization: { urlKey: "acme" },
+          teams: { nodes: [] },
+        }),
+        T3Issue: () => ({
+          issue: {
+            ...bareDetail("ENG-7"),
+            labels: { nodes: labels.slice(0, 50) },
+            allLabels: { nodes: labels },
+          },
+        }),
+        T3Team: () => ({
+          teams: {
+            nodes: [
+              {
+                id: "team_eng",
+                key: "ENG",
+                name: "Engineering",
+                states: { nodes: [], pageInfo },
+                labels: {
+                  nodes: labels.map((label) => ({ ...label, description: null })),
+                  pageInfo,
+                },
+                members: { nodes: [], pageInfo },
+                templates: { nodes: [] },
+              },
+            ],
+          },
+          issueLabels: { nodes: [], pageInfo },
+        }),
+        T3IssueUpdate: (variables) => {
+          updates.push(variables.input);
+          return { issueUpdate: { success: true } };
+        },
+      });
+      const api = yield* tracker;
+      const detail = yield* api.getIssue({ ...target, key: "ENG-7" });
+      // Both clients remove a picked label from the names in the issue detail, then replace all labels.
+      yield* api.update({
+        ...target,
+        key: "ENG-7",
+        labels: detail.labels
+          .filter((label) => label.name !== "Label 0")
+          .map((label) => label.name),
+      });
+      expect(updates).toEqual([{ labelIds: labels.slice(1).map((label) => label.id) }]);
+    }),
+  );
+
+  it.effect("overlaps issue and team reads when updating labels or assignees", () =>
+    Effect.gen(function* () {
+      const issueStarted = yield* Deferred.make<void>();
+      const teamStarted = yield* Deferred.make<void>();
+      const release = yield* Deferred.make<void>();
+      const pageInfo = { hasNextPage: false, endCursor: null };
+      const updates: Array<unknown> = [];
+      const { tracker, requests } = fakeLinear(
         {
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
           VibeCodingerTeam: () => ({
+=======
+          T3Issue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
+          T3Team: () => ({
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
             teams: {
               nodes: [
                 {
                   id: "team_eng",
                   key: "ENG",
                   name: "Engineering",
-                  states: {
-                    nodes: [
-                      state("Canceled", "canceled", 3),
-                      state("Done", "completed", 2),
-                      state("Todo", "unstarted", 1),
-                    ],
-                    pageInfo: { hasNextPage: false, endCursor: null },
+                  states: { nodes: [], pageInfo },
+                  labels: {
+                    nodes: [{ id: "lbl_bug", name: "Bug", color: "#f00", description: null }],
+                    pageInfo,
                   },
-                  labels: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
-                  members: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+                  members: { nodes: [THEO], pageInfo },
                   templates: { nodes: [] },
                 },
               ],
             },
-            issueLabels: { nodes: [], pageInfo: { hasNextPage: false, endCursor: null } },
+            issueLabels: { nodes: [], pageInfo },
           }),
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
           VibeCodingerIssueUpdate: (variables) => {
+=======
+          T3IssueUpdate: (variables) => {
+            updates.push(variables.input);
+            return { issueUpdate: { success: true } };
+          },
+        },
+        "lin_api_stored",
+        (operation) => {
+          const started =
+            operation === "T3Issue"
+              ? issueStarted
+              : operation === "T3Team"
+                ? teamStarted
+                : undefined;
+          return started === undefined
+            ? Effect.void
+            : Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(release)));
+        },
+      );
+      const api = yield* tracker;
+
+      const invalid = yield* Effect.flip(api.update({ ...target, key: "123", labels: ["Bug"] }));
+      expect(invalid.reason).toBe("not-found");
+      expect(requests).toEqual([]);
+
+      const updateFiber = yield* Effect.forkChild(
+        api.update({ ...target, key: "ENG-7", labels: ["Bug"], assignees: ["theo"] }),
+        { startImmediately: true },
+      );
+
+      yield* Effect.all([Deferred.await(issueStarted), Deferred.await(teamStarted)], {
+        concurrency: "unbounded",
+      });
+      yield* Deferred.succeed(release, undefined);
+
+      yield* Fiber.join(updateFiber);
+      expect(updates).toEqual([{ labelIds: ["lbl_bug"], assigneeId: "usr_theo" }]);
+    }),
+  );
+
+  it.effect("closes through the team's completed state, without a key or outside the team", () =>
+    Effect.gen(function* () {
+      const updates: Array<Record<string, unknown>> = [];
+      const { tracker } = fakeLinear(
+        {
+          T3IssueUpdate: (variables) => {
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
             updates.push(variables);
             return { issueUpdate: { success: true } };
           },
@@ -553,6 +723,7 @@ describe("LinearIssueTracker", () => {
       expect(unauthenticated.reason).toBe("unauthenticated");
 
       const connected = fakeLinear({
+<<<<<<< 0a86ad0c43b14c23404162c8248e80750ec8a0ef
         VibeCodingerTeam: () => ({
           teams: {
             nodes: [
@@ -578,6 +749,10 @@ describe("LinearIssueTracker", () => {
         }),
         VibeCodingerIssue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
         VibeCodingerIssueUpdate: (variables) => {
+=======
+        T3Issue: (variables) => ({ issue: bareDetail(String(variables.id)) }),
+        T3IssueUpdate: (variables) => {
+>>>>>>> 9d72d4c57bc4fc7a2fd8e398513ef9064d55482f
           updates.push(variables);
           return { issueUpdate: { success: true } };
         },
@@ -597,50 +772,7 @@ describe("LinearIssueTracker", () => {
         { stateId: "st_canceled" },
         { stateId: "st_todo" },
       ]);
+      expect(connected.requests.map((request) => request.operation)).not.toContain("T3Team");
     }),
   );
-
-  it("offers plain templates as drafts and form or rich ones as links into Linear", () => {
-    const labels = new Map([["lbl_bug", "Bug"]]);
-    const plain = LinearIssueTracker.toTemplate(
-      {
-        id: "tpl_1",
-        name: "Bug report",
-        description: "For bugs",
-        content: "## Steps",
-        type: "issue",
-        hasFormFields: false,
-        templateData: { title: "Bug: ", labelIds: ["lbl_bug", "lbl_unknown"], assigneeId: null },
-      },
-      "ENG",
-      labels,
-    );
-    expect(plain).toEqual({
-      template: {
-        key: "tpl_1",
-        name: "Bug report",
-        about: "For bugs",
-        title: "Bug: ",
-        body: "## Steps",
-        labels: ["Bug"],
-        assignees: [],
-      },
-    });
-    const form = LinearIssueTracker.toTemplate(
-      {
-        id: "tpl_2",
-        name: "Intake",
-        description: null,
-        content: null,
-        type: "issue",
-        hasFormFields: true,
-        templateData: {},
-      },
-      "ENG",
-      labels,
-    );
-    expect(form).toEqual({
-      link: { name: "Intake", about: "", url: "https://linear.app/team/ENG/new?template=tpl_2" },
-    });
-  });
 });
