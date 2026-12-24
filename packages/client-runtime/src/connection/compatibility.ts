@@ -7,7 +7,7 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   type ExecutionEnvironmentDescriptor,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/environment";
 
 import { ConnectionBlockedError } from "./model.ts";
 
@@ -23,18 +23,19 @@ export function orchestrationProtocolCompatibilityError(
     ? new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg(
-            "This client is not supported by this server. Update your app or use a compatible release to connect to {host}.",
-            { host: descriptor.label },
-          ),
+          msg`This client is not supported by this server. Update your app or use a compatible release to connect to ${{ host: descriptor.label }}.`,
         ),
       })
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
           msg("This client requires a newer server. Update VibeCodinger on {host} to connect.", {
             host: descriptor.label,
           }),
+=======
+          msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
         ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });

@@ -1,4 +1,5 @@
 import { tokenizeCliArgs } from "@vibecodinger/shared/cliArgs";
+import { compareSemverVersions, parseSemver } from "@vibecodinger/shared/semver";
 
 const VIBECODINGER_CODEX_LAUNCH_ARGS_ENV = "VIBECODINGER_CODEX_LAUNCH_ARGS";
 
@@ -6,19 +7,30 @@ export const resolveCodexLaunchArgs = (
   launchArgs?: string,
   environment: NodeJS.ProcessEnv = process.env,
 ) => {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   const override = environment[VIBECODINGER_CODEX_LAUNCH_ARGS_ENV];
   return override?.trim() ? override : launchArgs?.trim() || "";
+=======
+  const override = environment[T3CODE_CODEX_LAUNCH_ARGS_ENV];
+  return override?.trim() ? override : launchArgs?.trim() ? launchArgs : "";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 };
 
 const codexLaunchArgv = (launchArgs?: string): ReadonlyArray<string> => tokenizeCliArgs(launchArgs);
 
-// T3 unsubscribes only when it unloads a thread; Codex's own unload delay would stack on that.
-export const codexAppServerArgs = (launchArgs?: string) => [
-  "app-server",
-  "-c",
-  "thread_unload_delay_secs=0",
-  ...codexLaunchArgv(launchArgs),
-];
+export const codexUsesStrictConfig = (launchArgs?: string) =>
+  codexLaunchArgv(launchArgs).includes("--strict-config");
+
+export const codexAppServerArgs = (launchArgs?: string, strictConfigVersion?: string | null) => {
+  const args = codexLaunchArgv(launchArgs);
+  // Strict config rejects this key before Codex 0.154. Leave unknown versions untouched.
+  const setUnloadDelay =
+    !args.includes("--strict-config") ||
+    (strictConfigVersion != null &&
+      parseSemver(strictConfigVersion) !== null &&
+      compareSemverVersions(strictConfigVersion, "0.154.0") >= 0);
+  return ["app-server", ...(setUnloadDelay ? ["-c", "thread_unload_delay_secs=0"] : []), ...args];
+};
 
 interface LaunchArgFilter {
   readonly switches: ReadonlySet<string>;

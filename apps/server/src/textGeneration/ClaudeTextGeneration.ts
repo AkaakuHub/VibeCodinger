@@ -6,9 +6,12 @@ import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { type ClaudeSettings, TextGenerationError } from "@vibecodinger/contracts";
+import { TextGenerationError } from "@vibecodinger/contracts/git";
+import type { ClaudeSettings } from "@vibecodinger/contracts/settings";
+import { imageMimeTypeFromBytes } from "@vibecodinger/shared/image";
 import { resolveSpawnCommand } from "@vibecodinger/shared/shell";
 import { deepMerge } from "@vibecodinger/shared/Struct";
 
@@ -36,8 +39,10 @@ import {
   hasClaudeManagedMcpConfig,
   makeClaudeEnvironment,
 } from "../provider/Drivers/ClaudeHome.ts";
-import { readClaudeUserSettings } from "../provider/Drivers/ClaudeSkills.ts";
-import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import {
+  readClaudeLaunchArgSettings,
+  readClaudeUserSettings,
+} from "../provider/Drivers/ClaudeSkills.ts";
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 
@@ -197,7 +202,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
         type: "image",
         source: {
           type: "base64",
-          media_type: attachment.mimeType,
+          media_type: imageMimeTypeFromBytes(bytes) ?? attachment.mimeType,
           data: Buffer.from(bytes).toString("base64"),
         },
       });
@@ -218,8 +223,11 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     TextGenerationError,
     S["DecodingServices"] | Scope.Scope
   > {
+    // One fixed folder: Claude Code keeps a ~/.claude/projects entry for every cwd it runs in.
+    const titleDirectory = path.join(serverConfig.providerStatusCacheDir, "claude-title");
     const workingDirectory =
       operation === "generateThreadTitle"
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
         ? yield* fileSystem
             .makeTempDirectoryScoped({ prefix: "vibecodinger-claude-title-" })
             .pipe(
@@ -227,6 +235,14 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
                 normalizeCliError("claude", operation, cause, "Failed to create title directory"),
               ),
             )
+=======
+        ? yield* fileSystem.makeDirectory(titleDirectory, { recursive: true }).pipe(
+            Effect.as(titleDirectory),
+            Effect.mapError((cause) =>
+              normalizeCliError("claude", operation, cause, "Failed to create title directory"),
+            ),
+          )
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
         : cwd;
     const catalog = yield* routeModelCatalog(yield* scopedModelCatalog, workingDirectory);
     const resolvedModelSelection = {
@@ -493,5 +509,6 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     "ClaudeTextGeneration",
     <S extends Schema.Top>(request: TextGenerationOperations.Request<S>) =>
       Effect.scoped(runClaudeJson(request)),
+    { enforcesOutputSchema: true },
   );
 });

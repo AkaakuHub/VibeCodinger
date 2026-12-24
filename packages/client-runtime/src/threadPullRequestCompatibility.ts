@@ -1,8 +1,6 @@
-import type {
-  ExecutionEnvironmentCapabilities,
-  ThreadId,
-  ThreadPullRequestKey,
-} from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ExecutionEnvironmentCapabilities } from "@vibecodinger/contracts/environment";
+import type { ThreadPullRequestKey } from "@vibecodinger/contracts/threadPullRequest";
 import type { EnvironmentThreadShell } from "./state/models.ts";
 import { normalizeThreadPullRequestKey } from "./threadPullRequests.ts";
 

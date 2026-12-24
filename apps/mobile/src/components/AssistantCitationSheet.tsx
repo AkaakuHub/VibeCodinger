@@ -1,7 +1,11 @@
 import {
   ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
   type AssistantCitation,
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/assistantCitations";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
 import { useState } from "react";
 import { T, useGT } from "gt-react-native";
@@ -21,14 +25,17 @@ function contextBefore(prefix: string) {
   const flat = prefix.replace(/\s+/g, " ");
   if (flat.length <= CONTEXT_CHARS) return flat.trimStart();
   const cut = flat.slice(-CONTEXT_CHARS);
-  return `…${cut.slice(cut.indexOf(" ") + 1)}`;
+  // A space only at the quote's edge marks no partial word to drop.
+  const start = cut.indexOf(" ") + 1;
+  return `…${cut.slice(start < cut.length ? start : 0)}`;
 }
 
 function contextAfter(suffix: string) {
   const flat = suffix.replace(/\s+/g, " ");
   if (flat.length <= CONTEXT_CHARS) return flat.trimEnd();
   const cut = flat.slice(0, CONTEXT_CHARS);
-  return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
+  const end = cut.lastIndexOf(" ");
+  return `${cut.slice(0, end > 0 ? end : -1)}…`;
 }
 
 export function AssistantCitationSheet(props: {
@@ -54,12 +61,14 @@ export function AssistantCitationSheet(props: {
   };
   return (
     <Sheet
-      title={gt("Quote", { $context: "noun, a quoted passage" })}
+      title={gt({ context: "noun, a quoted passage" })`Quote`}
       onClose={close}
       dismissDisabled={commentTooLong}
     >
       <ScrollView
         contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 12,
@@ -76,10 +85,10 @@ export function AssistantCitationSheet(props: {
           </Text>
         </View>
         {props.onCommentChange ? (
-          <ListSection title={gt("Comment", { $context: "noun" })}>
+          <ListSection title={gt({ context: "noun" })`Comment`}>
             <TextInput
-              accessibilityLabel={gt("Comment on quote")}
-              placeholder={gt("Add an optional comment…")}
+              accessibilityLabel={gt`Comment on quote`}
+              placeholder={gt`Add an optional comment…`}
               placeholderTextColorClassName="accent-foreground-muted"
               multiline
               maxLength={ASSISTANT_CITATION_MAX_COMMENT_LENGTH}
@@ -97,7 +106,7 @@ export function AssistantCitationSheet(props: {
             ) : null}
           </ListSection>
         ) : citation.comment ? (
-          <ListSection title={gt("Comment", { $context: "noun" })}>
+          <ListSection title={gt({ context: "noun" })`Comment`}>
             <Text selectable textRole="body" className="px-4 py-3 text-foreground">
               {citation.comment}
             </Text>
@@ -106,7 +115,7 @@ export function AssistantCitationSheet(props: {
         <ListSection>
           <ListActionRow
             icon="arrow.up.right"
-            label={gt("Go to message")}
+            label={gt`Go to message`}
             onPress={() => {
               if (commentTooLong) return;
               close();
@@ -116,13 +125,13 @@ export function AssistantCitationSheet(props: {
           />
           <ListActionRow
             icon="doc.on.doc"
-            label={gt("Copy quote")}
+            label={gt`Copy quote`}
             onPress={() => copyTextWithHaptic(citation.text)}
           />
           {props.onRemove ? (
             <ListActionRow
               icon="trash"
-              label={gt("Remove from draft")}
+              label={gt`Remove from draft`}
               tone="danger"
               onPress={props.onRemove}
             />

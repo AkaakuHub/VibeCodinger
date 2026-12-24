@@ -1,4 +1,5 @@
-import type { DiscoveredLocalServer, ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { DiscoveredLocalServer } from "@vibecodinger/contracts/preview";
 import {
   mapAtomCommandResult,
   type AtomCommandResult,

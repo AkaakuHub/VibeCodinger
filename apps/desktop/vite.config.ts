@@ -1,6 +1,7 @@
 import "vite-plus/test/config";
 import * as NodeOS from "node:os";
 
+import type { DesktopBridge } from "@vibecodinger/contracts/ipc";
 import { defaultInclude, defineConfig } from "vite-plus";
 import { Rolldown } from "vite-plus/pack";
 
@@ -19,6 +20,32 @@ const devElectronCommand =
   NodeOS.platform() === "win32"
     ? "node scripts/dev-electron.mjs"
     : "exec node scripts/dev-electron.mjs";
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
+=======
+const clerkPublishableKey = repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim();
+const clerkJwtTemplate = repoEnv.T3CODE_CLERK_JWT_TEMPLATE?.trim();
+const relayUrl = repoEnv.T3CODE_RELAY_URL?.trim();
+const connectConfig: DesktopBridge["connectConfig"] =
+  clerkPublishableKey && clerkJwtTemplate && relayUrl
+    ? { clerkPublishableKey, clerkJwtTemplate, relayUrl }
+    : null;
+const publicConfigDefine = {
+  __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(clerkPublishableKey ?? ""),
+  __T3CODE_BUILD_CONNECT_CONFIG__: JSON.stringify(connectConfig),
+};
+
+// vp pack uses Rolldown directly, without Vite's ?raw loader.
+const rawAssets: Rolldown.Plugin = {
+  name: "t3code:raw-assets",
+  async load(id) {
+    if (!id.endsWith("?raw")) return null;
+    const file = id.slice(0, -4);
+    this.addWatchFile(file);
+    return { code: await this.fs.readFile(file, { encoding: "utf8" }), moduleType: "text" };
+  },
+};
+
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 const PAGE_WORLD_MODULE = /[\\/]src[\\/]preview[\\/]PageWorld\.ts$/;
 
 /**
@@ -72,10 +99,14 @@ export default defineConfig({
         dependsOn: ["vibecodinger#build"],
         cache: false,
       },
-      // A local tsbuildinfo is leftover build state, not a typecheck input.
-      typecheck: {
-        command: "effect-tsgo tsrs --noEmit",
-        cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
+      test: {
+        command: "vp test run --passWithNoTests",
+        cache: {
+          // Vitest reads and rewrites these caches while running otherwise unchanged tests.
+          input: [{ auto: true }, "!**/node_modules/.vite/**", "!**/node_modules/.vitest-cache/**"],
+          output: [],
+          untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
+        },
       },
     },
   },
@@ -86,8 +117,25 @@ export default defineConfig({
       dts: false,
       sourcemap: true,
       outExtensions: () => ({ js: ".cjs" }),
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
+=======
+      define: publicConfigDefine,
+      // Main only uses a small set of schemas; avoid pulling unused client/RPC re-exports at boot.
+      inputOptions: {
+        treeshake: {
+          moduleSideEffects: [
+            { test: /[\\/]packages[\\/]contracts[\\/]src[\\/][^\\/]+\.ts$/, sideEffects: false },
+            {
+              test: /[\\/]packages[\\/]client-runtime[\\/]src[\\/][^\\/]+[\\/]index\.ts$/,
+              sideEffects: false,
+            },
+          ],
+        },
+      },
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       outputOptions: { codeSplitting: false },
       entry: ["src/main.ts"],
+      plugins: [rawAssets],
       clean: true,
       deps: {
         alwaysBundle: (id) => !id.startsWith("node:") && !isMainProcessExternal(id),

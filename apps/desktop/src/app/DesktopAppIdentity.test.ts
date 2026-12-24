@@ -40,11 +40,14 @@ interface ElectronAppCalls {
 const layerElectronApp = (calls: ElectronAppCalls) =>
   Layer.succeed(ElectronApp.ElectronApp, {
     metadata: Effect.die("unexpected metadata read"),
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
     name: Effect.succeed("VibeCodinger"),
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit: Effect.void,
     exit: () => Effect.void,
     relaunch: () => Effect.void,
@@ -59,8 +62,6 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
       }),
     setAppUserModelId: () => Effect.void,
     getAppMetrics: Effect.succeed([]),
-    setAsDefaultProtocolClient: () => Effect.succeed(true),
-    setDesktopName: () => Effect.void,
     setDockIcon: (iconPath) =>
       Effect.sync(() => {
         calls.setDockIcon.push(iconPath);
@@ -160,6 +161,7 @@ describe("DesktopAppIdentity", () => {
     ),
   );
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect("uses a separate VibeCodinger development profile", () =>
     withIdentity(
       Effect.gen(function* () {
@@ -207,4 +209,30 @@ describe("DesktopAppIdentity", () => {
       { calls, environment },
     );
   });
+=======
+  it.effect.each([{ stage: "Beta", environment: {} }])(
+    "uses a valid native User-Agent product name for $stage",
+    ({ stage, environment }) => {
+      const calls: ElectronAppCalls = {
+        setAboutPanelOptions: [],
+        setDockIcon: [],
+        setName: [],
+      };
+
+      return withIdentity(
+        Effect.gen(function* () {
+          const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+          yield* identity.configure;
+
+          const runtimeName = calls.setName[0];
+          assert.isDefined(runtimeName);
+          assert.equal(runtimeName, `T3 Code ${stage}`);
+          assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
+          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+        }),
+        { calls, environment },
+      );
+    },
+  );
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 });

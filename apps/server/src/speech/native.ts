@@ -1,9 +1,12 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - native inference and IPC cleanup need killable Promise boundaries outside the Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- native inference and IPC cleanup need killable Promise boundaries outside the Effect runtime.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeOS from "node:os";
 import * as NodeSea from "node:sea";
-import type { SpeechStreamText } from "@vibecodinger/contracts";
+import type { SpeechStreamText } from "@vibecodinger/contracts/speech";
 import { createSpeechAudio } from "./audio.ts";
+import { rawAsset } from "../rawAsset.ts";
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 // Inline the small child entry so the packaged CLI does not need a separate worker artifact.
 const entry = `
 const createSpeechAudio = ${createSpeechAudio.toString()};
@@ -185,6 +188,11 @@ process.on("message", async (message) => {
 // Exit teardown under in-flight native inference segfaults, so terminate without it.
 process.on("disconnect", () => process.kill(process.pid, "SIGKILL"));
 `;
+=======
+const entry =
+  `const createSpeechAudio = ${createSpeechAudio.toString()};\n` +
+  rawAsset("speech/dictation.raw.mjs");
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 
 type Reply = {
   readonly type: "vc-speech-reply";
@@ -203,37 +211,9 @@ type Reply = {
 
 // transcribe-cpp has an import-only export. Load its disk entry with require so
 // Node SEA can reach it, including its native dependencies.
-const loaderEntry = `
-  const { createRequire, findPackageJSON } = await import("node:module");
-  const { dirname, join } = await import("node:path");
-  const loadSpeechModule = async (moduleUrl) => {
-    let speech;
-    if (moduleUrl) speech = await import(moduleUrl);
-    else {
-      const packagePath = findPackageJSON("transcribe-cpp", baseUrl);
-      if (!packagePath) throw new Error("The native speech package is unavailable.");
-      speech = createRequire(packagePath)(join(dirname(packagePath), "dist/index.js"));
-    }
-    if (process.versions.electron && !process.env.TRANSCRIBE_LIBRARY) {
-      const directory = speech.artifactDir();
-      const unpacked = directory.replace(/\\.asar([\\\\/])/g, ".asar.unpacked$1");
-      // Koffi opens native libraries outside Electron's ASAR-aware filesystem.
-      if (unpacked !== directory) process.env.TRANSCRIBE_LIBRARY = join(unpacked,
-        process.platform === "win32" ? "transcribe.dll"
-          : process.platform === "darwin" ? "libtranscribe.dylib" : "libtranscribe.so");
-    }
-    return speech;
-  };
-`;
+const loaderEntry = rawAsset("speech/loadSpeech.raw.mjs");
 
-const discoveryEntry = `
-  const { getAvailableBackends } = await loadSpeechModule(moduleUrl);
-  process.send(getAvailableBackends().filter((device) =>
-    device.deviceType === "gpu" || device.deviceType === "igpu").map((device) => ({
-      id: JSON.stringify([device.kind, device.deviceId ?? device.name]),
-      name: device.description || device.name,
-    })));
-`;
+const discoveryEntry = rawAsset("speech/discoverSpeech.raw.mjs");
 
 export async function runNativeSpeechWorker(mode: "discover" | "model", moduleUrl?: string) {
   if (!process.send) throw new Error("Speech workers require an IPC channel.");
@@ -258,11 +238,28 @@ function speechWorkerArgs(mode: "discover" | "model", moduleUrl?: string) {
   ];
 }
 
+// A native library reports its failures on stderr. Read it through a pipe rather than inheriting
+// the server's stderr, which would make the server's own writes block, and keep a short tail.
+// The tail is the error's cause, never its message: native output stays out of messages.
+const STDERR_TAIL_CHARS = 2000;
+function keepStderrTail(stderr: NodeJS.ReadableStream | null): () => Error | undefined {
+  let tail = "";
+  stderr?.setEncoding("utf8");
+  stderr?.on("data", (chunk: string) => {
+    tail = (tail + chunk).slice(-STDERR_TAIL_CHARS);
+  });
+  return () => {
+    const text = tail.trim();
+    return text === "" ? undefined : new Error(text);
+  };
+}
+
 export async function listNativeSpeechGpuDevices(moduleUrl?: string) {
   const child = NodeChildProcess.spawn(process.execPath, speechWorkerArgs("discover", moduleUrl), {
-    stdio: ["ignore", "ignore", "inherit", "ipc"],
+    stdio: ["ignore", "ignore", "pipe", "ipc"],
     env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
   });
+  const stderrTail = keepStderrTail(child.stderr);
   return await new Promise<{ id: string; name: string }[]>((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill();
@@ -291,9 +288,10 @@ export async function listNativeSpeechGpuDevices(moduleUrl?: string) {
       child.kill();
       reject(error);
     });
-    child.once("exit", (code) => {
+    // "close" follows the last stderr chunk; "exit" can come first and drop the final diagnostics.
+    child.once("close", (code) => {
       clearTimeout(timer);
-      reject(new Error(`Speech device discovery exited (${code}).`));
+      reject(new Error(`Speech device discovery exited (${code}).`, { cause: stderrTail() }));
     });
   });
 }
@@ -304,12 +302,13 @@ export async function loadNativeSpeechModel(
   signal: AbortSignal,
   moduleUrl?: string,
   acceleration = "auto",
+  vadPath?: string,
 ) {
   try {
-    return await loadNativeSpeechModelOnce(path, signal, moduleUrl, acceleration);
+    return await loadNativeSpeechModelOnce(path, signal, moduleUrl, acceleration, vadPath);
   } catch (error) {
     if (acceleration !== "auto" || signal.aborted) throw error;
-    return await loadNativeSpeechModelOnce(path, signal, moduleUrl, "cpu");
+    return await loadNativeSpeechModelOnce(path, signal, moduleUrl, "cpu", vadPath);
   }
 }
 
@@ -318,10 +317,11 @@ async function loadNativeSpeechModelOnce(
   signal: AbortSignal,
   moduleUrl?: string,
   acceleration = "auto",
+  vadPath?: string,
 ) {
   signal.throwIfAborted();
   const child = NodeChildProcess.spawn(process.execPath, speechWorkerArgs("model"), {
-    stdio: ["ignore", "ignore", "inherit", "ipc"],
+    stdio: ["ignore", "ignore", "pipe", "ipc"],
     serialization: "advanced",
     env: {
       ...process.env,
@@ -342,8 +342,10 @@ async function loadNativeSpeechModelOnce(
     fail(error);
     exited.resolve();
   });
-  child.on("exit", (code, exitSignal) => {
-    fail(new Error(`Speech process exited (${exitSignal ?? code}).`));
+  const stderrTail = keepStderrTail(child.stderr);
+  // "close" follows the last stderr chunk; "exit" can come first and drop the final diagnostics.
+  child.on("close", (code, exitSignal) => {
+    fail(new Error(`Speech process exited (${exitSignal ?? code}).`, { cause: stderrTail() }));
     signal.removeEventListener("abort", stop);
     exited.resolve();
   });
@@ -385,9 +387,20 @@ async function loadNativeSpeechModelOnce(
     stop();
     await exited.promise;
   };
+  const cores = NodeOS.availableParallelism();
   let loaded: Reply;
   try {
-    loaded = await send({ kind: "load", path, moduleUrl, acceleration });
+    loaded = await send({
+      kind: "load",
+      path,
+      moduleUrl,
+      acceleration,
+      vadPath,
+      // The library default is a thread per core, and those threads spin while they wait on
+      // each other, so a decode on a machine busy with agents slows down several times over.
+      // Half the cores avoids most of that at a modest cost when the machine is idle.
+      nThreads: Math.min(cores, Math.max(2, Math.floor(cores / 2))),
+    });
   } catch (error) {
     await dispose();
     throw error;

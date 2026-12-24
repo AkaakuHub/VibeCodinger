@@ -1,16 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import {
   ThreadPullRequestLink,
   type EnvironmentId,
   type PullRequestRef,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { PullRequestRef } from "@vibecodinger/contracts/pullRequest";
+import { ThreadPullRequestLink } from "@vibecodinger/contracts/threadPullRequest";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import { useMessages } from "gt-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
-import {
-  savedPullRequestStack,
-  pullRequestStackView,
-} from "../components/pullRequest/pullRequestStackSnapshot";
+import { savedPullRequestStack } from "@vibecodinger/client-runtime/pull-request-stack";
+import { pullRequestStackView } from "../components/pullRequest/pullRequestStackSnapshot";
 import { pullRequestStackAtom } from "./pullRequests";
 import { useEnvironmentQuery } from "./query";
 import { environmentThreadShells } from "./threads";

@@ -5,7 +5,7 @@ import type {
   AdvertisedEndpointReachability,
   AdvertisedEndpointSource,
   AdvertisedEndpointStatus,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/remoteAccess";
 
 export interface CreateAdvertisedEndpointInput {
   readonly id: string;

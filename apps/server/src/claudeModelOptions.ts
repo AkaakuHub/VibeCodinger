@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@vibecodinger/contracts";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
 import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,

@@ -1,11 +1,4 @@
-import type {
-  ServerProvider,
-  ServerProviderVersionAdvisory,
-  ServerProviderCompatibilityAdvisory,
-} from "@vibecodinger/contracts";
-import { msg } from "gt-react";
-
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { ProviderStatusKey } from "@vibecodinger/client-runtime/provider-status";
 
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
@@ -23,6 +16,7 @@ export const PROVIDER_STATUS_STYLES = {
   warning: {
     dot: "bg-warning",
   },
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 } as const;
 
 export type ProviderStatusKey = keyof typeof PROVIDER_STATUS_STYLES;
@@ -207,3 +201,6 @@ export function getProviderVersionAdvisoryPresentation(
     targetVersion: null,
   };
 }
+=======
+} as const satisfies Record<ProviderStatusKey, { readonly dot: string }>;
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97

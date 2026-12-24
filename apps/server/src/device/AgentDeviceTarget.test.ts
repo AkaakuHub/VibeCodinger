@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises concurrent real CLI subprocesses.
+// oxlint-disable effecttsgo/node-builtin-import -- exercises concurrent real CLI subprocesses.
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeChildProcess from "node:child_process";
@@ -8,8 +8,10 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Layer from "effect/Layer";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import {
   agentDeviceCloseOutcome,
   bindAgentDeviceLauncher,
@@ -180,6 +182,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect("passes each command only the bound flags agent-device accepts for it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -255,6 +258,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   it("tells a released session from a close that failed or timed out", () => {
     const result = (code: number | null, stderr = "", timedOut = false) => ({
       stdout: "",
@@ -275,6 +280,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     expect(agentDeviceCloseOutcome(result(null, "", true))).toBe("timed-out");
   });
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.live("stops before agent-device when VibeCodinger's device connection is down", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -345,6 +351,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   it.effect("prunes the launchers of ended sessions and keeps the shared one", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -370,6 +378,7 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
     ),
   );
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32")(
     "tells the agent to reopen the device when the runtime it was bound to is gone",
     () =>
@@ -400,6 +409,8 @@ exec '${process.execPath.replaceAll("'", "'\"'\"'")}' "$@"
       ),
   );
 
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   it.effect("runs two hosts concurrently and only updates the reconnected host", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -425,7 +436,7 @@ if (process.env.AGENT_DEVICE_DAEMON_BASE_URL) process.exit(2);`,
       );
       const ports = [yield* listeningPort, yield* listeningPort, yield* listeningPort];
       for (const [index, file] of files.entries())
-        yield* writeAgentDeviceConfig(file, {
+        yield* writeAgentDeviceConfig(dir, file, {
           baseUrl: `http://127.0.0.1:${ports[index]}`,
           token: `token-${index}`,
         });
@@ -442,12 +453,16 @@ if (process.env.AGENT_DEVICE_DAEMON_BASE_URL) process.exit(2);`,
           ],
           { env: { ...process.env, AGENT_DEVICE_DAEMON_BASE_URL: "http://wrong-host" } },
         ).then((result) => JSON.parse(result.stdout));
-      expect(yield* Effect.promise(() => Promise.all(files.map(invoke)))).toEqual([
+      expect(
+        yield* Effect.forEach(files, (file) => Effect.promise(() => invoke(file)), {
+          concurrency: "unbounded",
+        }),
+      ).toEqual([
         { daemonBaseUrl: `http://127.0.0.1:${ports[0]}`, daemonAuthToken: "token-0" },
         { daemonBaseUrl: `http://127.0.0.1:${ports[1]}`, daemonAuthToken: "token-1" },
       ]);
       const second = yield* fs.readFileString(files[1]!);
-      yield* writeAgentDeviceConfig(files[0]!, {
+      yield* writeAgentDeviceConfig(dir, files[0]!, {
         baseUrl: `http://127.0.0.1:${ports[2]}`,
         token: "new",
       });
@@ -479,5 +494,88 @@ if (process.env.AGENT_DEVICE_DAEMON_BASE_URL) process.exit(2);`,
       Effect.provideService(HostProcess.ExecutablePath, "/packaged/vibecodinger"),
       Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     ),
+  );
+
+  it.effect("leaves no temporary directory behind after a write or a failed rename", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const stateDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-config-cleanup-" });
+      const file = yield* agentDeviceConfigPath(stateDir, "mini", path);
+      const entries = fs.readDirectory(path.dirname(file));
+      const endpoint = (port: number) => ({ baseUrl: `http://127.0.0.1:${port}`, token: "t" });
+      yield* writeAgentDeviceConfig(stateDir, file, endpoint(1001));
+      yield* writeAgentDeviceConfig(stateDir, file, endpoint(1002));
+      expect(yield* entries).toEqual([path.basename(file)]);
+      if (HostProcess.Platform.defaultValue() !== "win32")
+        expect((yield* fs.stat(file)).mode & 0o777).toBe(0o600);
+      const failed = yield* writeAgentDeviceConfig(stateDir, file, endpoint(1003)).pipe(
+        Effect.provideService(FileSystem.FileSystem, {
+          ...fs,
+          rename: () =>
+            Effect.fail(PlatformError.badArgument({ module: "FileSystem", method: "rename" })),
+        }),
+        Effect.exit,
+      );
+      expect(Exit.isFailure(failed)).toBe(true);
+      expect(yield* entries).toEqual([path.basename(file)]);
+    }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+  );
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "stops agent-device and reports its signal when the launcher is terminated",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-device-signals-" });
+        const entryPath = path.join(dir, "cli.mjs");
+        yield* fs.writeFileString(
+          entryPath,
+          "console.log(process.pid); setInterval(() => {}, 10_000);",
+        );
+        const cmd = yield* bindAgentDeviceLauncher({
+          entryPath,
+          stateDir: dir,
+          session: "t3-signals",
+          targetArgs: ["--config", "/h.json", "--session", "t3-signals"],
+        });
+        const launcher = yield* Effect.acquireRelease(
+          Effect.sync(() =>
+            NodeChildProcess.spawn(
+              process.execPath,
+              [path.join(path.dirname(cmd), "agent-device-launcher.mjs"), "snapshot"],
+              { stdio: ["ignore", "pipe", "ignore"] },
+            ),
+          ),
+          (launcher) => Effect.sync(() => launcher.kill("SIGKILL")),
+        );
+        const exited = new Promise((resolve) =>
+          launcher.once("exit", (code, signal) => resolve({ code, signal })),
+        );
+        const childPid = yield* Effect.acquireRelease(
+          Effect.promise(
+            () =>
+              new Promise<number>((resolve) =>
+                launcher.stdout.once("data", (chunk: Buffer) => resolve(Number(chunk.toString()))),
+              ),
+          ),
+          // Without forwarding, the child would outlive the test.
+          (pid) =>
+            Effect.sync(() => {
+              try {
+                process.kill(pid, "SIGKILL");
+              } catch {}
+            }),
+        );
+        launcher.kill("SIGTERM");
+        expect(yield* Effect.promise(() => exited)).toEqual({ code: null, signal: "SIGTERM" });
+        expect(() => process.kill(childPid, 0)).toThrow();
+      }).pipe(
+        Effect.scoped,
+        Effect.provideService(HostProcess.IsExecutable, false),
+        Effect.provideService(HostProcess.ExecutablePath, process.execPath),
+        Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      ),
   );
 });

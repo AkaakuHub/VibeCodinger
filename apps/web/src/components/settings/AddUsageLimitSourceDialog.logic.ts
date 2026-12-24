@@ -1,4 +1,5 @@
-import { type UnifiedSettings, UsageLimitSourceId } from "@vibecodinger/contracts";
+import type { UnifiedSettings } from "@vibecodinger/contracts/settings";
+import { UsageLimitSourceId } from "@vibecodinger/contracts/usageLimitSourceId";
 
 export function sourceIdFromUrl(
   url: string,

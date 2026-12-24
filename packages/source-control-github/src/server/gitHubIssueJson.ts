@@ -1,6 +1,6 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@vibecodinger/contracts";
+import { TrimmedNonEmptyString } from "@vibecodinger/contracts/baseSchemas";
 import type {
   IssueActor,
   IssueComment,
@@ -10,8 +10,8 @@ import type {
   IssueState,
   IssueTemplate,
   IssueViewerPermissions,
-  PullRequestState,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/issue";
+import type { PullRequestState } from "@vibecodinger/contracts/pullRequest";
 import { decodeJsonResult } from "@vibecodinger/shared/schemaJson";
 import type { TrackerIssueSummary } from "@vibecodinger/source-control-core/server/IssueTracker";
 

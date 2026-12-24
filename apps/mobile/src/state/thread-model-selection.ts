@@ -1,19 +1,24 @@
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import { errorDisplayMessage } from "@vibecodinger/client-runtime/errors";
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ModelSelection,
-  type ThreadId,
-} from "@vibecodinger/contracts";
+  isAtomCommandInterrupted,
+  runAtomCommand,
+  squashAtomCommandFailure,
+} from "@vibecodinger/client-runtime/state/runtime";
+import { errorDisplayMessage } from "@vibecodinger/client-runtime/errors";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
 
 import { scopedThreadKey } from "../lib/scopedEntities";
 import * as Dialog from "../components/ui/Dialog";
-import { msg } from "gt-react-native";
-import { m } from "../i18n/messages";
+import { type M, msg } from "gt-react-native";
 import { appAtomRegistry } from "./atom-registry";
 import { activeComposerDraftKey, getQueuedRunEdit, isQueuedRunEditSaving } from "./queued-run-edit";
 import { readEnvironmentScope } from "./session";
@@ -31,6 +36,7 @@ export function selectThreadModel(
     readonly draftKey?: string;
   },
   value: ModelSelection,
+  m: M,
 ): void {
   const threadKey = scopedThreadKey(ref.environmentId, ref.threadId);
   // Its own object, so an older reply for an equal pick cannot release this one.
@@ -61,14 +67,12 @@ export function selectThreadModel(
     // Released on the reply, so a later change from another client shows.
     if (result._tag === "Success") {
       releaseComposerDraftModelSelection(threadKey, modelSelection);
-    } else {
+    } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       Dialog.alert(
         m(msg("Could not apply model selection")),
         m(
-          msg("This model pick was not saved. {detail}", {
-            detail: errorDisplayMessage(error, m) ?? m(msg("Try again.")),
-          }),
+          msg`This model pick was not saved. ${{ detail: errorDisplayMessage(error, m) ?? m(msg("Try again.")) }}`,
         ),
       );
     }

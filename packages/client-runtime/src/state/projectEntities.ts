@@ -1,12 +1,9 @@
-import type {
-  EnvironmentId,
-  OrchestrationProjectShell,
-  OrchestrationV2ShellSnapshot,
-  ProjectId,
-  ScopedProjectRef,
-  ServerConfig,
-} from "@vibecodinger/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@vibecodinger/contracts/environment";
+import type { OrchestrationProjectShell } from "@vibecodinger/contracts/orchestrationProject";
+import type { OrchestrationV2ShellSnapshot } from "@vibecodinger/contracts/orchestrationV2";
+import type { ServerConfig } from "@vibecodinger/contracts/server";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentProject } from "./models.ts";
 import { scopeProject } from "./models.ts";

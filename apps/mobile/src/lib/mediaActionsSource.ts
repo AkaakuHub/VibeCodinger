@@ -1,6 +1,16 @@
 import type { MediaReference } from "@vibecodinger/client-runtime/media-reference";
-import type { AssetResource, EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import type { AssetResource } from "@vibecodinger/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import type { FileBackedComposerAttachment } from "./composerImages";
+
+export type AttachPreviewFile = (
+  loadFile: (signal: AbortSignal) => Promise<{
+    readonly uri: string;
+    readonly name: string;
+    readonly mimeType: string;
+    readonly dispose: () => void;
+  } | null>,
+) => Promise<void>;
 
 export type MediaActionsSource = {
   readonly reference?: MediaReference;

@@ -1,4 +1,5 @@
-import type { ScopedThreadRef, SourceControlProviderKind } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { SourceControlProviderKind } from "@vibecodinger/contracts/sourceControl";
 import { T, useMessages, Var } from "gt-react";
 import { ExternalLinkIcon, TriangleAlertIcon } from "lucide-react";
 

@@ -3,6 +3,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
 import { visibleLinkedThreads } from "@vibecodinger/client-runtime/state/threads";
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import {
   settlePromise,
   squashAtomCommandFailure,
@@ -13,11 +14,16 @@ import type {
   ScopedThreadRef,
   ThreadId,
 } from "@vibecodinger/contracts";
+=======
+import { settlePromise, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { PullRequestRef } from "@vibecodinger/contracts/pullRequest";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import { MessageSquareIcon } from "lucide-react";
-import { Branch, msg, T, useGT } from "gt-react";
+import { useMessages, Select, msg, T, useGT, select, plural, part } from "gt-react";
 import { useState } from "react";
 
-import { m } from "~/i18n/messages";
 import { threadPullRequestLinkMode } from "@vibecodinger/client-runtime/thread-pull-request-compatibility";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
 
@@ -26,9 +32,9 @@ import { normalizeThreadPullRequestKey } from "@vibecodinger/client-runtime/thre
 import {
   useAnyEnvironmentHiding,
   useEnvironmentThreadRefs,
-  useServerConfigs,
-  useThreadShell,
+  useQuietThreadShellSelector,
 } from "~/state/entities";
+import { environmentPresentations } from "~/state/presentation";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { environmentThreadShells } from "~/state/threads";
 import { useEnvironmentQuery } from "~/state/query";
@@ -53,11 +59,13 @@ interface PullRequestThreadLinksProps {
 }
 
 export function PullRequestThreadLinks(props: PullRequestThreadLinksProps) {
-  const configs = useServerConfigs();
-  if (
-    threadPullRequestLinkMode(configs.get(props.environmentId)?.environment.capabilities) ===
-    "unsupported"
-  ) {
+  const supported = useAtomValue(
+    environmentPresentations.serverConfigsAtom,
+    (configs) =>
+      threadPullRequestLinkMode(configs.get(props.environmentId)?.environment.capabilities) !==
+      "unsupported",
+  );
+  if (!supported) {
     return null;
   }
   return <EnabledPullRequestThreadLinks key={`${props.environmentId}:${props.url}`} {...props} />;
@@ -71,15 +79,20 @@ function EnabledPullRequestThreadLinks({
   display,
   onPickerOpenChange,
 }: PullRequestThreadLinksProps) {
+  const m = useMessages();
   const parsedUrl = sourceControlClients.parseChangeRequestUrl(url);
   const parsed = parsedUrl?.link ?? null;
   const term = changeRequestTermKind(
     (parsedUrl?.definition ?? sourceControlClients.get(undefined)).changeRequest,
   );
-  const thread = useThreadShell(threadRef?.environmentId === environmentId ? threadRef : null);
-  const currentThreadRef = thread === null ? null : threadRef;
   const linking = usePullRequestLinking(environmentId);
-  const linkedHere = linking.isLinked(thread, url);
+  const sameEnvThreadRef = threadRef?.environmentId === environmentId ? threadRef : null;
+  const linkState = useQuietThreadShellSelector(sameEnvThreadRef, (shell) => {
+    if (shell === null) return "missing" as const;
+    return linking.isLinked(shell, url) ? ("linked" as const) : ("unlinked" as const);
+  });
+  const currentThreadRef = linkState === "missing" ? null : sameEnvThreadRef;
+  const linkedHere = linkState === "linked";
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
   const hidingAnywhere = useAnyEnvironmentHiding();
   const loadedThreadRefs = useEnvironmentThreadRefs(environmentId);
@@ -115,16 +128,24 @@ function EnabledPullRequestThreadLinks({
         type: "error",
         title: remove
           ? m(
-              msg(
-                "Could not unlink the {term, select, mr {merge request} cr {change request} other {pull request}}",
+              msg`Could not unlink the ${select(
                 { term },
-              ),
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )}`,
             )
           : m(
-              msg(
-                "Could not link the {term, select, mr {merge request} cr {change request} other {pull request}}",
+              msg`Could not link the ${select(
                 { term },
-              ),
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )}`,
             ),
         description: thrownErrorMessage(error, m) ?? String(error),
       });
@@ -151,13 +172,14 @@ function EnabledPullRequestThreadLinks({
   );
   const linkedThreadsLabel =
     linkedThreads.length > 0
-      ? gt(
-          "{count, plural, one {Linked from {count} thread} other {Linked from {count} threads}}",
+      ? gt`${plural(
+          { count: linkedThreads.length },
           {
-            count: linkedThreads.length,
+            one: part`Linked from ${{ count: linkedThreads.length }} thread`,
+            other: part`Linked from ${{ count: linkedThreads.length }} threads`,
           },
-        )
-      : gt("Linked threads");
+        )}`
+      : gt`Linked threads`;
   return (
     <>
       {display === "count" && (linkedThreads.length > 0 || relations.error !== null) ? (
@@ -180,7 +202,7 @@ function EnabledPullRequestThreadLinks({
               <span aria-hidden>{linkedThreads.length || "?"}</span>
             </Button>
           }
-          label={gt("{label}. Search in the command palette.", { label: linkedThreadsLabel })}
+          label={gt`${{ label: linkedThreadsLabel }}. Search in the command palette.`}
         />
       ) : null}
       {display === "menu-item" ? (
@@ -200,10 +222,10 @@ function EnabledPullRequestThreadLinks({
             <PullRequestGlyph.link aria-hidden className="size-3.5" />
           )}
           {linkedHere
-            ? gt("Unlink from this thread")
+            ? gt`Unlink from this thread`
             : currentThreadRef
-              ? gt("Link to this thread")
-              : gt("Link to thread")}
+              ? gt`Link to this thread`
+              : gt`Link to thread`}
         </MenuItem>
       ) : null}
       {display === "picker" ? (
@@ -212,9 +234,9 @@ function EnabledPullRequestThreadLinks({
             <DialogTitle className="sr-only">
               <T>
                 Link{" "}
-                <Branch branch={term} mr="merge request" cr="change request">
+                <Select value={term} mr="merge request" cr="change request">
                   pull request
-                </Branch>{" "}
+                </Select>{" "}
                 to a thread
               </T>
             </DialogTitle>

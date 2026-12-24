@@ -4,13 +4,11 @@ import {
   useComposerDraftModelState,
 } from "../../composerDraftStore";
 import { draftModelSelectionApplies } from "../../lib/chatThreadActions";
-import {
-  type ModelSelection,
-  type ProjectId,
-  ProviderDriverKind,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@vibecodinger/contracts";
+import type { ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 import {
   NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,

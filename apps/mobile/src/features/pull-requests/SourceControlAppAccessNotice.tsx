@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@vibecodinger/contracts";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import {
   readHostCredentialSettings,
   sourceControlClients,

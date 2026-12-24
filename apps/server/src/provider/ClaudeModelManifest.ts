@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@vibecodinger/contracts";
+import { TrimmedNonEmptyString } from "@vibecodinger/contracts/baseSchemas";
 import { compareSemverVersions, parseSemver } from "@vibecodinger/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

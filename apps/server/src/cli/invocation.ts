@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import type { ServerInstallation } from "@vibecodinger/contracts";
+import type { ServerInstallation } from "@vibecodinger/contracts/environment";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { resolveCommandPath } from "@vibecodinger/shared/shell";
 
@@ -15,7 +15,46 @@ import {
   resolveLauncherPath,
 } from "../cloud/pinnedRuntime.ts";
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 const PINNED_RUNTIME_ENTRY = /^(.*)\/runtime\/versions\/[^/]+\/vibecodinger$/;
+=======
+const PINNED_RUNTIME_ENTRY = /^(.*)\/runtime\/versions\/[^/]+\/t3$/;
+const MAX_SYMLINK_HOPS = 40;
+
+/** Follows a chain of links to the one that points into a runtime/versions dir, like the kernel would. */
+const followLauncherSymlinks = Effect.fn("invocation.followLauncherSymlinks")(function* (
+  launchedAs: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  let current = launchedAs;
+  for (let hop = 0; hop < MAX_SYMLINK_HOPS; hop++) {
+    const link = yield* fs.readLink(current).pipe(Effect.option);
+    if (Option.isNone(link)) return undefined;
+    // A relative target resolves from the link's real directory, not the spelling that reached it.
+    const realDir = yield* fs.realPath(path.dirname(current)).pipe(Effect.option);
+    if (Option.isNone(realDir)) return undefined;
+    const target = path.resolve(realDir.value, link.value);
+    if (PINNED_RUNTIME_ENTRY.test(target)) {
+      return { launcher: path.join(realDir.value, path.basename(current)), target };
+    }
+    current = target;
+  }
+  return undefined;
+});
+
+/** A launcher script execs the runtime itself, so look for the script that runs it. */
+const findLauncherScript = Effect.fn("invocation.findLauncherScript")(function* (
+  launchedAs: string,
+  versionsDir: string,
+) {
+  const launcher = yield* findPosixLauncher({ launchedAs, versionsDir });
+  // None for a runtime started directly, as SSH launches do, or through a copy.
+  if (launcher === undefined) return undefined;
+  const target = yield* readPosixLauncherTarget(launcher);
+  return target === undefined ? undefined : { launcher, target };
+});
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 
 export type CliRunner = "npx" | "pnpm dlx" | "bunx";
 
@@ -78,6 +117,7 @@ export const resolveServerInstallation = Effect.gen(function* () {
   if (runtime) {
     const launchedAs = yield* resolveLauncherPath;
     if (launchedAs === undefined) return null;
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
     const link = yield* fs.readLink(launchedAs).pipe(Effect.option);
     // A launcher script execs the runtime itself, so look for the script that runs it.
     const launcher = Option.isSome(link)
@@ -93,6 +133,16 @@ export const resolveServerInstallation = Effect.gen(function* () {
       : yield* readPosixLauncherTarget(launcher);
     // Keep the home as the launcher spells it; `vibecodinger update` only repoints launchers into that spelling.
     const linked = target === undefined ? null : PINNED_RUNTIME_ENTRY.exec(target);
+=======
+    const isLink = yield* fs.readLink(launchedAs).pipe(Effect.isSuccess);
+    const found = isLink
+      ? yield* followLauncherSymlinks(launchedAs)
+      : yield* findLauncherScript(launchedAs, path.join(runtime[1] || "/", "runtime/versions"));
+    if (found === undefined) return null;
+    const { launcher, target } = found;
+    // Keep the home as the launcher spells it; `t3 update` only repoints launchers into that spelling.
+    const linked = PINNED_RUNTIME_ENTRY.exec(target);
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     if (!linked || (yield* fs.realPath(linked[1] || "/")) !== (runtime[1] || "/")) return null;
     return {
       kind: "vc-launcher",
@@ -185,6 +235,7 @@ const resolveInstallLauncher = Effect.gen(function* () {
 export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand")(function* (
   subcommand: string,
   args: ReadonlyArray<string> = [],
+  systemPathOnly = false,
 ) {
   const platform = yield* HostProcess.Platform;
   const withArgs = (prefix: string) =>
@@ -195,7 +246,12 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
     return { command: withArgs(command), launcher: false };
   const onPath = yield* resolveCommandPath("vibecodinger");
   if (onPath !== null) {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
     const shim = (yield* HostProcess.Environment).VIBECODINGER_CLI_PATH?.trim();
+=======
+    const path = yield* Path.Path;
+    const shim = (yield* HostProcess.Environment).T3CODE_CLI_PATH?.trim();
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     const fs = yield* FileSystem.FileSystem;
     const real = (file: string) => fs.realPath(file).pipe(Effect.orElseSucceed(() => null));
     // Windows `vibecodinger.cmd` shims are text files that never realpath to the executable they run.
@@ -208,15 +264,26 @@ export const resolveHostCliCommand = Effect.fn("invocation.resolveHostCliCommand
             ),
           )
         : null;
-    if (own === null || own === (yield* real(onPath))) {
-      const path = yield* Path.Path;
+    const realOnPath = own === null ? null : yield* real(onPath);
+    const launcherTarget =
+      own === null || realOnPath === null || realOnPath === own || platform === "win32"
+        ? undefined
+        : yield* readPosixLauncherTarget(realOnPath);
+    const matchesLauncher =
+      launcherTarget !== undefined &&
+      path.isAbsolute(launcherTarget) &&
+      (yield* real(launcherTarget)) === own;
+    if (own === null || realOnPath === own || matchesLauncher) {
       const searchPath = (yield* HostProcess.Environment).PATH ?? "";
       // With an empty or relative PATH entry, plain `vibecodinger` depends on the directory it runs from.
       const cwdDependent =
         platform !== "win32" &&
         searchPath.length > 0 &&
         searchPath.split(":").some((entry) => !path.isAbsolute(entry));
-      if (!cwdDependent) return { command: withArgs(command), launcher: false };
+      const outsideSystemPath =
+        systemPathOnly && !ROOT_PATH_DIRECTORIES.includes(path.dirname(onPath));
+      if (!cwdDependent && !outsideSystemPath)
+        return { command: withArgs(command), launcher: false };
       const quoted = hostShellWord(platform, path.resolve(onPath));
       return { command: withArgs(`${quoted} ${subcommand}`), launcher: false };
     }
@@ -250,13 +317,12 @@ export const resolveRootCliCommand = Effect.fn("invocation.resolveRootCliCommand
   subcommand: string,
   args: ReadonlyArray<string> = [],
 ) {
-  const { command, launcher } = yield* resolveHostCliCommand(subcommand, args);
-  if (launcher) return `sudo ${command}`;
   const executablePath = yield* HostProcess.ExecutablePath;
   const systemNode = ROOT_PATH_DIRECTORIES.some((directory) =>
     executablePath.startsWith(`${directory}/`),
   );
-  return systemNode ? `sudo ${command}` : `sudo env "PATH=$PATH" ${command}`;
+  const { command, launcher } = yield* resolveHostCliCommand(subcommand, args, systemNode);
+  return launcher || systemNode ? `sudo ${command}` : `sudo env "PATH=$PATH" ${command}`;
 });
 
 const ROOT_PATH_DIRECTORIES = [

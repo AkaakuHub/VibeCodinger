@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@vibecodinger/contracts";
+import type { ProjectEntry } from "@vibecodinger/contracts/project";
 
 export interface FileTreeNode {
   readonly path: string;

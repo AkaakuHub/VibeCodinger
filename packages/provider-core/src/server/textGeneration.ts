@@ -1,11 +1,10 @@
-import type {
-  BranchNamingOptions,
-  ChatAttachment,
-  ModelSelection,
-  ProjectId,
-  PullRequestReviewGuide,
-  TextGenerationError,
-} from "@vibecodinger/contracts";
+import type { ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ChatAttachment } from "@vibecodinger/contracts/chatAttachment";
+import type { TextGenerationError } from "@vibecodinger/contracts/git";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { PullRequestReviewGuide } from "@vibecodinger/contracts/pullRequestReviewGuide";
+import type { BranchNamingOptions } from "@vibecodinger/contracts/settings";
+import type * as Duration from "effect/Duration";
 import type * as Effect from "effect/Effect";
 
 import type { TextGenerationPolicy } from "./textGenerationPolicy.ts";
@@ -55,6 +54,8 @@ export interface BranchNameGenerationInput {
   attachments?: ReadonlyArray<ChatAttachment> | undefined;
   modelSelection: ModelSelection;
   projectId?: ProjectId | null | undefined;
+  /** Limits the model's answer, and separately any wait for a provider update. Startup is not counted. */
+  responseTimeout?: `${number} ${Duration.Unit}` | undefined;
 }
 
 export interface BranchNameGenerationResult {

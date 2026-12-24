@@ -1,9 +1,14 @@
 import { msg } from "gt-i18n";
 import { translatableDetail } from "../errors/translatable.ts";
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import type {
   AuthClientPresentationMetadata,
   ExecutionEnvironmentDescriptor,
 } from "@vibecodinger/contracts";
+=======
+import type { ExecutionEnvironmentDescriptor } from "@vibecodinger/contracts/environment";
+import { withRelayClientTracing } from "@vibecodinger/shared/relayTracing";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -11,7 +16,15 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import { appendClientConnectionParams } from "../authorization/remote.ts";
+=======
+import {
+  appendClientAnalyticsParams,
+  currentClientAnalyticsParams,
+  rpcSocketUrl,
+} from "../authorization/remote.ts";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as ClientCapabilities from "../platform/capabilities.ts";
 import {
@@ -76,6 +89,7 @@ const isBearerProfile = Schema.is(BearerConnectionProfile);
 const isSshProfile = Schema.is(SshConnectionProfile);
 const isBearerCredential = Schema.is(BearerConnectionCredential);
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 function primarySocketUrl(
   target: PrimaryConnectionTarget,
   clientMetadata: AuthClientPresentationMetadata | undefined,
@@ -88,6 +102,8 @@ function primarySocketUrl(
   return url.toString();
 }
 
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary")(function* () {
   const auth = yield* ClientCapabilities.PrimaryEnvironmentAuth;
   const presentation = yield* ClientCapabilities.ClientPresentation;
@@ -99,6 +115,7 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
   ) {
     const bearerToken = yield* auth.bearerToken;
     if (Option.isNone(bearerToken)) {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       const descriptor =
         new URL(target.httpBaseUrl).protocol === "https:"
           ? yield* fetchRemoteEnvironmentDescriptor({ httpBaseUrl: target.httpBaseUrl }).pipe(
@@ -112,11 +129,19 @@ const makePrimaryBroker = Effect.fn("clientRuntime.connection.broker.makePrimary
           actual: descriptor.environmentId,
         });
       }
+=======
+      const url = rpcSocketUrl(target.wsBaseUrl);
+      yield* appendClientAnalyticsParams(url, presentation.metadata, "direct");
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       return {
         environmentId: target.environmentId,
         label: target.label,
         httpBaseUrl: target.httpBaseUrl,
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
         socketUrl: primarySocketUrl(target, presentation.metadata),
+=======
+        socketUrl: url.toString(),
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
         httpAuthorization: null,
         ...(descriptor === undefined ? {} : { descriptor }),
         target,
@@ -152,9 +177,7 @@ const makeBearerBroker = Effect.fn("clientRuntime.connection.broker.makeBearer")
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg("Connection profile {connectionId} is not a bearer connection.", {
-            connectionId: target.connectionId,
-          }),
+          msg`Connection profile ${{ connectionId: target.connectionId }} is not a bearer connection.`,
         ),
       });
     }
@@ -228,9 +251,7 @@ const makeSshBroker = Effect.fn("clientRuntime.connection.broker.makeSsh")(funct
       return yield* new ConnectionBlockedError({
         reason: "configuration",
         ...translatableDetail(
-          msg("Connection profile {connectionId} is not an SSH connection.", {
-            connectionId: target.connectionId,
-          }),
+          msg`Connection profile ${{ connectionId: target.connectionId }} is not an SSH connection.`,
         ),
       });
     }
@@ -327,7 +348,9 @@ export const make = Effect.gen(function* () {
         actual: descriptor.environmentId,
       });
     }
-    return { prepared, descriptor };
+    // The descriptor fetch takes time, and the user can turn telemetry off during it.
+    const socketUrl = yield* currentClientAnalyticsParams(prepared.socketUrl);
+    return { prepared: { ...prepared, socketUrl }, descriptor };
   });
 
   const prepare = Effect.fn("clientRuntime.connection.broker.prepare")(function* (

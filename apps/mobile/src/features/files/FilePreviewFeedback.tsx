@@ -25,8 +25,13 @@ export function FilePreviewNotice(props: { readonly title?: string; readonly chi
   return (
     <View className="border-b border-warning-border bg-warning px-4 py-2">
       {props.title ? (
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
         <Text className="text-2xs font-vc-bold uppercase text-warning-foreground">
           {props.title}
+=======
+        <Text className="text-2xs font-t3-bold text-warning-foreground">
+          {props.title.toUpperCase()}
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
         </Text>
       ) : null}
       <Text className="text-xs leading-snug text-warning-foreground">{props.children}</Text>

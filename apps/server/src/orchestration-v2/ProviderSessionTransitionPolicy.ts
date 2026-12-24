@@ -1,9 +1,6 @@
-import type {
-  ModelSelection,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@vibecodinger/contracts";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@vibecodinger/contracts/providerPolicy";
 import { modelSelectionsEqual } from "@vibecodinger/shared/model";
 
 import type { ProviderContinuationIdentity } from "@vibecodinger/provider-core/server/driver";

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { isAtomCommandInterrupted } from "@vibecodinger/client-runtime/state/runtime";
 import * as Schema from "effect/Schema";
 

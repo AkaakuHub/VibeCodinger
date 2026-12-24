@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@vibecodinger/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@vibecodinger/contracts/ipc";
 
 import { RELEASES_URL, TRIAGE_CLI_COMMAND } from "../branding.logic";
 
@@ -28,7 +28,14 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
     const state = await bridge?.cliCommand.getState();
     // Windows reports onPath from its PATH entry alone; only an existing launcher proves it runs.
     if (state?.launcherPath) {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       return state.onPath ? TRIAGE_CLI_COMMAND : `${launcherCommand(state.launcherPath)} triage`;
+=======
+      // In WSL-only mode onPath describes the distro, not the host shell this command is pasted into.
+      return state.onPath && state.wslDistro === undefined
+        ? "t3 triage"
+        : `${launcherCommand(state.launcherPath)} triage`;
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     }
   } catch (error) {
     console.warn("Could not read the desktop CLI state.", error);
@@ -37,7 +44,7 @@ export async function resolveTriageCommand(bridge: DesktopBridge | undefined) {
 }
 
 /** The update button only appears when the desktop updater has a newer build to offer. */
-export function updateActionFor(state: DesktopUpdateState | null | undefined) {
+function updateActionFor(state: DesktopUpdateState | null | undefined) {
   switch (state?.status) {
     case "available":
       return { kind: "download" } as const;

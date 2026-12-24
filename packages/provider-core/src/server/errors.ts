@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 
 export class ProviderDriverError extends Schema.TaggedError<ProviderDriverError>()(

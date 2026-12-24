@@ -1,4 +1,4 @@
-import type { ProviderOptionSelection } from "@vibecodinger/contracts";
+import type { ProviderOptionSelection } from "@vibecodinger/contracts/model";
 import { appAtomRegistry } from "./atom-registry";
 import {
   modelOptionMemoryAtom,

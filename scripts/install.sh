@@ -224,7 +224,8 @@ archive="${stem}.tar.gz"
 versions_dir="${app_data_home}/runtime/versions"
 target_dir="${versions_dir}/${version}"
 
-if [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
+if [ -f "${target_dir}/t3" ] && [ -x "${target_dir}/t3" ] &&
+  [ -f "${target_dir}/.install-complete" ] && [ "$(cat "${target_dir}/.install-complete")" = "$version" ]; then
   step "Version ${version} is already downloaded."
 else
   mkdir -p "$versions_dir"
@@ -384,7 +385,12 @@ fi
 first_t3="$(command -v vibecodinger 2>/dev/null | tr -s / || true)"
 case "$first_t3" in "" | "${bin_dir}/vibecodinger") first_t3= ;; esac
 if [ -n "$first_t3" ]; then
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   printf '  Another vibecodinger at %s runs first, so run %s%s/vibecodinger%s to use this one.\n\n' "$first_t3" "$bold" "$bin_dir" "$reset"
+=======
+  shown="$(printf '%sx' "${bin_dir}/t3" | sed "s/'/'\\\\''/g")"
+  printf "  Another t3 at %s runs first, so run %s'%s'%s to use this one.\\n\\n" "$first_t3" "$bold" "${shown%x}" "$reset"
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 else
   case ":${PATH}:" in
     *":${bin_dir}:"* | *":${bin_dir}/:"*) printf '  Run %svibecodinger%s to use VibeCodinger here, or %svibecodinger up%s to use it from your other devices.\n\n' "$bold" "$reset" "$bold" "$reset" ;;

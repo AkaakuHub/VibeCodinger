@@ -1,14 +1,14 @@
-import type {
-  BrowserImportInput,
-  BrowserImportResult,
-  BrowserImportSource,
-  BrowserImportUnavailableReason,
-} from "@vibecodinger/contracts";
 import {
+  type BrowserImportInput,
+  type BrowserImportResult,
+  type BrowserImportSource,
+  type BrowserImportUnavailableReason,
   BrowserImportFailureReason,
+} from "@vibecodinger/contracts/browserImport";
+import {
   type ManagedPolicyDocument,
   managedPolicyDeniedMessage,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/managedPolicy";
 import * as Context from "effect/Context";
 import type { Session } from "electron";
 import * as Effect from "effect/Effect";
@@ -17,7 +17,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import type { ManagedPolicyFileError } from "@vibecodinger/shared/managedPolicyFile";
@@ -154,7 +154,7 @@ const cookieHost = (url: string): string => {
   }
 };
 
-export const writeCookies = Effect.fn("BrowserImport.writeCookies")(function* (
+const writeCookies = Effect.fn("BrowserImport.writeCookies")(function* (
   session: { readonly cookies: Pick<Session["cookies"], "set" | "flushStore"> },
   read: CookieReadResult,
 ) {

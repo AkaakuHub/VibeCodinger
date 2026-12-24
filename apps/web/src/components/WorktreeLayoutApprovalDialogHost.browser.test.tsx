@@ -1,10 +1,6 @@
-import {
-  AuthFilesystemReadScope,
-  AuthTerminalOperateScope,
-  EnvironmentId,
-  ProjectId,
-  type WorktreeLayoutCommand,
-} from "@vibecodinger/contracts";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@vibecodinger/contracts/auth";
+import { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@vibecodinger/contracts/workspaceFolders";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { commands, page, userEvent } from "vite-plus/test/browser";
 

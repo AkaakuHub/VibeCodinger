@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -57,7 +58,7 @@ export interface ThreadStatusLineModel {
   readonly accessibilityLabel?: string;
   /** Tapping the label opens the state's detail. */
   readonly onOpen?: () => void;
-  readonly action: {
+  readonly action?: {
     readonly label: string;
     readonly accessibilityLabel: string;
     readonly disabled: boolean;
@@ -69,7 +70,9 @@ export interface ThreadStatusLineModel {
 export function ThreadStatusLine(props: {
   readonly line: ThreadStatusLineModel;
   readonly iconColor: ColorValue;
+  readonly onClose?: () => void;
 }) {
+  const gt = useGT();
   const { line } = props;
   const { action } = line;
   const body = (
@@ -81,7 +84,23 @@ export function ThreadStatusLine(props: {
     </>
   );
   return (
-    <View className="mb-3 flex-row items-center gap-1.5 px-1 py-1">
+    <View
+      className={
+        props.onClose
+          ? "flex-row items-center gap-1.5 bg-thread-canvas pl-1 pr-4"
+          : "mb-3 flex-row items-center gap-1.5 px-1 py-1"
+      }
+    >
+      {props.onClose ? (
+        <Pressable
+          accessibilityLabel={gt`Close`}
+          accessibilityRole="button"
+          className="size-10 items-center justify-center active:opacity-70"
+          onPress={props.onClose}
+        >
+          <SymbolView name="xmark" size={12} tintColor={props.iconColor} />
+        </Pressable>
+      ) : null}
       {line.onOpen ? (
         <Pressable
           accessibilityRole="button"
@@ -101,6 +120,7 @@ export function ThreadStatusLine(props: {
           {body}
         </View>
       )}
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       <Text className="text-xs text-foreground-muted">·</Text>
       <Pressable
         accessibilityRole="button"
@@ -113,6 +133,24 @@ export function ThreadStatusLine(props: {
       >
         <Text className="font-vc-medium text-xs text-foreground">{action.label}</Text>
       </Pressable>
+=======
+      {action ? (
+        <>
+          <Text className="text-xs text-foreground-muted">·</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.accessibilityLabel}
+            accessibilityState={{ disabled: action.disabled }}
+            disabled={action.disabled}
+            onPress={action.onPress}
+            hitSlop={8}
+            className={`active:opacity-70 ${action.disabled ? "opacity-50" : ""}`}
+          >
+            <Text className="font-t3-medium text-xs text-foreground">{action.label}</Text>
+          </Pressable>
+        </>
+      ) : null}
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     </View>
   );
 }

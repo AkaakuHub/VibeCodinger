@@ -1,7 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import { GraphQLClient, GraphQLClientError, GraphQLGroup } from "effect/graphql";
+import * as GraphQLClient from "effect/graphql/GraphQLClient";
+import * as GraphQLClientError from "effect/graphql/GraphQLClientError";
+import * as GraphQLGroup from "effect/graphql/GraphQLGroup";
 import {
   IssueTrackerKind,
   type IssueCapabilities,
@@ -9,7 +11,7 @@ import {
   type IssueInvolvement,
   type IssueLabel,
   type IssueListSort,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/issue";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,
@@ -265,13 +267,17 @@ export const make = Effect.gen(function* () {
 
     getIssue: Effect.fn("GitHubIssueTracker.getIssue")(function* (input) {
       const { owner, name, number } = yield* issue(input, "getIssue");
-      const [result, statusRead] = yield* Effect.all(
-        [
-          client.IssueDetail({ owner, name, number }).pipe(graphql(input.host, "getIssue")),
-          issueStatuses(input, owner, name, number, "getIssue"),
-        ],
-        { concurrency: 2 },
+      const legacy = client.IssueDetail({ owner, name, number }).pipe(
+        graphql(input.host, "getIssue"),
+        Effect.map((result) => ({ result, statusRead: null })),
       );
+      const { result, statusRead } = yield* asksStatuses(input.host)
+        ? client.IssueDetailWithStatus({ owner, name, number }).pipe(
+            graphql(input.host, "getIssue"),
+            Effect.map((result) => ({ result, statusRead: result.repository })),
+            Effect.catchIf(statusesRefused, () => legacy),
+          )
+        : legacy;
       const repository = result.repository;
       const raw = repository?.issue;
       if (repository == null || raw == null) return yield* notFound("getIssue");

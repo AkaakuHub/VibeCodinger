@@ -1,4 +1,5 @@
-import type { ModelSelection, OrchestrationV2ProviderCapabilities } from "@vibecodinger/contracts";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { OrchestrationV2ProviderCapabilities } from "@vibecodinger/contracts/orchestrationV2";
 
 export interface ProviderSelectionTransitionInput {
   readonly current: ModelSelection;

@@ -1,16 +1,17 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { NotificationHandler } from "@muse-code/sdk";
-import { ProviderInstanceId, type ServerProviderModel } from "@vibecodinger/contracts";
+import { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProviderModel } from "@vibecodinger/contracts/server";
 import { MuseSettings } from "../settings.ts";
 import { createModelSelection } from "@vibecodinger/shared/model";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";
+import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
 
 import type { MuseSdkHost } from "./sdk.ts";
-import { museModelCapabilities } from "./modelCatalog.ts";
 import { makeMuseTextGeneration } from "./textGeneration.ts";
 
 const settings = Schema.decodeSync(MuseSettings)({ enabled: true });
@@ -142,6 +143,7 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect("uses low effort by default and normalizes stale efforts against the model", () =>
     Effect.gen(function* () {
       for (const { saved, variants, expected } of [
@@ -291,6 +293,8 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   it.effect("settles when the transport closes before completion", () =>
     Effect.gen(function* () {
       const test = fixture();
@@ -305,13 +309,19 @@ it.layer(NodeServices.layer)("Muse text generation", (it) => {
     }),
   );
 
-  it.effect("releases the host when interrupted after the turn starts", () =>
+  it.effect("gives up on an unanswered branch name after its response timeout", () =>
     Effect.gen(function* () {
       const test = fixture();
       const service = yield* test.make;
-      const fiber = yield* service.generateThreadTitle(titleInput).pipe(Effect.forkChild);
+      const pending = yield* service
+        .generateBranchName({ ...titleInput, responseTimeout: "20 seconds" })
+        .pipe(Effect.flip, Effect.forkChild);
       yield* Effect.promise(() => test.started);
-      yield* Fiber.interrupt(fiber);
+      yield* TestClock.adjust("20 seconds");
+      expect(yield* Fiber.join(pending)).toMatchObject({
+        _tag: "TextGenerationError",
+        detail: "Timed out after 20 seconds.",
+      });
       expect(test.host.close).toHaveBeenCalledOnce();
     }),
   );

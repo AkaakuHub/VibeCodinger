@@ -1,24 +1,12 @@
-import type { DeviceHostSummary } from "@vibecodinger/contracts";
+import type { DeviceHostSummary } from "@vibecodinger/contracts/device";
 import * as Effect from "effect/Effect";
 import { describe, expect, it } from "@effect/vitest";
 
-import { agentDeviceQuickStart, pngDimensions, resolveHostId } from "./handlers.ts";
-
-const device = {
-  hostId: "local",
-  id: "ABCD-1234",
-  platform: "ios" as const,
-  name: "iPhone 17 Pro",
-  version: "iOS 27.0",
-  booted: true,
-  physical: false,
-};
+import { resolveHostId } from "./handlers.ts";
 
 const hosts = [
   { id: "local", label: "This machine" },
   { id: "0dc4f37b-5e0a-4f4c-9a51-0c6b8e8a1f2d", label: "oliverMac" },
-  { id: "mini-1", label: "Mac mini" },
-  { id: "mini-2", label: "Mac mini" },
 ].map((host): DeviceHostSummary => ({
   ...host,
   kind: host.id === "local" ? "local" : "ssh",
@@ -39,6 +27,7 @@ describe("device tool helpers", () => {
       expect(yield* resolveHostId(hosts, "olivermac")).toBe(mac);
     }),
   );
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 
   it.effect("rejects an unknown or ambiguous host and lists the candidates", () =>
     Effect.gen(function* () {
@@ -110,4 +99,6 @@ describe("device tool helpers", () => {
     expect(pngDimensions(png)).toEqual({ width: 1179, height: 2556 });
     expect(pngDimensions(new Uint8Array([1, 2, 3]))).toEqual({ width: 0, height: 0 });
   });
+=======
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 });

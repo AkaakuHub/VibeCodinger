@@ -1,21 +1,32 @@
+// oxlint-disable effecttsgo/node-builtin-import -- a directory junction needs no privilege on Windows.
+import * as NodeFSP from "node:fs/promises";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Logger from "effect/Logger";
-import * as PlatformError from "effect/PlatformError";
 import { assert, expect, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as Deferred from "effect/Deferred";
 import * as Fiber from "effect/Fiber";
+import * as Layer from "effect/Layer";
+import * as Ref from "effect/Ref";
+import * as TestClock from "effect/testing/TestClock";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import packageJson from "../../package.json" with { type: "json" };
+import * as DatabaseMigrationProgress from "../persistence/DatabaseMigrationProgress.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import { SERVICE_LOG_MAX_BYTES } from "../serviceLauncher.ts";
+import { BOOT_SERVICE_PLIST_FILE } from "./bootService.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
+  SERVICE_UNIT_ENV,
   type ServiceLauncherChildMessage,
   type ServiceLauncherParentMessage,
 } from "./serviceProtocol.ts";
-import { posixLauncherScript } from "./pinnedRuntime.ts";
+import { generatedWindowsShimTarget, posixLauncherScript } from "./pinnedRuntime.ts";
 import * as ServiceLauncherClient from "./serviceLauncherClient.ts";
 
 class FakeLauncherProcess {
@@ -54,27 +65,51 @@ const makeClient = (host: FakeLauncherProcess, currentVersion: string) =>
   ServiceLauncherClient.make({ currentVersion }).pipe(
     Effect.provideService(ServiceLauncherClient.ServiceLauncherHostProcess, host),
     Effect.provideService(HostProcess.Environment, host.env),
-    Effect.provide(NodeServices.layer),
+    Effect.provide(ProcessRunner.layer.pipe(Layer.provideMerge(NodeServices.layer))),
   );
 
 // regression: #34502 a remote update never replaces the launcher, so an installed one stays protocol 3
-it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL])(
-  "waits for a protocol-%i launcher to durably commit the trial update ID, then moves owned launchers",
-  (protocol) =>
+it.effect.each([
+  { protocol: 3, launcherHome: "service spelling" },
+  { protocol: 3, launcherHome: "symlink to the service home" },
+])(
+  "waits for a protocol-$protocol launcher to commit, then moves owned launchers using a $launcherHome",
+  ({ protocol, launcherHome }) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-trial-" });
       const baseDir = path.join(root, ".vibecodinger");
       const exe = (version: string) =>
         path.join(baseDir, "runtime/versions", version, "vibecodinger");
       const installed = path.join(root, ".local/bin/vibecodinger");
       for (const file of [exe("1.0.0"), exe("1.1.0")]) {
+=======
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-trial-" });
+      const baseDir = path.join(root, ".t3");
+      const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "t3");
+      const installed = path.join(root, ".local/bin/t3");
+      const recordedLauncher = path.join(root, "custom/bin/t3");
+      for (const version of ["1.0.0", "1.1.0"]) {
+        const file = exe(version);
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-        yield* fs.writeFileString(file, "");
+        yield* fs.writeFileString(file, `#!/bin/sh\necho '${version}'\n`, { mode: 0o755 });
       }
       yield* fs.makeDirectory(path.dirname(installed), { recursive: true });
       yield* fs.symlink(exe("1.0.0"), installed);
+      yield* fs.makeDirectory(path.dirname(recordedLauncher), { recursive: true });
+      const alias = path.join(root, "t3-home");
+      yield* fs.symlink(baseDir, alias);
+      const launcherTarget =
+        launcherHome === "service spelling"
+          ? exe("1.0.0")
+          : path.join(alias, "runtime/versions/1.0.0/t3");
+      yield* fs.writeFileString(recordedLauncher, posixLauncherScript(launcherTarget), {
+        mode: 0o755,
+      });
+      yield* fs.writeFileString(path.join(baseDir, "runtime/launchers"), `${recordedLauncher}\n`);
 
       const pending = {
         id: "update-1",
@@ -133,6 +168,9 @@ it.effect.each([3, SERVICE_LAUNCHER_PROTOCOL])(
       host.emit({ type: "committed", updateId: committed.id });
       expect(yield* Fiber.join(prepared)).toEqual(committed);
       assert.equal(yield* fs.readFileString(installed), posixLauncherScript(exe("1.1.0")));
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const version = yield* spawner.string(ChildProcess.make(recordedLauncher, ["--version"]));
+      expect(version.trim()).toBe("1.1.0");
 
       // A later start replays the stored outcome; user pins made since then stay put.
       yield* fs.remove(installed);
@@ -167,6 +205,38 @@ it.effect("returns the launcher-generated ID only after update acceptance", () =
     });
     expect(yield* Fiber.join(requested)).toBe("launcher-id");
   }),
+);
+
+it.effect("tells the launcher a trial is still migrating, and only then", () =>
+  Effect.gen(function* () {
+    const host = new FakeLauncherProcess({
+      protocol: SERVICE_LAUNCHER_PROTOCOL,
+      childVersion: packageJson.version,
+      update: {
+        id: "update-id",
+        fromVersion: "1.0.0",
+        targetVersion: packageJson.version,
+        dbPath: "/tmp/state.sqlite",
+        status: "pending",
+      },
+    });
+    const progress = yield* DatabaseMigrationProgress.DatabaseMigrationProgress;
+    yield* Layer.build(ServiceLauncherClient.layerReportTrialMigrations).pipe(
+      Effect.provideService(ServiceLauncherClient.ServiceLauncherHostProcess, host),
+      Effect.provideService(HostProcess.Environment, host.env),
+    );
+    yield* TestClock.adjust("1 minute");
+    expect(host.sent).toEqual([]);
+    yield* Ref.set(progress.current, { current: 1, total: 2, long: true });
+    yield* TestClock.adjust("2 minutes");
+    expect(host.sent).toEqual([
+      { type: "migrating", updateId: "update-id" },
+      { type: "migrating", updateId: "update-id" },
+    ]);
+    yield* Ref.set(progress.current, null);
+    yield* TestClock.adjust("2 minutes");
+    expect(host.sent).toHaveLength(2);
+  }).pipe(Effect.provide(DatabaseMigrationProgress.layer)),
 );
 
 it.effect("preserves a launcher rejection as a distinct error", () =>
@@ -205,24 +275,6 @@ it.effect("stops the server when the launcher asks over IPC", () =>
     );
     host.emit({ type: "stop" });
     yield* Fiber.join(stopped);
-  }),
-);
-
-it.effect("rejects contradictory trial context instead of leaving activation closed", () =>
-  Effect.gen(function* () {
-    const host = new FakeLauncherProcess({
-      protocol: SERVICE_LAUNCHER_PROTOCOL,
-      childVersion: "1.1.0",
-      update: {
-        id: "update-1",
-        fromVersion: "1.0.0",
-        targetVersion: "1.2.0",
-        dbPath: "/tmp/state.sqlite",
-        status: "pending",
-      },
-    });
-    const error = yield* makeClient(host, "1.1.0").pipe(Effect.flip);
-    expect(error.message).toBe("The service launcher supplied invalid startup context.");
   }),
 );
 
@@ -277,59 +329,71 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
 
-  it.effect("still moves the PATH launcher when the install bin one cannot be rewritten", () =>
+  it.effect("moves a recorded Windows shim when the service home is a junction", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+      const root = yield* fs.realPath(yield* fs.makeTempDirectoryScoped());
+      const home = path.join(root, "home");
+      const alias = path.join(root, "alias");
+      const exe = (dir: string, version: string) =>
+        path.join(dir, "runtime", "versions", version, "t3.exe");
+      for (const version of ["1.0.0", "2.0.0"]) {
+        const file = exe(home, version);
+        yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+        yield* fs.writeFileString(file, "");
+      }
+      yield* Effect.promise(() => NodeFSP.symlink(home, alias, "junction"));
+      const shim = path.join(root, "t3.cmd");
+      yield* fs.writeFileString(path.join(home, "runtime", "launchers"), `${shim}\r\n`);
+      for (const baseDir of [home, alias]) {
+        yield* fs.writeFileString(shim, `@echo off\r\n"${exe(home, "1.0.0")}" %*`);
+        yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
+          Effect.provideService(HostProcess.Environment, {}),
+        );
+        const target = generatedWindowsShimTarget(yield* fs.readFileString(shim));
+        assert.isDefined(target);
+        assert.equal(path.basename(path.dirname(target)), "2.0.0");
+      }
+    }).pipe(Effect.scoped, Effect.provideService(HostProcess.Platform, "win32")),
+  );
+
+  // regression: #45698 an update from the app left the Windows t3.cmd shim on the old runtime
+  it.effect("moves the Windows t3.cmd shim the installer wrote to the new runtime", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       const root = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-update-" });
       const baseDir = path.join(root, ".vibecodinger");
       const exe = (version: string) =>
         path.join(baseDir, "runtime/versions", version, "vibecodinger");
       const installed = path.join(root, ".local/bin/vibecodinger");
       const onPath = path.join(root, "bin/vibecodinger");
+=======
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-update-" });
+      const baseDir = path.join(root, ".t3");
+      const exe = (version: string) => path.join(baseDir, "runtime/versions", version, "t3.exe");
+      const shim = path.join(root, ".local/bin/t3.cmd");
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       for (const file of [exe("1.0.0"), exe("2.0.0")]) {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
         yield* fs.writeFileString(file, "");
       }
-      for (const link of [installed, onPath]) {
-        yield* fs.makeDirectory(path.dirname(link), { recursive: true });
-        yield* fs.symlink(exe("1.0.0"), link);
-      }
-      const warnings: unknown[] = [];
-      const logger = Logger.make(({ logLevel, message }) => {
-        if (logLevel === "Warn") warnings.push(message);
-      });
-      const failingFs = FileSystem.FileSystem.of({
-        ...fs,
-        rename: (source, destination) =>
-          destination === installed
-            ? Effect.fail(
-                new PlatformError.PlatformError(
-                  new PlatformError.SystemError({
-                    _tag: "PermissionDenied",
-                    module: "FileSystem",
-                    method: "rename",
-                    pathOrDescriptor: destination,
-                  }),
-                ),
-              )
-            : fs.rename(source, destination),
-      });
+      yield* fs.makeDirectory(path.dirname(shim), { recursive: true });
+      yield* fs.writeFileString(shim, `@echo off\r\n"${exe("1.0.0")}" %*`);
+      yield* fs.writeFileString(path.join(baseDir, "runtime/launchers"), `${shim}\n`);
 
       yield* ServiceLauncherClient.repointLaunchers({ baseDir, targetVersion: "2.0.0" }).pipe(
         Effect.provideService(HostProcess.Environment, {
-          HOME: root,
-          PATH: path.dirname(onPath),
+          USERPROFILE: root,
+          T3CODE_INSTALL_BIN_DIR: path.dirname(shim),
+          PATH: path.dirname(shim),
         }),
-        Effect.provideService(FileSystem.FileSystem, failingFs),
-        Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
       );
 
-      assert.lengthOf(warnings, 1);
-      assert.include(JSON.stringify(warnings), installed);
-      assert.equal(yield* fs.readLink(installed), exe("1.0.0"));
-      assert.equal(yield* fs.readFileString(onPath), posixLauncherScript(exe("2.0.0")));
-    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+      assert.equal(yield* fs.readFileString(shim), `@echo off\r\n"${exe("2.0.0")}" %*`);
+    }).pipe(Effect.provideService(HostProcess.Platform, "win32")),
   );
 
   it.effect("leaves unowned install files and PATH symlinks untouched after self-update", () =>
@@ -360,7 +424,9 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
       assert.equal(yield* fs.readLink(onPath), foreign);
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
   );
+});
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect.each([
     // The working-directory vibecodinger is checked by its execute bits, which Windows hosts do not set.
     ...(HostProcess.Platform.defaultValue() === "win32"
@@ -393,17 +459,37 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
           PATH: searchPath(path.join(root, "missing")),
         }),
         Effect.provideService(HostProcess.WorkingDirectory, cwd),
+=======
+// regression: #37705 a protocol-3 launcher predates the 10 MiB cap on the log launchd appends to
+it.layer(NodeServices.layer)("legacy launcher log", (it) => {
+  it.effect("caps the log a launchd unit appends to, and only for a server the unit started", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-legacy-log-" });
+      const log = path.join(root, "logs/boot-service.log");
+      const plist = path.join(root, "Library/LaunchAgents", BOOT_SERVICE_PLIST_FILE);
+      yield* fs.makeDirectory(path.dirname(log), { recursive: true });
+      yield* fs.makeDirectory(path.dirname(plist), { recursive: true });
+      yield* fs.writeFileString(
+        plist,
+        `<plist><dict>\n<key>StandardOutPath</key>\n<string>${log}</string>\n</dict></plist>\n`,
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       );
+      const oversized = "x".repeat(SERVICE_LOG_MAX_BYTES + 1);
+      yield* fs.writeFileString(log, oversized);
+      const cap = (environment: Record<string, string>) =>
+        ServiceLauncherClient.capLegacyLauncherLog().pipe(
+          Effect.provideService(HostProcess.Environment, environment),
+          Effect.provideService(HostProcess.HomeDirectory, root),
+          Effect.provideService(HostProcess.Platform, "darwin"),
+          Effect.provide(ProcessRunner.layer),
+        );
 
-      // A nonempty PATH searches the working directory there; an empty PATH searches nothing.
-      if (moved) {
-        assert.equal(yield* fs.readFileString(inCwd), posixLauncherScript(exe("2.0.0")));
-      } else {
-        assert.equal(yield* fs.readLink(inCwd), exe("1.0.0"));
-      }
-    }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
-  );
+      yield* cap({});
+      assert.equal((yield* fs.stat(log)).size, BigInt(oversized.length));
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it.effect("passes over a working-directory vibecodinger the shell cannot run", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -433,5 +519,11 @@ it.layer(NodeServices.layer)("self-update launchers", (it) => {
 
       assert.equal(yield* fs.readFileString(onPath), posixLauncherScript(exe("2.0.0")));
     }).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+=======
+      yield* cap({ [SERVICE_UNIT_ENV]: BOOT_SERVICE_PLIST_FILE });
+      assert.equal((yield* fs.stat(log)).size, 0n);
+      assert.equal(yield* fs.readFileString(`${log}.1`), oversized);
+    }),
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   );
 });

@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2GetNativeChildWorkResult,
   OrchestrationV2NativeChildWork,
-  ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,7 +34,7 @@ export function NativeChildWorkSheet(props: {
   );
   const children = query.data?.children;
   return (
-    <Sheet title={gt("Subagent work")} onClose={props.onClose}>
+    <Sheet title={gt`Subagent work`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
@@ -65,7 +64,7 @@ export function NativeChildWorkSheet(props: {
         )}
         <View className="flex-row justify-end">
           <Button
-            label={gt("Refresh")}
+            label={gt`Refresh`}
             tone="secondary"
             disabled={query.isPending}
             onPress={query.refresh}
@@ -81,7 +80,11 @@ function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) 
   const { child } = props;
   return (
     <View className="gap-2">
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       <Text className="font-vc-bold text-sm text-foreground">{child.role || gt("Subagent")}</Text>
+=======
+      <Text className="font-t3-bold text-sm text-foreground">{child.role || gt`Subagent`}</Text>
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       <Text selectable className="font-sans text-sm text-foreground-secondary">
         {child.prompt}
       </Text>

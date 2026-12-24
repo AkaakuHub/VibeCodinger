@@ -1,6 +1,6 @@
 import { bootstrapRemoteBearerSession } from "@vibecodinger/client-runtime/authorization";
 import type { RemoteEnvironmentRequestError } from "@vibecodinger/client-runtime/rpc";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@vibecodinger/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@vibecodinger/contracts/ipc";
 import { currentDesktopBootstrapToken } from "@vibecodinger/shared/desktopBootstrapToken";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";

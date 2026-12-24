@@ -4,7 +4,7 @@
  *
  * @module provider-fx/client
  */
-import { ProviderDriverKind } from "@vibecodinger/contracts";
+import { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
 import { defineProviderClient } from "@vibecodinger/provider-core/client";
 
 import { FxSettings } from "./settings.ts";

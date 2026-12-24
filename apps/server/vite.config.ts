@@ -1,5 +1,7 @@
 import "vite-plus/test/config";
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- tsdown needs the asset path when it reads this config.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown embeds the server assets and Pi extension as source text.
+import * as NodeFS from "node:fs";
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- tsdown needs the asset path when it reads this config.
 import * as NodePath from "node:path";
 import { defineConfig, mergeConfig } from "vite-plus";
 
@@ -10,6 +12,7 @@ import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
 
 // NSIS install time tracks file count, not bytes.
+import { cliAssets } from "../../scripts/lib/cli-assets.ts";
 import {
   isExternalCliDependency,
   shouldBundleCliDependency,
@@ -17,6 +20,20 @@ import {
 
 export { shouldBundleCliDependency };
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
+=======
+const sourceDir = NodePath.join(import.meta.dirname, "src");
+const serverAssets = Object.fromEntries(
+  NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
+    .sort()
+    .map((file) => [
+      file.replaceAll("\\", "/"),
+      NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
+    ]),
+);
+
+const repoEnv = loadRepoEnv();
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =
@@ -26,16 +43,21 @@ const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(buildVersion) ? "ni
 const releaseBuild = process.env.VIBECODINGER_RELEASE_BUILD === "1";
 
 // tsdown SEA needs one chunk (sourcemaps count) and Node >=25.7, so package separately.
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 // "bundle" emits the embedded CLI. "1" builds dist-exe/vibecodinger from the bootstrap.
 // TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
 // "bootstrap" stops at bin.mjs for scripts/cli.ts to inject (linux-arm64).
 const packMode = process.env.VIBECODINGER_PACK_EXE;
 const packBootstrap = packMode === "1" || packMode === "bootstrap";
+=======
+// "bundle" emits the embedded CLI. "1" builds dist-exe/t3 from the bootstrap.
+const packMode = process.env.T3CODE_PACK_EXE;
+const packBootstrap = packMode === "1";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 const packExecutable = packBootstrap || packMode === "bundle";
 const cliAssetDir = process.env.VIBECODINGER_CLI_ASSET_DIR ?? "";
 if (packExecutable && !cliAssetDir) throw new Error("Build the executable with build:exe.");
-// TEMPORARY one-time Node fix. Remove when fixed: https://github.com/nodejs/node/issues/67048
-// No linux-arm64: --build-sea output cannot load on 16/64 KiB page kernels, so it builds natively.
+const bundledOfficeEngines = new Set<string>();
 const SEA_TARGETS = {
   "darwin-arm64": { platform: "darwin", arch: "arm64" },
   "darwin-x64": { platform: "darwin", arch: "x64" },
@@ -80,11 +102,6 @@ export default mergeConfig(
           dependsOn: ["@vibecodinger/web#build"],
           cache: false,
         },
-        // A local tsbuildinfo is leftover build state, not a typecheck input.
-        typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
-        },
       },
     },
     pack: {
@@ -100,19 +117,49 @@ export default mergeConfig(
             };
           },
         },
+        {
+          // The web client beside the bundle already ships these engines.
+          name: "t3code:office-engines",
+          transform: {
+            filter: { id: /@betteroffice/, code: /_bg\.wasm/ },
+            handler: (source) => ({
+              map: null,
+              code: source.replaceAll(
+                /new URL\("\.\/generated\/(?:edit\/)?((?:docx_edit|pptx_wasm|xlsx_wasm)_bg)\.wasm",import\.meta\.url\)/g,
+                (_, engine: string) => {
+                  bundledOfficeEngines.add(engine);
+                  const assets = 'new URL("./client/assets/",import.meta.url)';
+                  return `new URL(process.getBuiltinModule("node:fs").readdirSync(${assets}).find((name)=>name.startsWith("${engine}-")),${assets})`;
+                },
+              ),
+            }),
+          },
+          buildEnd() {
+            if (!packBootstrap && bundledOfficeEngines.size !== 3)
+              this.error("BetterOffice changed how it locates its engines.");
+          },
+        },
       ],
       // SEA embeds one entry; expose the workers as hidden subcommands.
+      // Desktop precompiles server.mjs. Shared chunks can also be named server-<hash>.mjs.
       entry: packBootstrap
         ? ["src/bin.ts"]
         : packExecutable
           ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts", "src/process-launcher.ts"],
+          : ["src/bin.ts", "src/claude-history-worker.ts", "src/server.ts"],
       outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
       sourcemap: !packExecutable,
+      // V8 keeps every loaded module's source resident.
+      minify: true,
       clean: true,
-      // SEA can only resolve built-ins; keep dynamic imports inside each emitted module.
-      ...(packExecutable ? { outputOptions: { codeSplitting: false } } : {}),
-      ...(packMode === "1"
+      outputOptions: {
+        // One non-ASCII character makes V8 store a chunk's whole source as UTF-16.
+        charset: "ascii",
+        keepNames: true,
+        // The SEA main can only resolve built-ins; bin.ts serves the CLI's chunks from SEA assets.
+        ...(packBootstrap ? { codeSplitting: false } : {}),
+      },
+      ...(packBootstrap
         ? {
             exe: {
               fileName: "vibecodinger",
@@ -123,7 +170,7 @@ export default mergeConfig(
                 useCodeCache: false,
                 // The bootstrap loads the embedded CLI with require(esm).
                 execArgv: ["--require-module"],
-                assets: { "binMain.mjs": NodePath.join(cliAssetDir, "binMain.mjs") },
+                assets: cliAssets(cliAssetDir),
               },
             },
           }
@@ -141,8 +188,36 @@ export default mergeConfig(
         js: "#!/usr/bin/env node\n",
       },
       define: {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
         __VIBECODINGER_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
         __VIBECODINGER_RELEASE_BUILD__: JSON.stringify(releaseBuild),
+=======
+        __T3CODE_SERVER_ASSETS__: JSON.stringify(serverAssets),
+        __T3CODE_PI_MCP_EXTENSION__: JSON.stringify(
+          NodeFS.readFileSync(
+            new URL("../../packages/provider-pi/src/server/mcpExtension.ts", import.meta.url),
+            "utf8",
+          ),
+        ),
+        __T3CODE_BUILD_CHANNEL__: JSON.stringify(cliBuildChannel),
+        __T3CODE_TELEMETRY_CHANNEL__: JSON.stringify(telemetryChannel),
+        __T3CODE_BUILD_RELAY_URL__: JSON.stringify(repoEnv.T3CODE_RELAY_URL?.trim() ?? ""),
+        __T3CODE_BUILD_CLERK_PUBLISHABLE_KEY__: JSON.stringify(
+          repoEnv.T3CODE_CLERK_PUBLISHABLE_KEY?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_CLERK_CLI_OAUTH_CLIENT_ID__: JSON.stringify(
+          repoEnv.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_URL__: JSON.stringify(
+          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_URL?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_DATASET__: JSON.stringify(
+          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_DATASET?.trim() ?? "",
+        ),
+        __T3CODE_BUILD_RELAY_CLIENT_OTLP_TRACES_TOKEN__: JSON.stringify(
+          repoEnv.T3CODE_RELAY_CLIENT_OTLP_TRACES_TOKEN?.trim() ?? "",
+        ),
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
       },
     },
     test: {

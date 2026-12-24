@@ -1,4 +1,5 @@
-import type { AssetResource, ThreadId } from "@vibecodinger/contracts";
+import type { AssetResource } from "@vibecodinger/contracts/assets";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import {
   audioMimeTypeFromExtension,
   mediaMimeType,

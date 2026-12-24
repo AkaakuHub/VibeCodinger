@@ -1,13 +1,14 @@
-import {
-  CommandId,
-  OrchestratorMcpFailure,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type ThreadMetadataMcpAction,
-  type ThreadMetadataMcpUpdateInput,
-  type ThreadMetadataMcpUpdateResult,
-  ThreadId,
-} from "@vibecodinger/contracts";
+import { CommandId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+} from "@vibecodinger/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@vibecodinger/contracts/orchestratorMcp";
+import type {
+  ThreadMetadataMcpAction,
+  ThreadMetadataMcpUpdateInput,
+  ThreadMetadataMcpUpdateResult,
+} from "@vibecodinger/contracts/threadMetadataMcp";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -15,8 +16,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
+import { firstLineTitle } from "./firstLineTitle.ts";
 import type { McpInvocationScope } from "./McpInvocationContext.ts";
-import { threadNotFound } from "./threadAccess.ts";
+import { targetRequired, threadNotFound } from "./threadAccess.ts";
 
 export class ThreadMetadataMcpService extends Context.Service<
   ThreadMetadataMcpService,
@@ -70,7 +72,7 @@ function metadataCommand(input: {
         type: "thread.metadata.update",
         commandId: input.commandId,
         threadId: input.threadId,
-        title: input.update.title!,
+        title: firstLineTitle(input.update.title) ?? input.update.title!,
       };
     case "regenerate_title":
       return {
@@ -126,10 +128,14 @@ const make = Effect.gen(function* () {
 
     const threadId = input.threadId ?? scope.thread?.threadId;
     if (threadId === undefined) {
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
       return yield* failure(
         "target_required",
         "Pass threadId: this MCP client is not running inside a VibeCodinger thread.",
       );
+=======
+      return yield* targetRequired(scope, "threadId");
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
     }
     const shell = yield* threadManagement
       .getThreadShell(threadId)

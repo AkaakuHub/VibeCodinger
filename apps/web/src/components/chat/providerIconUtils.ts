@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@vibecodinger/contracts";
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
 import { resolveModelShortName } from "@vibecodinger/client-runtime/provider-clients";
 
 export type ModelEsque = {

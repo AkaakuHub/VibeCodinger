@@ -1,4 +1,4 @@
-import type { ScopedProjectRef } from "@vibecodinger/contracts";
+import type { ScopedProjectRef } from "@vibecodinger/contracts/environment";
 import { resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
 import { resolveNewThreadModelSelection } from "@vibecodinger/shared/usageLimits";
 

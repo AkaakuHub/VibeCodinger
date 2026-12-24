@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
 
 interface FilterProject {
   readonly id: ProjectId;

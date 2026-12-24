@@ -1,8 +1,13 @@
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import type {
   EnvironmentId,
   PullRequestRef,
   PullRequestStackMembership,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestStackMembership } from "@vibecodinger/contracts/pullRequest";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 import { usePullRequestStack } from "~/state/usePullRequestStack";
@@ -48,9 +53,7 @@ function StackBody({
       <PullRequestStackHeader number={stackNumber} />
       <MenuGroupLabel>
         {query.error ??
-          (query.isPending
-            ? gt("Loading stack…")
-            : gt("This pull request is no longer in a stack."))}
+          (query.isPending ? gt`Loading stack…` : gt`This pull request is no longer in a stack.`)}
       </MenuGroupLabel>
     </>
   );
@@ -82,11 +85,7 @@ export function PullRequestStackPopover({
                 className="inline-flex shrink-0 cursor-pointer items-center gap-1 text-xs font-normal text-muted-foreground"
               />
             }
-            aria-label={gt("Stack {number}, layer {position} of {size}", {
-              number: membership.number,
-              position: membership.position,
-              size: membership.size,
-            })}
+            aria-label={gt`Stack ${{ number: membership.number }}, layer ${{ position: membership.position }} of ${{ size: membership.size }}`}
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >

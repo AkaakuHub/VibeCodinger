@@ -1,20 +1,21 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  type ScopedThreadRef,
-  type ThreadLinkedPullRequest,
-  type VcsStatusResult,
-} from "@vibecodinger/contracts";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { VcsStatusResult } from "@vibecodinger/contracts/git";
+import type { ThreadLinkedPullRequest } from "@vibecodinger/contracts/threadPullRequest";
 import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
-import { msg } from "gt-react";
-import { useEffect, useRef } from "react";
-import { m } from "~/i18n/messages";
-import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import { useMessages, msg } from "gt-react";
+import { useEffectEvent, useEffect, useRef } from "react";
+
+import {
+  selectActiveRightPanelSurface,
+  useRightPanelStore,
+  withPullRequestUrlHost,
+} from "../../rightPanelStore";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useLinkedThreadPullRequest } from "../ThreadStatusIndicators";
@@ -30,6 +31,8 @@ export function useThreadLinkedPullRequest(input: {
   readonly threadBranch: string | null;
   readonly gitStatus: Pick<VcsStatusResult, "refName" | "pr"> | null;
 }) {
+  const m = useMessages();
+  const readMessages = useEffectEvent(() => m);
   const { serverThreadRef, persisted, projectId, projectRepository, threadBranch, gitStatus } =
     input;
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -75,7 +78,9 @@ export function useThreadLinkedPullRequest(input: {
       openSurface.repository.toLowerCase() === persisted.repository.toLowerCase() &&
       openSurface.number === persisted.number
     ) {
-      useRightPanelStore.getState().openPullRequest(serverThreadRef, replacement);
+      useRightPanelStore
+        .getState()
+        .openPullRequest(serverThreadRef, withPullRequestUrlHost(replacement));
     }
 
     relinkWriteRef.current = relinkWriteRef.current.then(async () => {
@@ -92,8 +97,9 @@ export function useThreadLinkedPullRequest(input: {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: m(msg("Unable to update the thread pull request")),
-          description: thrownErrorMessage(error, m) ?? m(msg("An error occurred.")),
+          title: readMessages()(msg("Unable to update the thread pull request")),
+          description:
+            thrownErrorMessage(error, readMessages()) ?? readMessages()(msg("An error occurred.")),
         }),
       );
     });

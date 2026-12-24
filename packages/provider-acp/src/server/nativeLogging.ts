@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ThreadId } from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
 import { causeErrorTag } from "@vibecodinger/shared/observability";
 import * as Cause from "effect/Cause";
 import * as SecureRandom from "effect/crypto/SecureRandom";

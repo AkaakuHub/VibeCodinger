@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@vibecodinger/contracts";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@vibecodinger/contracts/settings";
 import {
   noCompatibilityPolicy,
   type ProviderCompatibilityLookup,

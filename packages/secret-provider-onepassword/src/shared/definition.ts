@@ -1,4 +1,4 @@
-import { SecretProviderKind } from "@vibecodinger/contracts";
+import { SecretProviderKind } from "@vibecodinger/contracts/settings";
 import { defineSecretProvider } from "@vibecodinger/secret-provider-core/shared/definition";
 import * as Schema from "effect/Schema";
 

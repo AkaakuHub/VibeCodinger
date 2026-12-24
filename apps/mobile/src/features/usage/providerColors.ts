@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@vibecodinger/contracts";
+import type { UsageProviderKind } from "@vibecodinger/contracts/usage";
 
 export function providerColors(scheme: "light" | "dark"): Record<UsageProviderKind, string> {
   return {

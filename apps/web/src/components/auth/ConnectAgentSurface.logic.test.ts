@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { AuthMcpClientAccess, RuntimeMode } from "@vibecodinger/contracts";
+import { AuthMcpClientAccess } from "@vibecodinger/contracts/auth";
+import { RuntimeMode } from "@vibecodinger/contracts/providerPolicy";
 
 import {
   agentRedirectUrl,

@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@vibecodinger/contracts";
+import type { EnvironmentSpeechModel, EnvironmentSpeechStatus } from "@vibecodinger/contracts/speech";
 import { expect } from "e2e";
 
 import { test, WEB } from "./vc.ts";

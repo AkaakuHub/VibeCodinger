@@ -1,6 +1,7 @@
 import { type EnvironmentConnectionPhase } from "@vibecodinger/client-runtime/connection";
 import type { MarkedText } from "@vibecodinger/client-runtime/errors";
-import { EnvironmentId, ThreadId, type ServerConfig } from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ServerConfig } from "@vibecodinger/contracts/server";
 
 export interface EnvironmentRuntimeState {
   readonly connectionState: EnvironmentConnectionPhase;
@@ -18,6 +19,7 @@ export interface ConnectedEnvironmentSummary {
   readonly displayUrl: string;
   readonly isRelayManaged: boolean;
   readonly isEnabled: boolean;
+  readonly isPinned: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
   readonly connectionError: string | null;
   readonly i18nConnectionError?: MarkedText;

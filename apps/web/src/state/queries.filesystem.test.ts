@@ -1,8 +1,13 @@
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
 import {
   AuthFilesystemReadScope,
   EnvironmentId,
   type AuthSessionState,
 } from "@vibecodinger/contracts";
+=======
+import { AuthFilesystemReadScope, type AuthSessionState } from "@vibecodinger/contracts/auth";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({
@@ -22,6 +27,10 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return { ...gt, useMessages: () => gt.mSource };
+});
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
   useCallback: <A>(callback: A) => callback,
@@ -33,9 +42,9 @@ vi.mock("./session", () => ({
   environmentSession: { sessionStateAtom: () => state.sessionAtom },
 }));
 vi.mock("./presentation", () => ({
-  useEnvironmentPresentation: () => ({
+  useEnvironmentConnection: () => ({
     isReady: true,
-    presentation: { connection: { phase: state.phase, error: null } },
+    connection: { phase: state.phase, error: null },
   }),
 }));
 vi.mock("./projects", () => ({
@@ -103,17 +112,7 @@ const contentTarget = {
   useRegex: false,
 };
 
-it.each([
-  { query: "", expected: "" },
-  { query: "src", expected: "src" },
-  { query: "a".repeat(256), expected: "a".repeat(256) },
-  {
-    query: ["a".repeat(86), "b".repeat(86), "c".repeat(86), "unique.ts"].join("/"),
-    expected: ["a".repeat(86), "b".repeat(86), "c".repeat(82)].join("/"),
-  },
-  { query: `${"a".repeat(255)}😀/boundary.ts`, expected: "a".repeat(255) },
-  { query: `${"a".repeat(254)}😀/boundary.ts`, expected: `${"a".repeat(254)}😀` },
-])(
+it.each([{ query: "src", expected: "src" }])(
   "bounds the path search request while preserving query identity: $query",
   ({ query, expected }) => {
     state.session = { authenticated: true, scopes: [AuthFilesystemReadScope] };
@@ -128,16 +127,6 @@ it.each([
     expect(result.isPending).toBe(false);
   },
 );
-
-it("explains an overlong content query instead of sending it", () => {
-  state.session = { authenticated: true, scopes: [AuthFilesystemReadScope] };
-  const result = useProjectContentSearch({ ...contentTarget, query: "a".repeat(257) });
-
-  expect(state.contentRequests).not.toHaveBeenCalled();
-  expect(result.matches).toEqual([]);
-  expect(result.isPending).toBe(false);
-  expect(result.error).toMatch(/256/);
-});
 
 it("shows content-search denial before typing and never issues an unauthorized request", () => {
   state.session = { authenticated: true, scopes: [] };

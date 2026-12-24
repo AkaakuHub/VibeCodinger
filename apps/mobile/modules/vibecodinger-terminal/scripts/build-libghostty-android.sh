@@ -7,9 +7,15 @@ MODULE_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 VENDOR_DIR="${MODULE_DIR}/../../../../native/libghostty-vt"
 PATCH_DIR="${SCRIPT_DIR}/libghostty-android-patches"
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6:apps/mobile/modules/vibecodinger-terminal/scripts/build-libghostty-android.sh
 GHOSTTY_REVISION="${GHOSTTY_REVISION:-3ff6d08fad56f2d6b81420a27bdc56ee707b453e}"
 GHOSTTY_SOURCE_DIR="${GHOSTTY_SOURCE_DIR:-${HOME}/.cache/vibecodinger/ghostty-${GHOSTTY_REVISION:0:8}}"
 GHOSTTY_ZIG_VERSION="${GHOSTTY_ZIG_VERSION:-0.15.2}"
+=======
+GHOSTTY_REVISION="${GHOSTTY_REVISION:-573c4a21e02311ae87844af26b6a7a179f82858e}"
+GHOSTTY_SOURCE_DIR="${GHOSTTY_SOURCE_DIR:-${HOME}/.cache/t3code/ghostty-${GHOSTTY_REVISION:0:8}}"
+GHOSTTY_ZIG_VERSION="${GHOSTTY_ZIG_VERSION:-0.17.0}"
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97:apps/mobile/modules/t3-terminal/scripts/build-libghostty-android.sh
 GHOSTTY_ZIG="${GHOSTTY_ZIG:-}"
 ANDROID_NDK_HOME="${ANDROID_NDK_HOME:-}"
 
@@ -139,7 +145,7 @@ for entry in "${targets[@]}"; do
   )
 
   mkdir -p "${MODULE_DIR}/android/src/main/jniLibs/${abi}"
-  cp "${prefix}/lib/libghostty-vt.so.0.1.0" \
+  cp -L "${prefix}/lib/libghostty-vt.so" \
     "${MODULE_DIR}/android/src/main/jniLibs/${abi}/libghostty-vt.so"
   "${strip_tool}" --strip-unneeded \
     "${MODULE_DIR}/android/src/main/jniLibs/${abi}/libghostty-vt.so"

@@ -1,7 +1,6 @@
-import { EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
-import { formatInlineContextReference } from "./lib/composerContextReferences";
-import { threadContextReference } from "./lib/composerContextRecords";
+import { formatInlineContextReference } from "@vibecodinger/client-runtime/composer-editor/inline-context-references";
 import { threadContextRecord } from "@vibecodinger/shared/composerContextReferences";
 
 import {
@@ -9,7 +8,6 @@ import {
   carryDisplacedCustomAnswerIntoPrompt,
   derivePendingUserInputProgress,
   projectPendingUserInputAnswer,
-  threadContextsReferencedByAnswer,
   withdrawDisplacedCustomAnswerFromPrompt,
 } from "./pendingUserInput";
 
@@ -22,6 +20,7 @@ describe("projectPendingUserInputAnswer", () => {
     "Reference work",
   );
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it("sends thread chips as readable links with the actual thread ID", () => {
     const answer = `Compare ${formatInlineContextReference(threadContextReference(record))}`;
     expect(projectPendingUserInputAnswer(answer, [record])).toBe(
@@ -30,6 +29,9 @@ describe("projectPendingUserInputAnswer", () => {
   });
 
   // regression: #28022, #36293 review comment and preview annotation chips in an answer reached the agent as bare links
+=======
+  // regression: #28022, #36293, #63149 review comment, preview annotation and terminal chips in an answer reached the agent as bare links
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   it("sends thread draft chips with their full content", () => {
     const reviewComment = {
       id: "file-comment-1",
@@ -55,9 +57,20 @@ describe("projectPendingUserInputAnswer", () => {
       screenshot: null,
       createdAt: "2026-01-01T00:00:00.000Z",
     };
+    const terminalContext = {
+      id: "terminal-1",
+      threadId: ThreadId.make("reference-thread"),
+      createdAt: "2026-01-01T00:00:00.000Z",
+      terminalId: "term-1",
+      terminalLabel: "Terminal 1",
+      lineStart: 5,
+      lineEnd: 6,
+      text: "npm test failed\nAssertionError: expected false to be true",
+    };
     const records = answerContextRecords(undefined, {
       reviewComments: [reviewComment],
       previewAnnotations: [annotation],
+      terminalContexts: [terminalContext],
     });
     const answer = `See my notes: ${records
       .map((record) =>
@@ -72,6 +85,9 @@ describe("projectPendingUserInputAnswer", () => {
     expect(projected).toContain("Rename this to line two updated");
     expect(projected).toContain("+line two changed");
     expect(projected).toContain(`comment: ${annotation.comment}`);
+    expect(projected).toContain(
+      "5 | npm test failed\n6 | AssertionError: expected false to be true",
+    );
   });
 
   // regression: #18789 answers to pending questions lost exact text and option values
@@ -79,22 +95,6 @@ describe("projectPendingUserInputAnswer", () => {
     const options = [" first\t", "second"];
     expect(projectPendingUserInputAnswer(options, [record])).toBe(options);
     expect(projectPendingUserInputAnswer("  Edited answer\n", [record])).toBe("  Edited answer\n");
-  });
-});
-
-describe("threadContextsReferencedByAnswer", () => {
-  const kept = threadContextRecord(
-    { environmentId: EnvironmentId.make("env-answer"), threadId: ThreadId.make("kept-thread") },
-    "Kept work",
-  );
-  const deleted = threadContextRecord(
-    { environmentId: EnvironmentId.make("env-answer"), threadId: ThreadId.make("deleted-thread") },
-    "Deleted work",
-  );
-
-  it("preserves remaining chips without restoring deleted thread records", () => {
-    const answer = `Compare ${formatInlineContextReference(threadContextReference(kept))}`;
-    expect(threadContextsReferencedByAnswer(answer, [deleted, kept])).toEqual([kept]);
   });
 });
 
@@ -128,17 +128,6 @@ describe("pending user input question progress", () => {
     },
   ] as const;
 
-  it("counts a deliberately cleared answer as answered", () => {
-    const question = { ...singleSelectQuestion, initialAnswer: "  Proposed message\n" };
-    const drafts = { scope: { customAnswer: "" } };
-    expect(derivePendingUserInputProgress([question], drafts, 0)).toMatchObject({
-      customAnswer: "",
-      resolvedAnswer: "",
-      canAdvance: true,
-      isComplete: true,
-    });
-  });
-
   it("derives the active question and advancement state", () => {
     expect(
       derivePendingUserInputProgress(
@@ -162,15 +151,40 @@ describe("pending user input question progress", () => {
       canAdvance: true,
     });
   });
+
+  it("advances past an unselected optional single choice", () => {
+    const optionalChoice = {
+      id: "extras",
+      header: "Extras",
+      question: "Include extras?",
+      options: [
+        { label: "true", description: "Yes", value: "true" },
+        { label: "false", description: "No", value: "false" },
+      ],
+      allowCustomAnswer: false,
+      required: false,
+    } as const;
+    const mixed = [optionalChoice, singleSelectQuestion] as const;
+
+    expect(derivePendingUserInputProgress(mixed, {}, 0)).toMatchObject({
+      canAdvance: true,
+      isComplete: false,
+    });
+    expect(
+      derivePendingUserInputProgress(mixed, { extras: { attachmentsBlocked: true } }, 0),
+    ).toMatchObject({ canAdvance: false });
+    expect(derivePendingUserInputProgress(mixed, {}, 1)).toMatchObject({ canAdvance: false });
+    expect(
+      derivePendingUserInputProgress(
+        mixed,
+        { scope: { selectedOptionValues: ["Orchestration-first"] } },
+        1,
+      ),
+    ).toMatchObject({ canAdvance: true, isComplete: true });
+  });
 });
 
 describe("carryDisplacedCustomAnswerIntoPrompt", () => {
-  // regression: #12577 clicking a question option discarded typed text
-  it("keeps the thread draft when nothing was typed into the answer", () => {
-    expect(carryDisplacedCustomAnswerIntoPrompt("draft", undefined)).toBe("draft");
-    expect(carryDisplacedCustomAnswerIntoPrompt("draft", "   ")).toBe("draft");
-  });
-
   // regression: #12577 clicking a question option discarded typed text
   it("moves the typed answer into an empty thread draft", () => {
     expect(carryDisplacedCustomAnswerIntoPrompt("", "also rename the flag ")).toBe(
@@ -203,21 +217,5 @@ describe("withdrawDisplacedCustomAnswerFromPrompt", () => {
     expect(
       withdrawDisplacedCustomAnswerFromPrompt(between, "first answer", ["second answer"]),
     ).toBe("draft\n\nsecond answer");
-  });
-
-  it("removes its own copy, not equal text inside a later set-aside answer", () => {
-    const first = carryDisplacedCustomAnswerIntoPrompt("", "foo");
-    const both = carryDisplacedCustomAnswerIntoPrompt(first, "bar\n\nfoo");
-    expect(withdrawDisplacedCustomAnswerFromPrompt(both, "foo", ["bar\n\nfoo"])).toBe("bar\n\nfoo");
-  });
-
-  it("leaves a thread draft that no longer holds the set-aside text where it was put", () => {
-    expect(withdrawDisplacedCustomAnswerFromPrompt("first answer, edited", "first answer")).toBe(
-      "first answer, edited",
-    );
-    expect(withdrawDisplacedCustomAnswerFromPrompt("my first answer", "first answer")).toBe(
-      "my first answer",
-    );
-    expect(withdrawDisplacedCustomAnswerFromPrompt("draft", "  ")).toBe("draft");
   });
 });

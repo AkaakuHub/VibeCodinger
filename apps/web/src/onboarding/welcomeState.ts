@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 
 /**

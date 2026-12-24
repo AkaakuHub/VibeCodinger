@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   CommandId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   ProjectId,
+  RunId,
   ThreadId,
-} from "@vibecodinger/contracts";
+  TurnItemId,
+} from "@vibecodinger/contracts/baseSchemas";
+import * as DateTime from "effect/DateTime";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import {
   appendAcceptedThreadMessages,
   appendPendingThreadMessages,
-  createPendingTurnAppender,
   createThreadFeedGrouping,
-  isCompactionCommandFeedEntry,
   selectPendingAcknowledgedMessages,
 } from "./pending-thread-feed";
 
@@ -72,55 +72,112 @@ describe("pending timeline messages", () => {
     expect(steers[1]).not.toBe(singleSteer[1]);
   });
 
-  it("preserves setup, workflow, and compaction grouping boundaries", () => {
+  it("moves the assistant footer when a later answer arrives in the same run", () => {
     const group = createThreadFeedGrouping();
-    const feed = appendPendingThreadMessages([], [], [pending("first"), pending("second")]);
-    expect(group(feed, {})[0]?.userMessageGrouping.groupedWithNext).toBe(true);
-    for (const options of [{ setupAnchorIndex: 0 }, { workflowOpeningMessageId: "first" }]) {
-      const rows = group(feed, options);
-      expect(rows[0]?.userMessageGrouping.groupedWithNext).toBe(false);
-      expect(rows[1]?.userMessageGrouping.groupedWithPrevious).toBe(false);
-    }
-    const compact = appendPendingThreadMessages(
-      [],
-      [],
-      [{ ...pending("compact"), text: "/compact" }],
-    )[0]!;
-    expect(group([feed[0]!, compact], {})[0]?.userMessageGrouping.groupedWithNext).toBe(true);
-    expect(
-      group([feed[0]!, { ...compact, pendingMessage: undefined }], {})[0]?.userMessageGrouping
-        .groupedWithNext,
-    ).toBe(false);
+    const [prompt] = appendPendingThreadMessages([], [], [pending("prompt")]);
+    if (prompt?.type !== "message") throw new Error("Expected a prompt");
+    const runId = RunId.make("run");
+    const answer = (id: string) => ({
+      type: "message" as const,
+      id,
+      createdAt: prompt.createdAt,
+      message: { ...prompt.message, role: "assistant" as const, id: MessageId.make(id), runId },
+    });
+    const first = answer("first");
+    const last = answer("last");
+    const initial = group([prompt, first], {});
+    const feed = [prompt, first, last];
+    const appended = group(feed, {});
+    expect(appended[0]).toBe(initial[0]);
+    expect(appended[1]).not.toBe(initial[1]);
+    expect(initial[1]?.terminalAssistant).toBe(true);
+    expect(appended[1]?.terminalAssistant).toBe(false);
+    expect(appended[2]?.terminalAssistant).toBe(true);
+
+    const folded = group([prompt, first], { unfoldedFeed: feed });
+    expect(folded[1]).toBe(appended[1]);
+    const failed = group(feed, { failedRunIds: new Set([runId]) });
+    expect(failed[1]).toBe(appended[1]);
+    expect(failed[2]).not.toBe(appended[2]);
+    expect(failed[2]?.failedRun).toBe(true);
   });
 
-  it.each([false, true])(
-    "keeps a queued compact command in the pending message row (attachment: %s)",
-    (withAttachment) => {
-      const queued = {
-        ...pending("compact"),
-        text: "/compact",
-        attachments: withAttachment
-          ? [
-              {
-                id: "image-1",
-                type: "image" as const,
-                name: "photo.png",
-                mimeType: "image/png",
-                sizeBytes: 3,
-                fileUri: "file:///documents/photo.png",
-                previewUri: "file:///documents/photo.png",
-              },
-            ]
-          : [],
-      };
-      const entry = appendPendingThreadMessages([], [], [queued])[0]!;
-      expect(isCompactionCommandFeedEntry(entry)).toBe(false);
-      expect(entry.pendingMessage).toEqual(queued);
-      if (!withAttachment) {
-        expect(isCompactionCommandFeedEntry({ ...entry, pendingMessage: undefined })).toBe(true);
-      }
-    },
-  );
+  it("keeps the assistant footer on the answer when an async message follows it", () => {
+    const group = createThreadFeedGrouping();
+    const [prompt] = appendPendingThreadMessages([], [], [pending("prompt")]);
+    if (prompt?.type !== "message") throw new Error("Expected a prompt");
+    const now = DateTime.makeUnsafe(prompt.createdAt);
+    const reply = (id: string, delivery?: "async") => ({
+      ...prompt,
+      id,
+      message: {
+        ...prompt.message,
+        role: "assistant" as const,
+        id: MessageId.make(id),
+        runId: RunId.make("run"),
+        projectedItem: {
+          position: 0,
+          visibility: "local" as const,
+          sourceThreadId: ThreadId.make("thread"),
+          sourceItemId: TurnItemId.make(id),
+          item: {
+            id: TurnItemId.make(id),
+            type: "assistant_message" as const,
+            threadId: ThreadId.make("thread"),
+            runId: RunId.make("run"),
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 1,
+            messageId: MessageId.make(id),
+            status: "completed" as const,
+            title: null,
+            text: id,
+            streaming: false,
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+            ...(delivery ? { delivery } : {}),
+          },
+        },
+      },
+    });
+    const rows = group([prompt, reply("answer"), reply("note", "async")], {});
+    expect(rows.map((row) => row.terminalAssistant)).toEqual([false, true, false]);
+  });
+
+  it("gives the last reply to each prompt the footer when imported replies have no run", () => {
+    const group = createThreadFeedGrouping();
+    const [first, second] = appendPendingThreadMessages(
+      [],
+      [],
+      [pending("first"), pending("second")],
+    );
+    if (first?.type !== "message" || second?.type !== "message") {
+      throw new Error("Expected prompts");
+    }
+    const reply = (id: string) => ({
+      type: "message" as const,
+      id,
+      createdAt: first.createdAt,
+      message: {
+        ...first.message,
+        role: "assistant" as const,
+        id: MessageId.make(id),
+        runId: null,
+      },
+    });
+    const rows = group(
+      [first, reply("progress"), reply("first-answer"), second, reply("second-answer")],
+      {},
+    );
+    expect(rows.filter((row) => row.terminalAssistant).map((row) => row.id)).toEqual([
+      "first-answer",
+      "second-answer",
+    ]);
+  });
 
   it("marks the synthetic creation prompt pending without duplicating it", () => {
     const queued = {
@@ -138,8 +195,8 @@ describe("pending timeline messages", () => {
     expect(result).toHaveLength(1);
     expect(result[0]?.pendingMessage).toEqual(queued);
     expect(result[0]?.acknowledged).toBe(false);
-  });
 
+<<<<<<< 5c2f42a14bf3645f9d54d71f618c7dc06814b0b6
   it("keeps a new thread's first message attachments after delivery until the server copy loads", () => {
     const video = {
       id: "video-1",
@@ -186,6 +243,13 @@ describe("pending timeline messages", () => {
     if (entry?.type !== "message") throw new Error("Expected a pending message");
     expect(entry.message.text).toBe(text);
     expect(entry.message.context).toEqual(context);
+=======
+    // An audio-only prompt has no text to anchor before the server lists its recording.
+    const accepted = appendAcceptedThreadMessages([], [queued], queued);
+    expect(accepted.map((entry) => entry.id)).toEqual([queued.messageId]);
+    expect(accepted[0]?.pendingMessage).toBe(queued);
+    expect(accepted[0]?.acknowledged).toBe(true);
+>>>>>>> 8030d855512c154ff80e68972a14b33e5f99de97
   });
 
   it("keeps pending messages after newer agent activity in queue order", () => {
@@ -229,31 +293,5 @@ describe("pending timeline messages", () => {
     expect(appendPendingThreadMessages([], [], shown).map((entry) => entry.id)).toEqual([
       "waiting",
     ]);
-  });
-
-  it("holds the run's rows after a sent message until the run shows", () => {
-    const appendTurn = createPendingTurnAppender();
-    const sent = appendPendingThreadMessages([], [], [pending("sent")]);
-    const held = appendTurn(sent, { zen: false });
-    expect(held.map((entry) => [entry.id, "label" in entry ? entry.label : null])).toEqual([
-      ["sent", null],
-      ["pending-fold:sent", null],
-      ["live-activity-row", "Sending…"],
-    ]);
-    expect(appendTurn(sent, { zen: false })[1]).toBe(held[1]);
-    const delivered = sent.map((entry) => ({ ...entry, acknowledged: true }));
-    expect(appendTurn(delivered, { zen: true }).map((entry) => entry.id)).toEqual([
-      "sent",
-      "live-activity-row",
-    ]);
-    // A working run already shows its own rows.
-    const thinking = {
-      type: "thinking",
-      runId: null,
-      id: "thinking",
-      createdAt: "2026-09-06T11:00:00.000Z",
-    } as const;
-    const working = appendPendingThreadMessages([thinking], [], [pending("queued")]);
-    expect(appendTurn(working, { zen: false })).toBe(working);
   });
 });

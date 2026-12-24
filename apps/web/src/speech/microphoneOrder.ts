@@ -1,4 +1,4 @@
-import type { ClientSettings, VoiceMicrophoneEntry } from "@vibecodinger/contracts";
+import type { ClientSettings, VoiceMicrophoneEntry } from "@vibecodinger/contracts/settings";
 
 import type { BrowserMicrophone } from "./browserMicrophones";
 
