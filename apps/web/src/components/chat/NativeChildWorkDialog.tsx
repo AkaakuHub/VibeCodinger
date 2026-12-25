@@ -6,8 +6,8 @@ import type {
   ThreadId,
 } from "@vibecodinger/contracts";
 import { T, useGT } from "gt-react";
-import { ListTreeIcon } from "lucide-react";
-import { useState } from "react";
+import { ListTreeIcon, RefreshCwIcon } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
@@ -93,16 +93,79 @@ function NativeChildWorkContent(props: {
   );
 }
 
-function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) {
-  const { child } = props;
+const LIVE_POLL_INTERVAL_MS = 3_000;
+
+/** Inline view of a provider-native subagent's child transcript in the chat timeline. */
+export function NativeChildWorkInline(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly live: boolean;
+}) {
+  const query = useEnvironmentQuery<OrchestrationV2GetNativeChildWorkResult, unknown>(
+    orchestrationEnvironment.nativeChildWork({
+      environmentId: props.environmentId,
+      input: { threadId: props.threadId },
+    }),
+  );
+  const { refresh } = query;
+  // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- polls native child transcript on disk while the provider-native subagent is active
+  useEffect(() => {
+    if (!props.live) return;
+    const timer = window.setInterval(() => {
+      refresh();
+    }, LIVE_POLL_INTERVAL_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [props.live, refresh]);
+
+  const children = query.data?.children;
+  if (query.error !== null) {
+    return (
+      <div className="my-3 rounded-lg border border-border/60 bg-card/40 p-3">
+        <p className="text-sm text-destructive-foreground">{query.error}</p>
+      </div>
+    );
+  }
+  if (children === undefined || children.length === 0) {
+    return null;
+  }
+  const singleChild = children.length === 1;
+  return (
+    <div className="my-3 flex min-w-0 flex-col gap-3 rounded-lg border border-border/60 bg-card/40 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          <T>Subagent work</T>
+        </span>
+        <Button size="xs" variant="ghost" disabled={query.isPending} onClick={query.refresh}>
+          <RefreshCwIcon className="size-3" />
+          <T>Refresh</T>
+        </Button>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        {children.map((child) => (
+          <NativeChild key={child.conversationId} child={child} hidePrompt={singleChild} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NativeChild(props: {
+  readonly child: OrchestrationV2NativeChildWork;
+  readonly hidePrompt?: boolean;
+}) {
+  const { child, hidePrompt = false } = props;
   const gt = useGT();
   const role = child.role || gt("Subagent");
   return (
     <section aria-label={role} className="flex min-w-0 flex-col gap-2">
       <h3 className="text-sm font-medium text-foreground">{role}</h3>
-      <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-        {child.prompt}
-      </p>
+      {hidePrompt ? null : (
+        <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
+          {child.prompt}
+        </p>
+      )}
       {child.truncated ? (
         <p className="text-xs text-muted-foreground">
           <T>Earlier steps are not shown.</T>

@@ -317,7 +317,7 @@ import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
-import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
+import { NativeChildWorkDialog, NativeChildWorkInline } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
@@ -3357,15 +3357,27 @@ export default function ChatView(props: ChatViewProps) {
     ]
       .filter((part) => part !== null)
       .join(" · ") || null;
+  const showAntigravityNativeChildWork =
+    showProviderSubagentBar && selectedProviderEntry?.driverKind === "antigravity";
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
+    !showAntigravityNativeChildWork &&
     pendingHandoff === null &&
     !hasThreadNow &&
     threadStatusLine === null &&
     pendingGuestMessageCount === 0 &&
     !hasQueuedTurns ? null : (
       <>
+        {showAntigravityNativeChildWork ? (
+          <div className="chat-content-lane">
+            <NativeChildWorkInline
+              environmentId={environmentId}
+              threadId={threadId}
+              live={isWorking}
+            />
+          </div>
+        ) : null}
         {pendingHandoff === null ? null : (
           <div className="chat-content-lane">
             <HandoffRow
