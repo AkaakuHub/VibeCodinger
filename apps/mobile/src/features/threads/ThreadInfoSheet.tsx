@@ -25,6 +25,7 @@ import {
 } from "../settings/appearance/sections/ThreadDetailsAppearanceSection";
 import { ComposerContextUsage } from "./ComposerContextUsage";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
+import { useThreadTurnSubagents } from "./ThreadAgentsSheet";
 import { ThreadSideChatsRow } from "./ThreadSideChatsRow";
 
 export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
@@ -43,6 +44,10 @@ export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
   const { gitOperationLabel } = useSelectedThreadGitState();
   const config = selectedEnvironmentRuntime?.serverConfig;
   const { environmentId, threadId } = route.params;
+  const turnSubagents = useThreadTurnSubagents(
+    editing || !isVisible("lineage") ? null : route.params,
+  );
+  const subagents = turnSubagents?.subagents ?? [];
   const { data: status } = useEnvironmentQuery(
     !editing &&
       cwd !== null &&
@@ -118,7 +123,16 @@ export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
         .map((task) => task.title)
         .join("\n"),
     ),
-    row("lineage", selectedThread?.lineage.parentThreadId),
+    selectedThread?.lineage.parentThreadId
+      ? row("lineage", selectedThread.lineage.parentThreadId, () =>
+          navigation.dispatch(
+            StackActions.replace("Thread", {
+              environmentId,
+              threadId: selectedThread.lineage.parentThreadId!,
+            }),
+          ),
+        )
+      : null,
   ].filter((item) => item !== null);
   return (
     <FitSheet
@@ -167,6 +181,32 @@ export function ThreadInfoSheet({ route }: StaticScreenProps<ScopedThreadRef>) {
                   )}
                 </View>
               ))}
+            </ListSection>
+          ) : null}
+          {isVisible("lineage") && subagents.length > 0 ? (
+            <ListSection>
+              {subagents.map((subagent, index) => {
+                const label = subagent.title ?? gt("Subagent");
+                const childThreadId = subagent.childThreadId;
+                const onPress =
+                  childThreadId !== null
+                    ? () =>
+                        navigation.dispatch(
+                          StackActions.replace("Thread", {
+                            environmentId,
+                            threadId: childThreadId,
+                          }),
+                        )
+                    : () => navigation.dispatch(StackActions.replace("ThreadAgents", route.params));
+                return (
+                  <View
+                    key={subagent.id}
+                    className={index === 0 ? undefined : "border-t border-border-subtle"}
+                  >
+                    <ListRow label={label} description={subagent.status} onPress={onPress} />
+                  </View>
+                );
+              })}
             </ListSection>
           ) : null}
           {isVisible("sideChats") ? (

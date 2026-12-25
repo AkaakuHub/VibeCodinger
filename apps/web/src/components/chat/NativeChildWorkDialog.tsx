@@ -108,14 +108,21 @@ export function NativeChildWorkInline(props: {
     }),
   );
   const { refresh } = query;
-  // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- polls native child transcript on disk while the provider-native subagent is active
+  // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- polls native child transcript on disk while the provider-native subagent is active and tab is visible
   useEffect(() => {
     if (!props.live) return;
-    const timer = window.setInterval(() => {
+    const poll = () => {
+      if (document.hidden) return;
       refresh();
-    }, LIVE_POLL_INTERVAL_MS);
+    };
+    const timer = window.setInterval(poll, LIVE_POLL_INTERVAL_MS);
+    const onVisibilityChange = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [props.live, refresh]);
 
