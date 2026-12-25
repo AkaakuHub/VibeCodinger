@@ -5,7 +5,8 @@ import type {
   ThreadId,
 } from "@vibecodinger/contracts";
 import { T, useGT } from "gt-react-native";
-import { ScrollView, View } from "react-native";
+import { useEffect } from "react";
+import { AppState, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";
@@ -76,15 +77,88 @@ export function NativeChildWorkSheet(props: {
   );
 }
 
-function NativeChild(props: { readonly child: OrchestrationV2NativeChildWork }) {
+const LIVE_POLL_INTERVAL_MS = 3_000;
+
+/** Inline view of a provider-native subagent's child transcript in the thread feed. */
+export function NativeChildWorkInline(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly live: boolean;
+}) {
   const gt = useGT();
-  const { child } = props;
+  const query = useEnvironmentQuery<OrchestrationV2GetNativeChildWorkResult, unknown>(
+    orchestrationEnvironment.nativeChildWork({
+      environmentId: props.environmentId,
+      input: { threadId: props.threadId },
+    }),
+  );
+  const { refresh } = query;
+  // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- polls native child transcript while the provider-native subagent is active and app is foregrounded
+  useEffect(() => {
+    if (!props.live) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState !== "active") return;
+      refresh();
+    }, LIVE_POLL_INTERVAL_MS);
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") refresh();
+    });
+    return () => {
+      clearInterval(timer);
+      subscription.remove();
+    };
+  }, [props.live, refresh]);
+
+  const children = query.data?.children;
+  if (query.error !== null) {
+    return (
+      <View className="my-3 rounded-xl border border-border-subtle bg-surface-subtle p-3">
+        <Text selectable className="font-sans text-sm text-danger-foreground">
+          {query.error}
+        </Text>
+      </View>
+    );
+  }
+  if (children === undefined || children.length === 0) {
+    return null;
+  }
+  const singleChild = children.length === 1;
+  return (
+    <View className="my-3 gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-3">
+      <View className="flex-row items-center justify-between gap-2">
+        <Text className="font-vc-bold text-xs text-foreground-secondary">
+          <T>Subagent work</T>
+        </Text>
+        <Button
+          label={gt("Refresh")}
+          tone="secondary"
+          disabled={query.isPending}
+          onPress={query.refresh}
+        />
+      </View>
+      <View className="gap-4">
+        {children.map((child) => (
+          <NativeChild key={child.conversationId} child={child} hidePrompt={singleChild} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function NativeChild(props: {
+  readonly child: OrchestrationV2NativeChildWork;
+  readonly hidePrompt?: boolean;
+}) {
+  const gt = useGT();
+  const { child, hidePrompt = false } = props;
   return (
     <View className="gap-2">
       <Text className="font-vc-bold text-sm text-foreground">{child.role || gt("Subagent")}</Text>
-      <Text selectable className="font-sans text-sm text-foreground-secondary">
-        {child.prompt}
-      </Text>
+      {hidePrompt ? null : (
+        <Text selectable className="font-sans text-sm text-foreground-secondary">
+          {child.prompt}
+        </Text>
+      )}
       {child.truncated ? (
         <Text className="font-sans text-xs text-foreground-secondary">
           <T>Earlier steps are not shown.</T>

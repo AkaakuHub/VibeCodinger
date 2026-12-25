@@ -189,6 +189,7 @@ import { FreshSessionNotice } from "./FreshSessionNotice";
 import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
+import { NativeChildWorkInline } from "./NativeChildWorkSheet";
 import { ProviderSubagentBar } from "./ProviderSubagentBar";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
 import {
@@ -1549,6 +1550,15 @@ function ThreadDetailBody(
                   detailRef={props.selectedThreadDetailRef}
                   workspaceRoot={props.threadCwd}
                   feed={props.selectedThreadFeed}
+                  footer={
+                    isProviderSubagent && providerSubagentProvider?.driver === "antigravity" ? (
+                      <NativeChildWorkInline
+                        environmentId={props.environmentId}
+                        threadId={props.selectedThread.id}
+                        live={props.activeWorkStartedAt !== null}
+                      />
+                    ) : null
+                  }
                   pendingHandoff={props.pendingHandoff}
                   statusLines={statusLines}
                   worktreeSetup={props.worktreeSetup}
