@@ -1,12 +1,12 @@
 import { formatFilePathForClipboard } from "@vibecodinger/client-runtime/media-actions";
 import { fileBasename } from "@vibecodinger/shared/path";
-import type { ThreadId } from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { resolveMarkdownLinkPresentation } from "../../lib/markdownLinks";
 import type { MarkdownFileContextMenu } from "../../native/SelectableMarkdownText.types";
 import { hostPreviewMimeTypeFromExtension } from "@vibecodinger/shared/filePreview";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 import {
   isAbsolutePath,
@@ -31,10 +31,11 @@ export function fileChipClipboardPath(
 export function resolveFileChipTarget(
   href: string,
   workspaceRoot: string | null | undefined,
+  homeDirectory?: string,
 ): FileChipTarget | null {
   const presentation = resolveMarkdownLinkPresentation(href);
   if (presentation.kind !== "file") return null;
-  const path = resolveFileLinkPath(workspaceRoot, presentation.path);
+  const path = resolveFileLinkPath(workspaceRoot, presentation.path, homeDirectory);
   if (path === null) return null;
   const relativePath = resolveWorkspaceRelativeFilePath(workspaceRoot, path);
   const fullPath = isAbsolutePath(path)
@@ -77,22 +78,49 @@ export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) 
 
 export function fileChipMenu(
   target: FileChipTarget,
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
   resolve: MessageResolver = m,
   separateSave = false,
+=======
+  resolve: MessageResolver = mSource,
+  resolveLibraryKind?: (mimeType: string) => "image" | "video" | null,
+  /** Whether a turn of the thread changed the file, so its diff can open at it. */
+  canOpenInDiff = false,
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 ): MarkdownFileContextMenu {
+  const metadata = fileChipMetadata(target);
+  const libraryKind = metadata ? (resolveLibraryKind?.(metadata.mimeType) ?? null) : null;
   return {
     title: target.fullPath ?? target.relativePath ?? "",
     actions: [
+      ...(canOpenInDiff ? [{ id: "open-in-diff", title: resolve(msg("Open diff")) }] : []),
       ...(target.fullPath ? [{ id: "copy-full-path", title: resolve(msg("Copy full path")) }] : []),
       ...(target.relativePath
         ? [{ id: "copy-relative-path", title: resolve(msg("Copy relative path")) }]
         : []),
       { id: "open-file", title: resolve(msg("Open in file viewer")) },
-      ...(fileChipMetadata(target)
+      ...(libraryKind !== null
         ? [
             {
+              id: "save-to-library",
+              title:
+                libraryKind === "video" ? resolve(msg("Save video")) : resolve(msg("Save image")),
+            },
+          ]
+        : []),
+      ...(metadata
+        ? [
+            {
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
               id: "download",
               title: resolve(msg("Download", { $context: "verb" })),
+=======
+              id: "save",
+              title:
+                libraryKind !== null
+                  ? resolve(msg({ context: "verb, opens the system share sheet" })`Share`)
+                  : resolve(msg("Save or share")),
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
             },
             ...(separateSave ? [{ id: "save", title: resolve(msg("Save or share")) }] : []),
           ]

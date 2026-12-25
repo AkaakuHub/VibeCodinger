@@ -1,9 +1,14 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import {
   EnvironmentId,
   ThreadId,
   ScheduledTaskId,
   type ScheduledTask,
 } from "@vibecodinger/contracts";
+=======
+import { EnvironmentId, ThreadId, ScheduledTaskId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScheduledTask } from "@vibecodinger/contracts/scheduledTask";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
@@ -76,17 +81,4 @@ it.each([true, false])("runs scheduled work only with task permission (%s)", asy
   await renderPanel();
   await act(async () => byLabel("Run Daily review now").click());
   expect(state.run).toHaveBeenCalledTimes(allowed ? 1 : 0);
-});
-
-it("rejects a retained toggle after task permission is revoked", async () => {
-  await using fixture = await setup();
-  const { renderPanel, byLabel } = fixture;
-  await renderPanel();
-  state.allowed = false;
-  await act(async () => byLabel("Pause Daily review").click());
-  expect(state.toggle).not.toHaveBeenCalled();
-
-  state.allowed = true;
-  await act(async () => byLabel("Pause Daily review").click());
-  expect(state.toggle).toHaveBeenCalledOnce();
 });

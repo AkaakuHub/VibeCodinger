@@ -1,8 +1,14 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import type {
   EnvironmentId,
   SecretProviderConfig,
   SecretProviderId,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { SecretProviderId } from "@vibecodinger/contracts/secretReference";
+import type { SecretProviderConfig } from "@vibecodinger/contracts/settings";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -27,11 +33,16 @@ import { secretProviderUses } from "./SecretsSettings.logic";
 import {
   classifyProviderEnvironmentAccess,
   resolveRemoteOperateAccess,
-} from "./ProviderSettingsPanel.logic";
+} from "@vibecodinger/client-runtime/provider-instance-settings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingsLoadingNotice,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 
 const SECRET_PROVIDER_KINDS: Readonly<
   Record<string, { readonly name: string; readonly icon: Icon }>
@@ -41,7 +52,7 @@ const SECRET_PROVIDER_KINDS: Readonly<
 
 export function SecretsSettingsPanel() {
   const setting = useSearchableSetting();
-  const { scope, environment } = useSettingsScope();
+  const { scope, environment, configPending } = useSettingsScope();
   const connected = environment?.connection.phase === "connected";
   return (
     <SettingsPageContainer>
@@ -61,6 +72,12 @@ export function SecretsSettingsPanel() {
           environment={environment}
           projectScoped={scope.kind === "project" || scope.kind === "checkout"}
         />
+      ) : configPending ? (
+        <SettingsSection {...setting("secret-providers")}>
+          <div className="px-4 py-3">
+            <SettingsLoadingNotice />
+          </div>
+        </SettingsSection>
       ) : (
         <SettingsSection {...setting("secret-providers")}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
@@ -123,15 +140,13 @@ function EnvironmentSecretProviders({
       >
         {projectScoped ? (
           <p className="px-4 pt-3 text-xs text-muted-foreground">
-            <T>Environment-wide setting. Select an environment to change it.</T>
+            <T>Environment-wide setting. Select All projects to change it.</T>
           </p>
         ) : null}
         {entries.length === 0 ? (
           <SettingsRow
-            title={gt("No secret providers configured.")}
-            description={gt(
-              "Add a 1Password account, then pick it as the source of a provider variable.",
-            )}
+            title={gt`No secret providers configured.`}
+            description={gt`Add a 1Password account, then pick it as the source of a provider variable.`}
           />
         ) : (
           entries.map(([id, config]) => {
@@ -157,14 +172,14 @@ function EnvironmentSecretProviders({
                       <span className="shrink-0">{kind.name} ·</span>
                       <RedactedSensitiveText
                         value={classified.account}
-                        ariaLabel={gt("Toggle account visibility")}
-                        revealTooltip={gt("Click to reveal account")}
-                        hideTooltip={gt("Click to hide account")}
+                        ariaLabel={gt`Toggle account visibility`}
+                        revealTooltip={gt`Click to reveal account`}
+                        hideTooltip={gt`Click to hide account`}
                         className="max-w-full truncate"
                       />
                     </span>
                   ) : (
-                    gt("Unsupported provider ({kind})", { kind: config.kind })
+                    gt`Unsupported provider (${{ kind: config.kind }})`
                   )
                 }
                 control={

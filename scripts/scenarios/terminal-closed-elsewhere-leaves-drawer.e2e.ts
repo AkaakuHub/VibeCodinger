@@ -1,4 +1,4 @@
-import { ThreadId } from "@vibecodinger/contracts";
+import { ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 

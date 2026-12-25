@@ -1,11 +1,20 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@vibecodinger/client-runtime/environment";
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import type {
   EnvironmentId,
   ProjectCloneSnapshot,
   ScopedProjectRef,
 } from "@vibecodinger/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@vibecodinger/contracts/environment";
+import type { ProjectCloneSnapshot } from "@vibecodinger/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { create } from "zustand";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
 import { environmentServerConfigsAtom } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
@@ -43,6 +52,18 @@ export function useEnvironmentProjectClones(
 }
 
 const silencedCloneToasts = new Set<string>();
+export const useProjectCloneToastHolds = create<ReadonlySet<string>>(() => new Set());
+
+/** Defers toasts for a newly requested project until its start reply is handled. */
+export function holdProjectCloneToasts(ref: ScopedProjectRef) {
+  const key = scopedProjectKey(ref);
+  useProjectCloneToastHolds.setState((held) => new Set(held).add(key), true);
+  return () => {
+    const held = new Set(useProjectCloneToastHolds.getState());
+    held.delete(key);
+    useProjectCloneToastHolds.setState(held, true);
+  };
+}
 
 /**
  * Keeps a clone's progress out of toasts once the user is looking at its
@@ -51,6 +72,10 @@ const silencedCloneToasts = new Set<string>();
  */
 export function silenceProjectCloneToasts(ref: ScopedProjectRef) {
   silencedCloneToasts.add(scopedProjectKey(ref));
+}
+
+export function unsilenceProjectCloneToasts(ref: ScopedProjectRef) {
+  silencedCloneToasts.delete(scopedProjectKey(ref));
 }
 
 export function isProjectCloneToastSilenced(ref: ScopedProjectRef): boolean {

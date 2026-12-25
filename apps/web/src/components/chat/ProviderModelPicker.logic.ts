@@ -1,4 +1,4 @@
-import type { ProviderDriverKind } from "@vibecodinger/contracts";
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
 
 import type { ModelEsque } from "./providerIconUtils";
 

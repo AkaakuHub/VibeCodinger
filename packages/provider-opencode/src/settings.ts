@@ -1,12 +1,12 @@
 // Shared with the client settings form; keep schema code browser-safe.
+import { TrimmedString } from "@vibecodinger/contracts/baseSchemas";
+import { CustomModelSetting } from "@vibecodinger/contracts/model";
 import {
-  CustomModelSetting,
   makeBinaryPathSetting,
   makeProviderSettingsSchema,
   secretSetting,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/settings";
+import { SettingsSecretValue } from "@vibecodinger/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

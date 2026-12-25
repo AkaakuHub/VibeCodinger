@@ -1,5 +1,5 @@
 import { deadlineAfter } from "@vibecodinger/client-runtime/clock";
-import type { EnvironmentId } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import { useState } from "react";
 
 import { useDeadlinePassed } from "./useDeadline";

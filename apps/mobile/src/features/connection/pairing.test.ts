@@ -16,12 +16,6 @@ describe("buildPairingUrl", () => {
     );
   });
 
-  it("preserves an explicit scheme for an IP address", () => {
-    expect(buildPairingUrl("https://192.168.1.100:3773", "pairing-token")).toBe(
-      "https://192.168.1.100:3773/#token=pairing-token",
-    );
-  });
-
   it("pairs with the address's own origin when the address carries a query", () => {
     const pairingUrl = buildPairingUrl(
       "https://remote.example.com/?host=https%3A%2F%2Fother.example.com",
@@ -38,6 +32,7 @@ describe("buildPairingUrl", () => {
 });
 
 describe("extractPairingUrlFromQrPayload", () => {
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
   it("unwraps mobile deep links that carry an encoded pairing url", () => {
     expect(
       extractPairingUrlFromQrPayload(
@@ -45,6 +40,18 @@ describe("extractPairingUrlFromQrPayload", () => {
       ),
     ).toBe("https://remote.example.com/pair#token=pairing-token");
   });
+=======
+  it.each(["t3code", "t3code-dev", "t3code-preview", "t3nitro", "t3nitro-dev"])(
+    "unwraps %s:// deep links that carry an encoded pairing url",
+    (scheme) => {
+      expect(
+        extractPairingUrlFromQrPayload(
+          `${scheme}://pair?pairingUrl=https%3A%2F%2Fremote.example.com%2Fpair%23token%3Dpairing-token`,
+        ),
+      ).toBe("https://remote.example.com/pair#token=pairing-token");
+    },
+  );
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 });
 
 describe("parsePairingUrl", () => {

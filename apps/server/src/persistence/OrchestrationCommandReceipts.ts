@@ -4,7 +4,11 @@ import {
   NonNegativeInt,
   ProjectId,
   ThreadId,
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";

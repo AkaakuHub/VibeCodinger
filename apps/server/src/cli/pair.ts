@@ -1,11 +1,16 @@
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@vibecodinger/contracts/auth";
+import { PortSchema } from "@vibecodinger/contracts/baseSchemas";
 import {
-  type AuthEnvironmentScope,
-  AuthStandardClientScopes,
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
   PortSchema,
 } from "@vibecodinger/contracts";
 import { resolveWorktreeAppDataHome } from "@vibecodinger/shared/devHome";
+=======
+} from "@vibecodinger/contracts/environment";
+import { resolveWorktreeT3Home } from "@vibecodinger/shared/devHome";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@vibecodinger/shared/hostClassification";
 import { buildPairingAppLink } from "@vibecodinger/shared/remote";
@@ -25,8 +30,12 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag } from "effect/cli";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
@@ -46,7 +55,7 @@ import {
 } from "../startupAccess.ts";
 import { authScopesFlag } from "./authScopes.ts";
 import { baseDirFlag, DurationFromString } from "./config.ts";
-import { hostShellWord, resolveHostCliCommand } from "./invocation.ts";
+import { hostShellWord, resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/vibecodinger/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -189,7 +198,7 @@ export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotP
 const isDevServerNotProxiableError = Schema.is(DevServerNotProxiableError);
 
 /** Publish the single-origin web dev port, which proxies the backend. Serve requires HTTP targets. */
-export const resolveTailscaleLocalTarget = (
+const resolveTailscaleLocalTarget = (
   state: PersistedServerRuntimeState,
 ): { readonly localPort: number; readonly localHost?: string } | DevServerNotProxiableError => {
   if (state.devUrl !== undefined) {
@@ -198,7 +207,7 @@ export const resolveTailscaleLocalTarget = (
       return new DevServerNotProxiableError({ devUrl: state.devUrl });
     }
     const localPort = devUrl.port.length > 0 ? Number.parseInt(devUrl.port, 10) : 80;
-    return isLoopbackHost(devUrl.hostname)
+    return devUrl.hostname !== "[::1]" && isLoopbackHost(devUrl.hostname)
       ? { localPort }
       : { localPort, localHost: devUrl.hostname };
   }
@@ -572,8 +581,16 @@ export const pairCommand = Command.make("pair", {
       } else {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
+          const upCommand = yield* resolveHostCliHint(
+            "up",
+            Option.filter(flags.baseDir, (dir) => dir.trim().length > 0),
+          );
           notes.push(
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
             "This URL is only reachable from this machine. To reach it from your other devices, run `vibecodinger up`, or re-run with --tailscale.",
+=======
+            `This URL is only reachable from this machine. To reach it from your other devices, run \`${upCommand}\`, or re-run with --tailscale.`,
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
           );
         } else if (target.state.privateNetworkOnly) {
           notes.push(
@@ -606,6 +623,6 @@ export const pairCommand = Command.make("pair", {
           notes,
         }),
       );
-    }).pipe(Effect.provide(FetchHttpClient.layer)),
+    }),
   ),
 );

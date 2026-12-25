@@ -1,22 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentThreadState } from "@vibecodinger/client-runtime/state/threads";
-import {
-  CommandId,
-  EnvironmentId,
-  MessageId,
-  OrchestrationV2DispatchCommandError,
-  ThreadId,
-} from "@vibecodinger/contracts";
-import { serializeAssistantCitation } from "@vibecodinger/shared/assistantCitations";
-import {
-  formatComposerContextReference,
-  toComposerContextId,
-} from "@vibecodinger/shared/composerContextReferences";
-import * as Cause from "effect/Cause";
-import * as DateTime from "effect/DateTime";
+import { RunId } from "@vibecodinger/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult, type Atom, AtomRegistry } from "effect/reactivity";
-import { Profiler, useState, type ComponentProps } from "react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { createRef, Profiler, type ComponentProps } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -24,6 +13,7 @@ const state = vi.hoisted(() => ({
   threadState: null as unknown as Atom.Writable<AsyncResult.AsyncResult<EnvironmentThreadState>>,
   workflow: null as unknown,
   commandResult: undefined as unknown,
+  commandCalls: 0,
 }));
 
 vi.mock(import("@vibecodinger/client-runtime/state/thread-workflows"), async (importOriginal) => ({
@@ -42,8 +32,8 @@ vi.mock(import("../../state/entities"), async (importOriginal) => ({
 
 vi.mock(import("../../state/environments"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useEnvironment: ((environmentId: string | null) =>
-    environmentId === "environment:linked" ? { environmentId } : null) as never,
+  useEnvironmentLabel: ((environmentId: string | null) =>
+    environmentId === "environment:linked" ? "Linked" : null) as never,
 }));
 
 vi.mock(import("../../state/query"), async (importOriginal) => ({
@@ -52,6 +42,32 @@ vi.mock(import("../../state/query"), async (importOriginal) => ({
     data: { tasks: [{ id: "task:webhook", title: "PR dispatcher" }] },
   })) as never,
 }));
+
+// Model mention chips read the environment's provider models from its server config.
+vi.mock(import("../../state/server"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const config = Atom.make({
+    environment: { platform: { os: "linux" }, capabilities: {} },
+    availableEditors: [],
+    settings: { providerInstances: {} },
+    providers: [
+      {
+        instanceId: "codex",
+        driver: "codex",
+        displayName: "Codex",
+        models: [{ slug: "gpt-6.1", name: "GPT-6.1", isCustom: false, capabilities: {} }],
+      },
+    ],
+  });
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      configValueAtom: (() => config) as never,
+    },
+  };
+});
 
 // The thread detail atoms are real, fed by one state atom the test writes.
 vi.mock(import("../../state/threads"), async (importOriginal) => {
@@ -74,7 +90,10 @@ vi.mock(import("../../state/threads"), async (importOriginal) => {
 
 vi.mock(import("../../state/use-atom-command"), async (importOriginal) => ({
   ...(await importOriginal()),
-  useAtomCommand: (() => async () => state.commandResult) as never,
+  useAtomCommand: (() => async () => {
+    state.commandCalls += 1;
+    return state.commandResult;
+  }) as never,
 }));
 
 vi.mock(import("../../assets/assetUrls"), async (importOriginal) => ({
@@ -88,17 +107,16 @@ import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@vibecodinger/client-runtime/sta
 
 import { act, render as renderUi } from "../../../test/render";
 import { makeStreamingTimelineFixture, makeThreadProjectionFixture } from "../../test-fixtures";
-import { ToastProvider } from "../ui/toast";
-import { QueuedRunsControl } from "./QueuedRunsControl";
-import { ExpandedImageDialog } from "./ExpandedImageDialog";
-import type { ExpandedImagePreview } from "./ExpandedImagePreview";
+import { QueuedRunsControl, type QueuedRunsControlHandle } from "./QueuedRunsControl";
 
 function setup() {
   state.workflow = null;
   state.commandResult = undefined;
+  state.commandCalls = 0;
 }
 
 const baseProps = {
+  canOperateThread: true,
   environmentId: "environment:test" as never,
   optimisticMessages: [],
   threadId: "thread:test" as never,
@@ -115,6 +133,7 @@ async function renderQueue(props: Partial<ComponentProps<typeof QueuedRunsContro
   return renderUi(<QueuedRunsControl {...baseProps} {...props} />);
 }
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 it.each([false, true])(
   "opens queued images in the existing gallery, pending=%s",
   async (pending) => {
@@ -350,12 +369,13 @@ it("stays inside the timeline scroller instead of growing the chat column", asyn
   expect(column.scrollHeight).toBe(column.clientHeight);
 });
 
+=======
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 it("does not re-render while assistant text streams into the thread", async () => {
   setup();
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
-    canReorder: true,
     queuedRuns: [
       {
         run: { id: "run:queued", userMessageId: "message:queued" },
@@ -410,36 +430,88 @@ it("does not re-render while assistant text streams into the thread", async () =
   expect(renders).toBeGreaterThan(settled);
 });
 
-it("tells the user why Send now was rejected", async () => {
+it("keeps the send shortcut without sending while editing the first queued message", async () => {
   setup();
-  const reason = "Target run run:active is stopping and cannot be steered.";
+  const firstRunId = RunId.make("run:first");
+  const secondRunId = RunId.make("run:second");
   state.workflow = {
     activeRun: { id: "run:active" },
     canPromoteToSteer: true,
     queuedRuns: [
       {
-        run: { id: "run:queued", userMessageId: "message:queued" },
-        text: "Follow up",
+        run: { id: firstRunId, userMessageId: "message:first" },
+        text: "First follow up",
         attachments: [],
+        stopBlocksPromotion: false,
+      },
+      {
+        run: { id: secondRunId, userMessageId: "message:second" },
+        text: "Second follow up",
+        attachments: [],
+        stopBlocksPromotion: false,
       },
     ],
   };
-  state.commandResult = AsyncResult.failure(
-    Cause.fail(
-      new OrchestrationV2DispatchCommandError({
-        commandId: CommandId.make("command:promote"),
-        commandType: "queued-message.promote-to-steer",
-        message: reason,
-        detail: reason,
-      }),
-    ),
-  );
-  await using _screen = await renderUi(
-    <ToastProvider timeout={0}>
-      <QueuedRunsControl {...baseProps} />
-    </ToastProvider>,
-  );
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using screen = await renderQueue({ ref, editingRunId: firstRunId });
 
-  await page.getByRole("button", { name: "Send now" }).click();
-  await vi.waitFor(() => expect(page.getByText(reason).element()).toBeVisible());
+  await expect.element(page.getByText("First follow up", { exact: true })).toBeVisible();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commandCalls).toBe(0);
+
+  await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} editingRunId={secondRunId} />);
+  await act(async () => {
+    expect(ref.current?.steerNext(false)).toBe(true);
+  });
+  expect(state.commandCalls).toBe(1);
+  const moveDown = page.getByRole("button", { name: "Move down" });
+  await expect.element(moveDown).toBeEnabled();
+  await screen.rerender(<QueuedRunsControl {...baseProps} canOperateThread={false} />);
+  await expect.element(moveDown).not.toBeInTheDocument();
+});
+
+it("shows a queued code fragment with its first line's indentation", async () => {
+  setup();
+  const fragment = "  retries: 3\n  timeout: 30";
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: false,
+    queuedRuns: [
+      {
+        run: { id: RunId.make("run:indented"), userMessageId: "message:indented" },
+        text: fragment,
+        attachments: [],
+        stopBlocksPromotion: false,
+      },
+    ],
+  };
+  await using _screen = await renderQueue();
+
+  const bubble = page.getByText("retries: 3", { exact: false });
+  await expect.element(bubble).toBeVisible();
+  expect(bubble.element().textContent).toBe(fragment);
+});
+
+it("shows model mentions in a queued message as chips", async () => {
+  setup();
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: false,
+    queuedRuns: [
+      {
+        run: { id: RunId.make("run:mention"), userMessageId: "message:mention" },
+        text: "Compare with model:codex/gpt-6.1 next",
+        attachments: [],
+        stopBlocksPromotion: false,
+      },
+    ],
+  };
+  await using _screen = await renderQueue();
+
+  await expect
+    .element(page.getByRole("button", { name: "Model GPT-6.1. Show details" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByText("model:codex/gpt-6.1", { exact: false }))
+    .not.toBeInTheDocument();
 });

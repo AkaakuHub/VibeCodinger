@@ -4,8 +4,8 @@ import {
   unpinThreadRepository,
   type PinnedThreadRepository,
 } from "@vibecodinger/client-runtime/state/thread-repositories";
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "./atom-registry";
 

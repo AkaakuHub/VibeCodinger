@@ -1,4 +1,4 @@
-import type { PullRequestState } from "@vibecodinger/contracts";
+import type { PullRequestState } from "@vibecodinger/contracts/pullRequest";
 
 interface ObservedPullRequest {
   readonly state: PullRequestState;

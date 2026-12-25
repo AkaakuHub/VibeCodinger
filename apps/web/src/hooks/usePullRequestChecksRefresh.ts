@@ -1,5 +1,5 @@
 import { pullRequestChecksRefreshIntervalMs } from "@vibecodinger/client-runtime/pull-request-checks";
-import type { PullRequestCheck } from "@vibecodinger/contracts";
+import type { PullRequestCheck } from "@vibecodinger/contracts/pullRequest";
 
 import { useLiveRefresh } from "./useLiveRefresh";
 

@@ -1,5 +1,7 @@
-import type { DesktopSshPasswordPromptRequest } from "@vibecodinger/contracts";
-import { DesktopSshPasswordPromptResolutionInputSchema } from "@vibecodinger/contracts";
+import {
+  type DesktopSshPasswordPromptRequest,
+  DesktopSshPasswordPromptResolutionInputSchema,
+} from "@vibecodinger/contracts/ipc";
 import type { SshPasswordRequest } from "@vibecodinger/ssh/auth";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

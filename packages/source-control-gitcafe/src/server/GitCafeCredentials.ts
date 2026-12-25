@@ -1,7 +1,7 @@
 import {
   requireSettingsSecretLiteral,
   type SettingsSecretUnresolvedError,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/settingsSecretValue";
 import { normalizeHost } from "@vibecodinger/source-control-core/server/pullRequestUtils";
 import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";

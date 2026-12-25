@@ -1,6 +1,6 @@
 import { resolveAssetUrl } from "@vibecodinger/client-runtime/state/assets";
 import { executeAtomQuery } from "@vibecodinger/client-runtime/state/runtime";
-import type { EnvironmentId } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 
 import { appAtomRegistry, subscribeAtomChanges } from "./rpc/atomRegistry";
 import { assetEnvironment } from "./state/assets";

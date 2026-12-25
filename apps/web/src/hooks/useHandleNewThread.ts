@@ -3,23 +3,31 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@vibecodinger/client-runtime/environment";
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import {
   DEFAULT_SERVER_SETTINGS,
   type ScopedProjectRef,
   type VibeCodingerProjectFile,
   type ThreadId,
 } from "@vibecodinger/contracts";
+=======
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@vibecodinger/contracts/environment";
+import type { ThreadGroup } from "@vibecodinger/contracts/orchestrationV2";
+import { DEFAULT_SERVER_SETTINGS } from "@vibecodinger/contracts/settings";
+import type { T3ProjectFile } from "@vibecodinger/contracts/t3ProjectFile";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { type AnyRouter, useRouter } from "@tanstack/react-router";
-import { flushSync } from "react-dom";
 import {
   composerDraftHasUserContent,
   markPromotedDraftThreadByRef,
   type DraftId,
-  type DraftSessionState,
   type DraftThreadEnvMode,
   type DraftThreadState,
   useComposerDraftStore,
 } from "../composerDraftStore";
+import { hasPendingKeys } from "../components/chat/pendingKeys";
+import { countPreparingComposerImages } from "../components/chat/preparingComposerImages";
 import { newDraftId, newThreadId } from "../lib/utils";
 import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import {
@@ -48,10 +56,15 @@ import {
   threadHasStarted,
 } from "../lib/chatThreadActions";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import {
   peekVibeCodingerProjectFile,
   readVibeCodingerProjectFile,
 } from "../lib/vibeCodingerProjectFileDefaults";
+=======
+import { trackPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
+import { peekT3ProjectFile, readT3ProjectFile } from "../lib/t3ProjectFileDefaults";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentSummaries } from "../state/presentation";
 import { environmentServerConfigsAtom } from "../state/server";
@@ -78,6 +91,7 @@ export function readLastUsedProjectKey(): string | null {
   }
 }
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 // Drafts that opened before their project's vibecodinger.json was read. A send waits for the file's
 // workspace default unless the user has already chosen a workspace.
 interface ProvisionalWorkspace {
@@ -111,6 +125,8 @@ export function readPendingWorkspaceDefault(draftId: DraftId): Promise<void> | n
   return keepsProvisionalWorkspace(draft, pending) ? pending.settled : null;
 }
 
+=======
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 interface NewThreadWorkspaceOptions {
   branch?: string | null;
   worktreePath?: string | null;
@@ -153,6 +169,11 @@ export function createNewThreadHandler(router: AnyRouter) {
       replace?: boolean;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      /**
+       * Opens the project's draft for this thread group, which joins the group when sent. It is
+       * never the project's ordinary draft, and an ordinary call never opens or changes it.
+       */
+      group?: ThreadGroup;
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
@@ -172,10 +193,14 @@ export function createNewThreadHandler(router: AnyRouter) {
       setModelSelection,
       setPrompt,
     } = useComposerDraftStore.getState();
+    const hasContent = (id: DraftId) =>
+      hasPendingKeys(id) ||
+      countPreparingComposerImages(id) > 0 ||
+      composerDraftHasUserContent(getComposerDraft(id));
     // Never over text the user wrote: a draft can gain some while this awaits.
     const seedPrompt = (draftId: DraftId) => {
       if (options?.prompt === undefined) return;
-      if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+      if (hasContent(draftId)) return;
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();
@@ -294,31 +319,15 @@ export function createNewThreadHandler(router: AnyRouter) {
       }
       const envMode = envModeFor(null);
       const applyProjectFile = (draftId: DraftId) => {
-        const provisional: ProvisionalWorkspace = {
-          envMode,
-          openedManual: getDraftSession(draftId)?.environmentSelection === "manual",
-        };
-        const settled = projectFileRead
-          .then((projectFile) => {
-            const fileEnvMode = envModeFor(projectFile);
-            const draft = getDraftSession(draftId);
-            if (fileEnvMode === envMode || !keepsProvisionalWorkspace(draft, provisional)) return;
-            // Commit before a waiting send re-reads the composer's workspace.
-            flushSync(() =>
-              setDraftThreadContext(draftId, {
-                envMode: fileEnvMode,
-                ...(draft.startFromOrigin === startFromOriginFor(envMode)
-                  ? { startFromOrigin: startFromOriginFor(fileEnvMode) }
-                  : {}),
-              }),
-            );
-          })
-          .finally(() => {
-            if (pendingWorkspaceDefaults.get(draftId)?.settled === settled) {
-              pendingWorkspaceDefaults.delete(draftId);
-            }
-          });
-        pendingWorkspaceDefaults.set(draftId, { ...provisional, settled });
+        trackPendingWorkspaceDefault(
+          draftId,
+          projectRef,
+          { envMode, startFromOrigin: startFromOriginFor(envMode) },
+          projectFileRead.then((projectFile) => {
+            const envMode = envModeFor(projectFile);
+            return { envMode, startFromOrigin: startFromOriginFor(envMode) };
+          }),
+        );
       };
       return { envMode, applyProjectFile };
     };
@@ -329,7 +338,8 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasWorktreePathOption = options?.worktreePath !== undefined;
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
-    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey);
+    const group = options?.group;
+    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -344,8 +354,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       markPromotedDraftThreadByRef(storedDraftThreadRef);
     }
     const emptyStoredDraftThread =
-      reusableStoredDraftThread &&
-      !composerDraftHasUserContent(getComposerDraft(reusableStoredDraftThread.draftId))
+      reusableStoredDraftThread && !hasContent(reusableStoredDraftThread.draftId)
         ? reusableStoredDraftThread
         : null;
     const latestActiveDraftThread: DraftThreadState | null = currentRouteTarget
@@ -382,9 +391,10 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
           });
         }
-        const storedDraft = getComposerDraft(emptyStoredDraftThread.draftId);
-        const storedDraftHasExplicitModelPick = hasExplicitComposerModelSelection(storedDraft);
-        if (!storedDraftHasExplicitModelPick) {
+        if (
+          !isDraftAlreadyOpen ||
+          !hasExplicitComposerModelSelection(getComposerDraft(emptyStoredDraftThread.draftId))
+        ) {
           applyStickyState(emptyStoredDraftThread.draftId);
           const modelSelectionOverride = resolveModelSelectionOverride(
             emptyStoredDraftThread.draftId,
@@ -405,6 +415,8 @@ export function createNewThreadHandler(router: AnyRouter) {
             ...workspaceContext,
             ...(!isDraftAlreadyOpen ? { runtimeMode: defaultRuntimeMode } : {}),
             ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+            // Also takes the group's current name.
+            ...(group ? { group } : {}),
           },
         );
         const opened = {
@@ -433,8 +445,10 @@ export function createNewThreadHandler(router: AnyRouter) {
       latestActiveDraftThread &&
       currentRouteTarget?.kind === "draft" &&
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
+      // An open group draft stays that group's draft; an ordinary draft does not become one.
+      latestActiveDraftThread.group?.id === group?.id &&
       latestActiveDraftThread.promotedTo == null &&
-      !composerDraftHasUserContent(getComposerDraft(currentRouteTarget.draftId))
+      !hasContent(currentRouteTarget.draftId)
     ) {
       if (
         hasBranchOption ||
@@ -476,6 +490,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           : {}),
         runtimeMode: defaultRuntimeMode,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
+        ...(group ? { group } : {}),
       });
       applyStickyState(draftId);
       const modelSelectionOverride = resolveModelSelectionOverride(draftId);

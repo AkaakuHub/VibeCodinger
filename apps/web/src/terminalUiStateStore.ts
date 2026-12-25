@@ -1,5 +1,5 @@
 import { parseScopedThreadKey, scopedThreadKey } from "@vibecodinger/client-runtime/environment";
-import { type ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { resolveStorage } from "./lib/storage";
@@ -26,7 +26,7 @@ interface PersistedTerminalUiStateStoreState {
   terminalStateByThreadKey?: Record<string, ThreadTerminalUiState>;
 }
 
-export function migratePersistedTerminalUiStateStoreState(
+function migratePersistedTerminalUiStateStoreState(
   persistedState: unknown,
   _version: number,
 ): PersistedTerminalUiStateStoreState {

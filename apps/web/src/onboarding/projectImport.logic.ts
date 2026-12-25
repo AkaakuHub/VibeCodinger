@@ -2,11 +2,16 @@ import {
   findProjectByPath,
   normalizeProjectPathForComparison,
 } from "@vibecodinger/client-runtime/state/projects";
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import type {
   AgentSessionProjectCandidate,
   EnvironmentId,
   ProjectId,
 } from "@vibecodinger/contracts";
+=======
+import type { AgentSessionProjectCandidate } from "@vibecodinger/contracts/agentSessions";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
 const RECENT_PROJECT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const DEFAULT_SELECTION_MIN_THREADS = 3;

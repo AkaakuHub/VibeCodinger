@@ -1,4 +1,5 @@
-import { ProviderDriverKind, type ServerProvider } from "@vibecodinger/contracts";
+import { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 import { compareSemverVersions } from "@vibecodinger/shared/semver";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -118,7 +119,7 @@ export const latestMuseVersion = Effect.fn("latestMuseVersion")(function* (
       Effect.timeout(4_000),
       Effect.orElseSucceed(() => null),
     ),
-    options,
+    { ...options, fallbackToStale: options?.fresh !== true },
   );
 });
 

@@ -1,4 +1,4 @@
-import { WS_METHODS } from "@vibecodinger/contracts";
+import { WS_METHODS } from "@vibecodinger/contracts/rpc";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcQueryAtomFamily,

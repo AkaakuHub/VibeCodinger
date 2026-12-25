@@ -2,8 +2,8 @@
 import type {
   ProviderInstanceConfigMap,
   ProviderInstanceId,
-  SecretReference,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/providerInstance";
+import type { SecretReference } from "@vibecodinger/contracts/secretReference";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

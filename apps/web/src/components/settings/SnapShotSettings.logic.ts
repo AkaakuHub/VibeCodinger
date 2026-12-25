@@ -1,11 +1,17 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 import type {
   ClientSettingsPatch,
   DesktopSnapShotState,
   SnapShotSound,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { DesktopSnapShotState } from "@vibecodinger/contracts/ipc";
+import type { ClientSettingsPatch, SnapShotSound } from "@vibecodinger/contracts/settings";
+import { mSource, msg } from "gt-react";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import {
   captureSetupBackend,
   captureSetupDesktopName,
@@ -16,7 +22,7 @@ import {
 export function snapShotStatus(
   state: DesktopSnapShotState | null,
   enabled: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!state) return resolve(msg("Checking snapshots…"));
   if (state.mode === "unavailable")
@@ -25,10 +31,10 @@ export function snapShotStatus(
   return snapShotSetupSummary(state, enabled, resolve);
 }
 
-export function snapShotSetupSummary(
+function snapShotSetupSummary(
   state: DesktopSnapShotState,
   enabled: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (state.message) return resolve(msg("Capture needs attention"));
   if (state.linuxBackend === "hyprland" && state.hyprlandHelper?.status !== "ready")
@@ -60,7 +66,7 @@ export function snapShotSetupSummary(
 
 export function snapShotShortcutStatus(
   state: DesktopSnapShotState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (!state) return null;
   if (state.linuxBackend === "hyprland") return state.shortcutMessage;
@@ -73,14 +79,12 @@ export function snapShotShortcutStatus(
 
 export function snapShotSetupButtonLabel(
   state: DesktopSnapShotState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!state) return resolve(msg("Continue setup"));
   if (captureSetupAccessReady(state)) return resolve(msg("Manage capture"));
   const desktop = captureSetupDesktopName(state);
-  return desktop
-    ? resolve(msg("Set up {desktop} capture", { desktop }))
-    : resolve(msg("Continue setup"));
+  return desktop ? resolve(msg`Set up ${{ desktop }} capture`) : resolve(msg("Continue setup"));
 }
 
 export function snapShotSetupComplete(
@@ -100,7 +104,7 @@ export type SnapShotSoundSelection = SnapShotSound | "off";
 
 export function snapShotFeedbackUnavailableMessage(
   state: DesktopSnapShotState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   if (state?.mode !== "portal" || state.linuxFeedbackAvailable) return undefined;
   if (state.linuxBackend === "hyprland")
@@ -122,7 +126,7 @@ export function snapShotFeedbackUnavailableMessage(
 
 export function snapShotDescription(
   state: DesktopSnapShotState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return state?.mode === "portal" && captureSetupBackend(state) === "picker"
     ? resolve(msg("Automatic capture isn't available here. Choose a window instead."))
@@ -131,7 +135,7 @@ export function snapShotDescription(
 
 export function snapShotAccessibilityUnavailableMessage(
   state: DesktopSnapShotState | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   if (state?.mode !== "portal") return undefined;
   if (state.linuxBackend === "picker" || state.linuxBackend === "screenshot-portal")
@@ -141,7 +145,7 @@ export function snapShotAccessibilityUnavailableMessage(
 
 export function snapShotUnavailableMessage(
   hasBridge: boolean,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | undefined {
   if (hasBridge) return undefined;
   return typeof window !== "undefined" && window.desktopBridge
@@ -163,6 +167,9 @@ export function createRecordingRequestTracker() {
       if (currentRequest) return null;
       currentRequest = Symbol();
       return currentRequest;
+    },
+    isActive() {
+      return currentRequest !== null;
     },
     clear() {
       currentRequest = null;

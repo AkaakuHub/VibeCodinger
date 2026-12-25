@@ -1,11 +1,11 @@
-import { ProjectId, ProviderInstanceId } from "@vibecodinger/contracts";
+import { ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { serializeComposerMessageForServer } from "./composerContext";
 
 import {
   buildProjectThreadStartTurnInput,
-  deriveThreadTitleFromPrompt,
   type ProjectThreadStartTurnSpec,
 } from "./projectThreadStartTurn";
 
@@ -18,6 +18,7 @@ describe("project thread title", () => {
       text: "![photo.png](vc-context://v1/image/photo)",
       title: "Attached image",
     },
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
     {
       type: "file" as const,
       name: "report.pdf",
@@ -32,6 +33,8 @@ describe("project thread title", () => {
       text: "[report.pdf](vc-context://v1/file/report)",
       title: "report.pdf",
     },
+=======
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
   ])("titles a $type-only message without changing its data", ({ text, title, ...attachment }) => {
     const uploadedAttachments = [{ ...attachment, id: "prepared-attachment", sizeBytes: 3 }];
     const wire = serializeComposerMessageForServer(text, undefined);
@@ -52,7 +55,6 @@ describe("project thread title", () => {
       branch: null,
       worktreePath: null,
       startFromOrigin: false,
-      worktreeBranchName: "unused",
     } satisfies ProjectThreadStartTurnSpec;
     const input = buildProjectThreadStartTurnInput(spec);
 
@@ -89,20 +91,14 @@ describe("project thread title", () => {
       worktreePath: null,
       startFromOrigin: false,
       worktreeRepositories: ["/workspace/api"],
-      worktreeBranchName: "t3/new",
     });
 
     expect(input.bootstrap.prepareWorktree).toEqual({
       projectCwd: "/workspace",
       baseBranch: "HEAD",
-      branch: "t3/new",
       repositories: [{ path: "/workspace/api" }],
     });
-  });
-
-  it("shortens a long prompt without splitting an emoji", () => {
-    expect(deriveThreadTitleFromPrompt(`${"a".repeat(68)}😀 and the rest of the prompt`)).toBe(
-      `${"a".repeat(68)}...`,
-    );
+    // The server names an unnamed worktree's branch with the project's naming settings.
+    expect(input.bootstrap.prepareWorktree).not.toHaveProperty("branch");
   });
 });

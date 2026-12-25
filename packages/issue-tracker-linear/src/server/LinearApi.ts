@@ -10,13 +10,11 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  GraphQLClient,
-  GraphQLClientError,
-  GraphQLMiddleware,
-  GraphQLProtocol,
-} from "effect/graphql";
-import { HttpClient } from "effect/http";
+import * as GraphQLClient from "effect/graphql/GraphQLClient";
+import * as GraphQLClientError from "effect/graphql/GraphQLClientError";
+import * as GraphQLMiddleware from "effect/graphql/GraphQLMiddleware";
+import * as GraphQLProtocol from "effect/graphql/GraphQLProtocol";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Headers from "effect/http/Headers";
 import { LINEAR_KIND } from "../shared/issueUrl.ts";
 import { IssueTrackerError } from "@vibecodinger/source-control-core/server/IssueTracker";
@@ -77,8 +75,13 @@ export interface LinearTemplate extends Omit<Template, "templateData"> {
   readonly templateData: LinearTemplateData;
 }
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 type LinearTeamDetail = VibeCodingerTeam.Result["teams"]["nodes"][number];
 type LinearIssueDetail = NonNullable<VibeCodingerIssue.Result["issue"]>;
+=======
+type LinearTeamDetail = T3Team.Result["teams"]["nodes"][number];
+type LinearIssueDetail = Omit<NonNullable<T3Issue.Result["issue"]>, "allLabels">;
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
 /** The team with the workspace-wide labels that any of its issues may also carry. */
 export interface LinearTeamScope {
@@ -261,15 +264,14 @@ export const make = Effect.gen(function* () {
   );
 
   const storedToken = (operation: string) =>
-    host.credentials
-      .get(KIND)
-      .pipe(
-        Effect.flatMap(
-          Effect.fromOption(() =>
-            fail(operation, "unauthenticated", "Linear is not connected on this server."),
-          ),
+    host.credentials.get(KIND).pipe(
+      Effect.flatMap(
+        Effect.fromOption(() =>
+          fail(operation, "unauthenticated", "Linear is not connected on this server."),
         ),
-      );
+      ),
+      Effect.map((credential) => credential.token),
+    );
 
   const call = Effect.fn("LinearApi.call")(function* <A>(
     operation: string,
@@ -320,8 +322,14 @@ export const make = Effect.gen(function* () {
     );
 
   const getIssue: LinearApi["Service"]["getIssue"] = (identifier, comments) =>
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
     call("getIssue", (linear) => linear.VibeCodingerIssue({ id: identifier, comments })).pipe(
       Effect.map((data) => data.issue),
+=======
+    call("getIssue", (linear) => linear.T3Issue({ id: identifier, comments })).pipe(
+      // Label edits replace the whole set, so the detail carries every label, not the first 50.
+      Effect.map(({ issue: { allLabels, ...issue } }) => ({ ...issue, labels: allLabels })),
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
       // Linear answers an unknown identifier with an error and no data, not with null.
       Effect.catchIf(
         (error) => error.reason === "failed" && /not found/i.test(error.detail),

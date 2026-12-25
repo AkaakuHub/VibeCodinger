@@ -1,7 +1,7 @@
-import { msg } from "gt-react";
-import { m } from "~/i18n/messages";
+import { useMessages, msg } from "gt-react";
+
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
-import type { UnifiedSettings } from "@vibecodinger/contracts";
+import type { UnifiedSettings } from "@vibecodinger/contracts/settings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { scopeProjectRef } from "@vibecodinger/client-runtime/environment";
 import { resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
@@ -36,6 +36,7 @@ interface PullRequestDraftThreadInput {
  * worktree on the project's draft thread, reusing the one already open when there is one.
  */
 export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
+  const m = useMessages();
   const {
     routeKind,
     draftId,

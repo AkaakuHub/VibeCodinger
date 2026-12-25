@@ -2,9 +2,9 @@ import {
   type AuthMcpApprovalDecision,
   type AuthMcpApprovalDetails,
   type AuthMcpClientAccess,
-  isRuntimeModeAbove,
   parseMcpApprovalCode,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/auth";
+import { isRuntimeModeAbove } from "@vibecodinger/contracts/providerPolicy";
 import { isLoopbackHost } from "@vibecodinger/shared/preview";
 
 /**

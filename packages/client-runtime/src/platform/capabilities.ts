@@ -1,9 +1,9 @@
-import {
-  type AuthClientPresentationMetadata,
-  type DesktopSshEnvironmentBootstrap,
-  type DesktopSshEnvironmentTarget,
-  EnvironmentId,
-} from "@vibecodinger/contracts";
+import type { AuthClientPresentationMetadata } from "@vibecodinger/contracts/auth";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type {
+  DesktopSshEnvironmentBootstrap,
+  DesktopSshEnvironmentTarget,
+} from "@vibecodinger/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
@@ -17,6 +17,8 @@ export interface PreparedSshEnvironment {
 }
 
 export interface ProvisionedSshEnvironment extends PreparedSshEnvironment {
+  /** Settles the tunnel opened for this add after the save succeeds or fails. */
+  readonly finishTunnelClaim?: (retain: boolean) => Effect.Effect<void>;
   readonly environmentId: EnvironmentId;
   readonly label: string;
 }
@@ -54,6 +56,33 @@ export class RelayDeviceIdentity extends Context.Service<
   }
 >()("@vibecodinger/client-runtime/platform/capabilities/RelayDeviceIdentity") {}
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
+=======
+/**
+ * A random id this client keeps across launches. Environments it connects to
+ * record its hash, so two environments opened from one device share an owner
+ * in analytics even when nobody is signed in.
+ */
+export class AnalyticsDevice extends Context.Reference<{
+  /** A client with its own telemetry level supplies it. Without it, the host's level decides. */
+  readonly enabled?: () => boolean;
+  readonly id: Effect.Effect<Option.Option<string>>;
+  /** Names of the Labs toggles that are on in this client. Empty unless the client is at Full. */
+  readonly labs?: () => ReadonlyArray<string>;
+}>("@vibecodinger/client-runtime/platform/capabilities/AnalyticsDevice", {
+  defaultValue: () => ({ id: Effect.succeedNone }),
+}) {}
+
+/**
+ * The client's timeline draws history gaps. A thread whose newest turn is too long to load
+ * then opens with that turn's prompt, a gap, and its latest rows.
+ */
+export class TimelineHistoryGaps extends Context.Reference<boolean>(
+  "@vibecodinger/client-runtime/platform/capabilities/TimelineHistoryGaps",
+  { defaultValue: () => false },
+) {}
+
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 export class ClientPresentation extends Context.Service<
   ClientPresentation,
   {

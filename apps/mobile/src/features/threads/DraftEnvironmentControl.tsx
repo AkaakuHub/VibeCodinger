@@ -1,6 +1,6 @@
 import { T, useGT, Var } from "gt-react-native";
 import { Pressable } from "react-native";
-import type { EnvironmentMachineKind } from "@vibecodinger/contracts";
+import type { EnvironmentMachineKind } from "@vibecodinger/contracts/environment";
 import type { EnvironmentConnectionPhase } from "@vibecodinger/client-runtime/connection";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -22,8 +22,8 @@ export function DraftEnvironmentControl(props: {
       accessibilityRole="button"
       accessibilityLabel={
         disconnected
-          ? gt("Choose environment, {label}, Offline", { label: props.label })
-          : gt("Choose environment, {label}, Connected", { label: props.label })
+          ? gt`Choose environment, ${{ label: props.label }}, Offline`
+          : gt`Choose environment, ${{ label: props.label }}, Connected`
       }
       disabled={props.disabled}
       onPress={props.onChooseEnvironment}

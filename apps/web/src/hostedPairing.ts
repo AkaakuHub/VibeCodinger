@@ -1,3 +1,8 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
+=======
+import { DEFAULT_HOSTED_APP_URL } from "@vibecodinger/shared/connectAuth";
+
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { getPairingTokenFromUrl } from "@vibecodinger/shared/remote";
 
 export interface HostedPairingRequest {

@@ -1,4 +1,4 @@
-import { EnvironmentHttpApi } from "@vibecodinger/contracts";
+import { EnvironmentHttpApi } from "@vibecodinger/contracts/environmentHttp";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -77,6 +77,31 @@ export const layer = HttpApiBuilder.group(
         }
       }
       const queryIndex = request.url.indexOf("?");
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
+=======
+      // The relay's delivery id and receive time count only with its signed
+      // proof; the URL can also be called directly. The receive time matters
+      // for requests the relay held while we were offline.
+      const delivery = yield* relayDeliveryProof.verify({ headers, hookId: params.hookId });
+      // The relay holds and redelivers on 503, keeping the delivery id and receive time.
+      if (delivery._tag === "Unavailable") {
+        return json(503, { error: "relay_proof_unavailable" }, "unavailable", {
+          "retry-after": "30",
+        });
+      }
+      const relay =
+        delivery._tag === "Relay"
+          ? Option.some({ deliveryId: delivery.deliveryId, receivedAt: delivery.receivedAt })
+          : Option.none();
+      const relayDeliveryId = Option.isSome(relay) ? relay.value.deliveryId : undefined;
+      const relayReceivedAt = Option.isSome(relay) ? relay.value.receivedAt : undefined;
+
+      // A relay delivery joins the relay's trace, and goes to the T3 Connect
+      // tracer with it. Anyone else's traceparent is never trusted.
+      const relayParent = Option.isSome(relay)
+        ? HttpTraceContext.fromHeaders(request.headers)
+        : Option.none<Tracer.ExternalSpan>();
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
       if (params.hookId.startsWith(Workflows.HOOK_PREFIX)) {
         if (ManagedPolicy.deniedBy(managedPolicy, "webhookTasks") !== undefined) {
           return json(403, { error: "blocked_by_policy" });

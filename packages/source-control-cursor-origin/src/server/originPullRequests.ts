@@ -7,15 +7,14 @@ import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type {
-  ChangeRequest,
   PullRequestActor,
   PullRequestCheck,
   PullRequestCheckStatus,
   PullRequestChecksState,
   PullRequestMergeability,
   PullRequestState,
-} from "@vibecodinger/contracts";
-import { SourceControlProviderKind } from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/pullRequest";
+import { type ChangeRequest, SourceControlProviderKind } from "@vibecodinger/contracts/sourceControl";
 import { quoteGitPatchPath } from "@vibecodinger/shared/gitPatchPath";
 import { parseChangeRequestUrl } from "../shared/definition.ts";
 

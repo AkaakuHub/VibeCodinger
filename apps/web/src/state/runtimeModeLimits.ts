@@ -1,8 +1,6 @@
-import type {
-  EnvironmentId,
-  ProviderInstanceId,
-  ProviderRuntimeModeLimit,
-} from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ProviderRuntimeModeLimit } from "@vibecodinger/contracts/server";
 import { createContext } from "react";
 
 import { useEnvironmentQuery } from "./query";

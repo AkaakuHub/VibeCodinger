@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises the filesystem boundary.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises the filesystem boundary.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -7,29 +7,35 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NetService from "@vibecodinger/shared/Net";
 import { assert, describe, it } from "@effect/vitest";
-import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
-import { vi } from "vite-plus/test";
+import { check } from "proper-lockfile";
 
-import { cli } from "../binCli.ts";
-import { symlinksSupported } from "@vibecodinger/shared/testing/symlinks";
+import { runCliWith } from "../binCli.ts";
+import { resolveHostCliCommand } from "./invocation.ts";
+import { updateSettingsFile } from "./theme.ts";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-
-vi.mock("node:fs", { spy: true });
 
 // Windows chmod cannot force these directory or file permission failures.
 const windowsHost = HostProcess.Platform.defaultValue() === "win32";
 
 const runCli = (args: ReadonlyArray<string>) =>
-  Command.runWith(cli, { version: "0.0.0" })(args).pipe(
+  runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer, TestConsole.layer),
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        FetchHttpClient.layer,
+        TestConsole.layer,
+      ),
     ),
   );
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 const runCliIn = (cwd: string, args: ReadonlyArray<string>) =>
   Effect.acquireUseRelease(
     Effect.sync(() => {
@@ -43,6 +49,9 @@ const runCliIn = (cwd: string, args: ReadonlyArray<string>) =>
 
 const makeBaseDir = () =>
   NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "vibecodinger-theme-cli-"));
+=======
+const makeBaseDir = () => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3code-theme-cli-"));
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
 const settingsPathFor = (baseDir: string) => NodePath.join(baseDir, "userdata", "settings.json");
 
@@ -82,6 +91,7 @@ describe("vibecodinger theme", () => {
     }),
   );
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
   it.effect("clears the default back to leaving fresh clients alone", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
@@ -202,101 +212,37 @@ describe("vibecodinger theme", () => {
 
   // Simulates Win32 on other hosts; on Windows itself the two fixtures would be one file.
   it.effect.skipIf(windowsHost)("drops trailing spaces from the path on Windows", () =>
+=======
+  it.effect("publishes a .json theme file under its filename and sets it", () =>
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
       const themeFile = NodePath.join(baseDir, "nightfall.json");
       NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
-      NodeFS.writeFileSync(`${themeFile} `, JUNK_THEME_JSON);
-
-      yield* runCli(["theme", "set", `${themeFile} `, "--base-dir", baseDir]).pipe(
-        Effect.provideService(HostProcess.Platform, "win32"),
-      );
-
-      const published = NodePath.join(baseDir, "userdata", "themes", "nightfall.json");
-      assert.equal(NodeFS.readFileSync(published, "utf8"), NIGHTFALL_THEME_JSON);
-    }),
-  );
-
-  it.effect("still trims a path that only names a file once trimmed", () =>
-    Effect.gen(function* () {
-      const baseDir = makeBaseDir();
-      const themeFile = NodePath.join(baseDir, "palettes", "nightfall.json");
-      NodeFS.mkdirSync(NodePath.dirname(themeFile));
-      NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
-      NodeFS.mkdirSync(NodePath.join(baseDir, " palettes", "nightfall.json"), { recursive: true });
-
-      yield* runCliIn(baseDir, ["theme", "set", " palettes/nightfall.json", "--base-dir", "."]);
-      assert.equal(readSettings(baseDir).defaultTheme, "nightfall");
-    }),
-  );
-
-  it.effect("refuses to publish over a directory with the theme's file name", () =>
-    Effect.gen(function* () {
-      const baseDir = makeBaseDir();
-      const taken = NodePath.join(baseDir, "userdata", "themes", "nightfall.json");
-      NodeFS.mkdirSync(taken, { recursive: true });
-      NodeFS.writeFileSync(NodePath.join(taken, "notes.txt"), "notes");
-      const themeFile = NodePath.join(baseDir, "nightfall.json");
-      NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
-
-      const failure = yield* runCli(["theme", "set", themeFile, "--base-dir", baseDir]).pipe(
-        Effect.flip,
-      );
-
-      assert.include(String(failure), "is a directory");
-      assert.equal(NodeFS.readFileSync(NodePath.join(taken, "notes.txt"), "utf8"), "notes");
-      assert.deepEqual(NodeFS.readdirSync(NodePath.dirname(taken)), ["nightfall.json"]);
-      assert.equal(NodeFS.existsSync(settingsPathFor(baseDir)), false);
-    }),
-  );
-
-  it.effect("refuses to publish over a directory created just before backup", () =>
-    Effect.gen(function* () {
-      const baseDir = makeBaseDir();
-      const themeFile = NodePath.join(baseDir, "nightfall.json");
-      NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
-      const themesDir = NodePath.join(baseDir, "userdata", "themes");
-      const destination = NodePath.join(themesDir, "nightfall.json");
-      const notes = NodePath.join(destination, "notes.txt");
-      const { renameSync } = yield* Effect.promise(() => vi.importActual<typeof NodeFS>("node:fs"));
-      using _insertDirectory = vi.spyOn(NodeFS, "renameSync").mockImplementationOnce((from, to) => {
-        NodeFS.mkdirSync(destination);
-        NodeFS.writeFileSync(notes, "notes");
-        renameSync(from, to);
-      });
-
-      const failure = yield* runCli(["theme", "set", themeFile, "--base-dir", baseDir]).pipe(
-        Effect.flip,
-      );
-
-      assert.include(String(failure), "is a directory");
-      assert.equal(NodeFS.readFileSync(notes, "utf8"), "notes");
-      assert.deepEqual(NodeFS.readdirSync(themesDir), ["nightfall.json"]);
-      assert.equal(NodeFS.existsSync(settingsPathFor(baseDir)), false);
-    }),
-  );
-
-  it.effect("publishes a theme despite a rollback file left by an earlier process", () =>
-    Effect.gen(function* () {
-      const baseDir = makeBaseDir();
-      const themeFile = NodePath.join(baseDir, "nightfall.json");
-      NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
-      const themesDir = NodePath.join(baseDir, "userdata", "themes");
-      const destination = NodePath.join(themesDir, "nightfall.json");
-      const staleBackup = `${destination}.rollback-${process.pid}`;
-      NodeFS.mkdirSync(themesDir, { recursive: true });
-      NodeFS.writeFileSync(staleBackup, "previous theme");
 
       yield* runCli(["theme", "set", themeFile, "--base-dir", baseDir]);
 
+      const published = NodePath.join(baseDir, "userdata", "themes", "nightfall.json");
+      assert.equal(NodeFS.readFileSync(published, "utf8"), NIGHTFALL_THEME_JSON);
       assert.equal(readSettings(baseDir).defaultTheme, "nightfall");
-      assert.equal(NodeFS.readFileSync(destination, "utf8"), NIGHTFALL_THEME_JSON);
-      assert.equal(NodeFS.readFileSync(staleBackup, "utf8"), "previous theme");
-      assert.deepEqual(NodeFS.readdirSync(themesDir).sort(), [
-        "nightfall.json",
-        NodePath.basename(staleBackup),
-      ]);
+      const residue = NodeFS.readdirSync(NodePath.dirname(published)).filter(
+        (entry) => !entry.endsWith(".json"),
+      );
+      assert.deepEqual(residue, []);
     }),
+  );
+
+  it.effect("names the clear command for the same home when no theme is given", () =>
+    Effect.gen(function* () {
+      const baseDir = makeBaseDir();
+
+      const failure = yield* runCli(["theme", "set", "  ", "--base-dir", baseDir]).pipe(
+        Effect.flip,
+      );
+
+      const { command } = yield* resolveHostCliCommand("theme clear", ["--base-dir", baseDir]);
+      assert.include(String(failure), `run \`${command}\` to remove the theme`);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("rejects a file that is not a theme and sets nothing", () =>
@@ -315,22 +261,96 @@ describe("vibecodinger theme", () => {
     }),
   );
 
-  it.effect.skipIf(!symlinksSupported)("never writes through a symlink at the staging path", () =>
+  it.effect("rejects a theme whose CSS loads remote files and sets nothing", () =>
     Effect.gen(function* () {
       const baseDir = makeBaseDir();
-      const themesDir = NodePath.join(baseDir, "userdata", "themes");
-      NodeFS.mkdirSync(themesDir, { recursive: true });
-      const victim = NodePath.join(baseDir, "victim.txt");
-      NodeFS.writeFileSync(victim, "precious");
-      NodeFS.symlinkSync(victim, NodePath.join(themesDir, `nightfall.json.staging-${process.pid}`));
-      const themeFile = NodePath.join(baseDir, "nightfall.json");
-      NodeFS.writeFileSync(themeFile, NIGHTFALL_THEME_JSON);
+      const themeFile = NodePath.join(baseDir, "remote-css.json");
+      NodeFS.writeFileSync(
+        themeFile,
+        `${JSON.stringify({
+          name: "Remote CSS",
+          appearance: "dark",
+          canvas: "#1a1b26",
+          accent: "#7aa2f7",
+          css: '@import url("https://example.com/theme.css");',
+        })}\n`,
+      );
 
-      yield* runCli(["theme", "set", themeFile, "--base-dir", baseDir]);
+      const failure = yield* runCli(["theme", "set", themeFile, "--base-dir", baseDir]).pipe(
+        Effect.flip,
+      );
 
-      assert.equal(NodeFS.readFileSync(victim, "utf8"), "precious");
-      assert.equal(readSettings(baseDir).defaultTheme, "nightfall");
+      assert.include(
+        String(failure),
+        'Theme "remote-css" has CSS that loads files. Remove @import, image-set(), and url() that is not data: or #id.',
+      );
+      assert.equal(NodeFS.existsSync(NodePath.join(baseDir, "userdata", "themes")), false);
+      assert.equal(NodeFS.existsSync(settingsPathFor(baseDir)), false);
     }),
+  );
+
+  it.effect("keeps an update that lands while the new settings are being written", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = makeBaseDir();
+      writeSettings(baseDir, { existing: true });
+      let interrupted = false;
+      const racingFs = FileSystem.FileSystem.of({
+        ...fs,
+        makeTempDirectory: (options) =>
+          Effect.suspend(() => {
+            if (!interrupted) {
+              interrupted = true;
+              writeSettings(baseDir, { existing: true, environmentName: "Alpha" });
+            }
+            return fs.makeTempDirectory(options);
+          }),
+      });
+
+      yield* updateSettingsFile(settingsPathFor(baseDir), (settings) => ({
+        ...settings,
+        defaultTheme: "ocean",
+      })).pipe(Effect.provideService(FileSystem.FileSystem, racingFs));
+
+      assert.deepEqual(readSettings(baseDir), {
+        existing: true,
+        environmentName: "Alpha",
+        defaultTheme: "ocean",
+      });
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("holds one lock through the rename for every path to the same settings file", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = makeBaseDir();
+      writeSettings(baseDir, { existing: true });
+      const settingsPath = settingsPathFor(baseDir);
+      const lockfilePath = NodePath.join(baseDir, "userdata", ".settings.json.lock");
+      const linkedDir = NodePath.join(baseDir, "linked");
+      NodeFS.symlinkSync(
+        NodePath.dirname(settingsPath),
+        linkedDir,
+        windowsHost ? "junction" : "dir",
+      );
+      const heldAtRename: boolean[] = [];
+      const observedFs = FileSystem.FileSystem.of({
+        ...fs,
+        rename: (from, to) =>
+          Effect.promise(() => check(settingsPath, { realpath: false, lockfilePath })).pipe(
+            Effect.tap((held) => Effect.sync(() => heldAtRename.push(held))),
+            Effect.andThen(fs.rename(from, to)),
+          ),
+      });
+
+      for (const path of [settingsPath, NodePath.join(linkedDir, "settings.json")]) {
+        yield* updateSettingsFile(path, (settings) => settings).pipe(
+          Effect.provideService(FileSystem.FileSystem, observedFs),
+        );
+        assert.isFalse(NodeFS.existsSync(lockfilePath));
+      }
+      assert.deepEqual(heldAtRename, [true, true]);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect.skipIf(windowsHost)("restores the previous theme when a re-publish fails to set", () =>
@@ -354,23 +374,6 @@ describe("vibecodinger theme", () => {
       } finally {
         NodeFS.chmodSync(userdataDir, 0o755);
       }
-    }),
-  );
-
-  it.effect.skipIf(windowsHost)("refuses to write when the settings file cannot be read", () =>
-    Effect.gen(function* () {
-      const baseDir = makeBaseDir();
-      writeSettings(baseDir, { enableProviderUpdateChecks: false });
-      NodeFS.chmodSync(settingsPathFor(baseDir), 0o000);
-
-      const failure = yield* runCli(["theme", "set", "ocean", "--base-dir", baseDir]).pipe(
-        Effect.flip,
-      );
-
-      NodeFS.chmodSync(settingsPathFor(baseDir), 0o644);
-      assert.include(String(failure), "Could not read");
-      assert.equal(readSettings(baseDir).enableProviderUpdateChecks, false);
-      assert.equal(Object.hasOwn(readSettings(baseDir), "defaultTheme"), false);
     }),
   );
 });

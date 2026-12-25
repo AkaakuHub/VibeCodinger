@@ -1,4 +1,4 @@
-import type { OrchestrationV2ThreadStreamItem } from "@vibecodinger/contracts";
+import type { OrchestrationV2ThreadStreamItem } from "@vibecodinger/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

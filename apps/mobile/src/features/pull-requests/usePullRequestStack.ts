@@ -1,13 +1,13 @@
 import { threadPullRequestLinkMode } from "@vibecodinger/client-runtime/thread-pull-request-compatibility";
-import type { PullRequestDetail } from "@vibecodinger/contracts";
+import type { PullRequestDetail } from "@vibecodinger/contracts/pullRequest";
 import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 import { useEnvironmentServerConfig, useNavigationThreadShells } from "../../state/entities";
 import { pullRequestStackAtom } from "../../state/pull-requests";
 import { useEnvironmentQuery } from "../../state/query";
-import { savedPullRequestStack } from "./pullRequestStack";
+import { savedPullRequestStack } from "@vibecodinger/client-runtime/pull-request-stack";
 import { pullRequestTarget, type PullRequestParams } from "./usePullRequestDiff";
 
 const NOT_ANSWERED = Atom.make(false);

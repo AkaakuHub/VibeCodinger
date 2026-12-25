@@ -1,12 +1,8 @@
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type ClientSettings,
-  type DesktopPreviewBridge,
-  type PreviewSessionSnapshot,
-} from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { DesktopPreviewBridge } from "@vibecodinger/contracts/ipc";
+import type { PreviewSessionSnapshot } from "@vibecodinger/contracts/preview";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@vibecodinger/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../test/render";

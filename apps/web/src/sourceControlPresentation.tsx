@@ -1,5 +1,5 @@
 import type { ElementType } from "react";
-import type { SourceControlProviderInfo } from "@vibecodinger/contracts";
+import type { SourceControlProviderInfo } from "@vibecodinger/contracts/sourceControl";
 import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import type {
   ChangeRequestTerminology,

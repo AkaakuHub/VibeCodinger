@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 
 import { useProjects } from "~/state/entities";
 

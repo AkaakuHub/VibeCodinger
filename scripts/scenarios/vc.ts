@@ -1,17 +1,21 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f:scripts/scenarios/vc.ts
 // `test` for web scenarios: e2e's web test plus `vc`, which seeds state and opens the signed-in
 // app. `vc-mobile.ts` is the same for the iOS app.
+=======
+/// <reference lib="dom" />
+// `test` for web scenarios: e2e's web test plus `t3`, which seeds state and opens the signed-in
+// app. `t3-mobile.ts` is the same for the iOS app.
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0:scripts/scenarios/t3.ts
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import { test as base, type Cookie } from "@e2e-dev/web";
-import {
-  CommandId,
-  EnvironmentHttpApi,
-  ORCHESTRATION_PROTOCOL_VERSION,
-  type ProjectMutation,
-  ProjectId,
-  WsRpcGroup,
-} from "@vibecodinger/contracts";
+import { CommandId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@vibecodinger/contracts/environment";
+import { EnvironmentHttpApi } from "@vibecodinger/contracts/environmentHttp";
+import type { ProjectMutation } from "@vibecodinger/contracts/project";
+import { WsRpcGroup } from "@vibecodinger/contracts/rpc";
+import type { ClientSettings } from "@vibecodinger/contracts/settings";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -22,16 +26,15 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import {
-  Cookies,
-  FetchHttpClient,
-  HttpClient,
-  HttpClientError,
-  HttpClientRequest,
-  HttpClientResponse,
-} from "effect/http";
-import { RpcClient, RpcSerialization } from "effect/rpc";
-import { Socket } from "effect/socket";
+import * as Cookies from "effect/http/Cookies";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientError from "effect/http/HttpClientError";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as RpcClient from "effect/rpc/RpcClient";
+import * as RpcSerialization from "effect/rpc/RpcSerialization";
+import * as Socket from "effect/socket/Socket";
 
 import { APP_DIR, APP_DATA_HOME } from "../e2e.config.ts";
 import { run, ScenarioError } from "./shell.ts";
@@ -59,12 +62,22 @@ export interface VibeCodingerThread {
   readonly threadId: string;
 }
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f:scripts/scenarios/vc.ts
 export interface VibeCodinger extends VibeCodingerState {
+=======
+export interface T3 extends T3State {
+  /** Registers a project created through the UI for deletion during fixture teardown. */
+  readonly trackProject: (id: string) => void;
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0:scripts/scenarios/t3.ts
   /**
    * Opens the app, signed in, at a path or on a thread `vc.thread` returned. Opening the thread
    * by its link is the reliable way to reach it: a sidebar row covers its own title text.
    */
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f:scripts/scenarios/vc.ts
   readonly open: (target?: string | VibeCodingerThread) => Promise<void>;
+=======
+  readonly open: (target?: string | T3Thread, settings?: Partial<ClientSettings>) => Promise<void>;
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0:scripts/scenarios/t3.ts
 }
 
 /** e2e's fixtures are promise functions; this is the one place an Effect becomes a promise. */
@@ -206,7 +219,21 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
       cli(["thread", ...args, "--wait", "--json"], [0, 2]);
     const [first = "Start", ...rest] = input.messages;
     const replay = ["--provider", "devReplay", "--model", input.model ?? "multi-turn"];
-    const started = yield* turn(["start", input.project, first, "--title", input.title, ...replay]);
+    // Until its first ACP probe finishes, the replay provider advertises only a placeholder model.
+    const started = yield* turn([
+      "start",
+      input.project,
+      first,
+      "--title",
+      input.title,
+      ...replay,
+    ]).pipe(
+      Effect.retry({
+        schedule: Schedule.spaced("250 millis"),
+        times: 40,
+        while: (error) => error.message.includes("is not advertised by provider devReplay"),
+      }),
+    );
     const { threadId } = yield* decodeLaunched(started.stdout);
     for (const message of rest) yield* turn(["send", threadId, message]);
     return { threadId } satisfies VibeCodingerThread;
@@ -214,6 +241,9 @@ export function makeState(home: string, env: NodeJS.ProcessEnv = {}) {
 
   return {
     cli,
+    trackProject: (id: string) => {
+      projects.push(ProjectId.make(id));
+    },
     state: {
       project: (title, files = {}) => runPromise(project(title, files)),
       thread: (input) => runPromise(thread(input)),
@@ -323,12 +353,25 @@ export const rpcClient = Effect.fn("scenario.rpcClient")(function* (home: string
   return yield* RpcClient.make(WsRpcGroup).pipe(Effect.provideContext(protocol));
 });
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f:scripts/scenarios/vc.ts
 export const test = base.extend<{ vc: VibeCodinger }>({
   vc: async ({ app, browser }, use) => {
     const { state, cleanup } = makeState(APP_DATA_HOME);
+=======
+export const test = base.extend<{ t3: T3 }>({
+  t3: async ({ app, browser }, use) => {
+    const { state, cleanup, trackProject } = makeState(T3_HOME);
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0:scripts/scenarios/t3.ts
     await use({
       ...state,
-      open: async (target = "/") => {
+      trackProject,
+      open: async (target = "/", settings) => {
+        if (settings) {
+          await browser.addInitScript(
+            (value) => localStorage.setItem("t3code:client-settings:v1", value),
+            JSON.stringify(settings),
+          );
+        }
         const baseUrl = app.baseUrl ?? "";
         await browser.setCookies(await runPromise(signIn(baseUrl)));
         await app.open(

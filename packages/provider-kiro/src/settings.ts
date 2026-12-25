@@ -1,8 +1,5 @@
-import {
-  CustomModelSetting,
-  makeBinaryPathSetting,
-  makeProviderSettingsSchema,
-} from "@vibecodinger/contracts";
+import { CustomModelSetting } from "@vibecodinger/contracts/model";
+import { makeBinaryPathSetting, makeProviderSettingsSchema } from "@vibecodinger/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

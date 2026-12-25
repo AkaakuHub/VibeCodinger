@@ -1,18 +1,55 @@
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 // No T3 imports inside the string; resolve Pi and typebox from the user's Pi install.
 import { VIBECODINGER_ORCHESTRATION_INSTRUCTIONS } from "@vibecodinger/provider-core/server/orchestrationInstructions";
+=======
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Unbundled Node loads the extension as text in dev and tests.
+import * as NodeFS from "node:fs";
+import {
+  T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  t3CodeOrchestrationSections,
+} from "@vibecodinger/provider-core/server/orchestrationInstructions";
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 import { PULL_REQUEST_LINKING_INSTRUCTIONS } from "@vibecodinger/provider-core/server/runtimeInstructions";
+import { SKILL_TRAILING_PUNCTUATION } from "@vibecodinger/shared/composerInlineTokens";
+import { SCRIPT_PUNCTUATION } from "@vibecodinger/shared/markdownLinks";
 
 export const PI_VC_MCP_EXTENSION_FILENAME = "pi-vc-mcp-extension.ts";
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 export const VIBECODINGER_MCP_URL_ENV = "VIBECODINGER_MCP_URL";
 export const VIBECODINGER_MCP_BEARER_ENV = "VIBECODINGER_MCP_BEARER_TOKEN";
 export const VIBECODINGER_PI_RUNTIME_MODE_ENV = "VIBECODINGER_PI_RUNTIME_MODE";
 export const VIBECODINGER_PI_MCP_EXTENSION_PATH_ENV = "VIBECODINGER_PI_MCP_EXTENSION_PATH";
 export const PI_VC_SERVICE_TIER_COMMAND = "vibecodinger-service-tier";
+=======
+export const T3_MCP_BROWSER_TOOLS_ENV = "T3_MCP_BROWSER_TOOLS";
+
+export const T3_MCP_URL_ENV = "T3_MCP_URL";
+export const T3_MCP_BEARER_ENV = "T3_MCP_BEARER_TOKEN";
+export const T3_PI_RUNTIME_MODE_ENV = "T3_PI_RUNTIME_MODE";
+export const T3_PI_MCP_EXTENSION_PATH_ENV = "T3_PI_MCP_EXTENSION_PATH";
+export const PI_T3_SERVICE_TIER_COMMAND = "t3-service-tier";
+export const PI_T3_PREPARED_COMPACTION_COMMAND = "t3-prepared-compaction";
+// Pi reports no compaction settings over RPC, so the extension reports its model's compaction
+// point as this status whenever a turn starts or the model changes.
+export const PI_T3_COMPACTION_POINT_STATUS = "t3-compaction-point";
+// Turns that status on; T3 sends it before each turn while background compaction is on.
+export const PI_T3_COMPACTION_POINT_COMMAND = "t3-compaction-point";
+// Pi's built-in compaction.reserveTokens.
+const PI_DEFAULT_COMPACTION_RESERVE_TOKENS = 16_384;
+// Anthropic models with fast mode (the \`speed\` field, no beta header); Pi's catalog lists no tiers for them.
+export const PI_ANTHROPIC_FAST_MODE_MODELS = [
+  "claude-fable-5-2",
+  "claude-mythos-5-2",
+  "claude-opus-5-5",
+] as const;
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
 // These tools trigger file-change approvals, bypassed by Auto-accept edits.
 export const PI_FILE_CHANGE_TOOLS = ["edit", "write"] as const;
 
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
 export const PI_VC_MCP_EXTENSION_SOURCE = `\
 import { stripFrontmatter, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import * as NodeCrypto from "node:crypto";
@@ -30,178 +67,36 @@ const SERVICE_TIER_COMMAND = ${JSON.stringify(PI_VC_SERVICE_TIER_COMMAND)};
 const PROTOCOL = "2025-06-18";
 const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls"]);
 const FILE_CHANGE_TOOLS = new Set(${JSON.stringify(PI_FILE_CHANGE_TOOLS)});
+=======
+// Pi serializes the first 2,000 characters of a tool result. Keep that prefix intact
+// and show a bounded continuation only to the summarizer on the copy.
+export const T3_PI_CACHE_SESSION_ID_ENV = "T3_PI_CACHE_SESSION_ID";
 
-type RuntimeMode = "approval-required" | "auto-accept-edits" | "auto" | "full-access";
+/**
+ * Loaded into a prompt-suggestion copy of a session: nothing the prediction asks for may run,
+ * and requests carry the live session's id, which providers like OpenAI key their cache on.
+ */
+export const PI_T3_SUGGESTION_GUARD_EXTENSION_SOURCE = `\
+const LIVE_SESSION_ID = process.env[${JSON.stringify("T3_PI_CACHE_SESSION_ID")}];
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
 
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
-
-type JsonRpcResponse = {
-  readonly id?: number | string;
-  readonly result?: JsonValue;
-  readonly error?: { readonly message?: string };
-};
-
-type McpTool = {
-  readonly name: string;
-  readonly description?: string;
-  readonly inputSchema?: Record<string, unknown>;
-  readonly annotations?: { readonly readOnlyHint?: boolean };
-  readonly outputSchema?: Record<string, unknown>;
-};
-
-function env(name: string): string | undefined {
-  const value = process.env[name];
-  return value && value.length > 0 ? value : undefined;
-}
-
-function runtimeMode(): RuntimeMode {
-  const value = env(RUNTIME_MODE_ENV);
-  return value === "approval-required" ||
-    value === "auto-accept-edits" ||
-    value === "auto" ||
-    value === "full-access"
-    ? value
-    : "full-access";
-}
-
-// T3 keys "Always allow this session" on this text, so a cut summary ends with the
-// full input's hash: calls that differ only past the cut get separate grants.
-function toolInputSummary(input: unknown): string {
-  let text: string;
-  try {
-    text = JSON.stringify(input, null, 2) ?? String(input);
-  } catch {
-    text = String(input);
-  }
-  if (text.length <= 4_000) return text;
-  const hash = NodeCrypto.createHash("sha256").update(text, "utf16le").digest("hex");
-  return text.slice(0, 4_000) + "\\n... " + (text.length - 4_000) +
-    " more characters not shown (sha256 " + hash + ")";
-}
-
-function parseSseOrJson(body: string, contentType: string): JsonRpcResponse {
-  if (contentType.includes("text/event-stream")) {
-    for (const line of body.split("\\n")) {
-      const trimmed = line.startsWith("data:") ? line.slice(5).trim() : "";
-      if (trimmed.length === 0) continue;
-      const parsed = JSON.parse(trimmed) as JsonRpcResponse;
-      if (parsed.id !== undefined || parsed.result !== undefined || parsed.error !== undefined) {
-        return parsed;
-      }
-    }
-    throw new Error("MCP SSE response had no JSON-RPC payload.");
-  }
-  return JSON.parse(body) as JsonRpcResponse;
-}
-
-function jsonSchemaToTypebox(schema: Record<string, unknown> | undefined) {
-  const unsafe = (Type as { Unsafe?: (value: unknown) => unknown }).Unsafe;
-  if (typeof unsafe === "function" && schema !== undefined) {
-    // Zero-argument MCP tools may omit "properties", which some OpenAI-compatible
-    // servers reject. Declare it, as Pi does for its own MCP tools.
-    return unsafe({
-      ...schema,
-      type: schema.type ?? "object",
-      ...(schema.properties === undefined ? { properties: {} } : {}),
-    });
-  }
-  return Type.Object({}, { additionalProperties: true });
-}
-
-type ModelContent =
-  | { type: "text"; text: string }
-  | { type: "image"; data: string; mimeType: string };
-
-function mcpModelContent(result: unknown): ModelContent[] {
-  if (result === null || result === undefined) return [];
-  if (typeof result !== "object") return [{ type: "text", text: String(result) }];
-  const record = result as {
-    readonly content?: ReadonlyArray<{
-      readonly type?: string;
-      readonly text?: string;
-      readonly data?: string;
-      readonly mimeType?: string;
-    }>;
-    readonly structuredContent?: unknown;
-  };
-  const content: ModelContent[] = [];
-  if (Array.isArray(record.content)) {
-    for (const part of record.content) {
-      if (part?.type === "text" && typeof part.text === "string") {
-        content.push({ type: "text", text: part.text });
-      } else if (part?.type === "image" && typeof part.data === "string" && typeof part.mimeType === "string") {
-        content.push({ type: "image", data: part.data, mimeType: part.mimeType });
-      }
-    }
-  }
-  // Structured output belongs to scripts. Only use it as model text when
-  // the server supplied no model-facing blocks, matching Pi's native MCP tools.
-  if (content.length === 0) {
-    content.push({ type: "text", text: JSON.stringify(record.structuredContent ?? result) });
-  }
-  return content;
-}
-
-function mcpScriptResult(result: JsonValue | undefined) {
-  if (typeof result !== "object" || result === null || Array.isArray(result)) return result;
-  const { _meta: _ignored, ...scriptResult } = result;
-  return scriptResult;
-}
-
-function mcpOutputSchema(tool: McpTool) {
-  return jsonSchemaToTypebox({
-    type: "object",
-    properties: {
-      content: { type: "array", items: { type: "object" } },
-      ...(tool.outputSchema === undefined ? {} : { structuredContent: tool.outputSchema }),
-      isError: { type: "boolean" },
-      _meta: { type: "object" },
-    },
-    required: ["content"],
-  });
-}
-
-function isMcpToolError(result: unknown): boolean {
-  return (
-    typeof result === "object" &&
-    result !== null &&
-    "isError" in result &&
-    result.isError === true
+export default function t3SuggestionGuard(pi) {
+  pi.on("tool_call", () => ({
+    block: true,
+    reason: "Tools are unavailable while predicting the next prompt.",
+  }));
+  if (!LIVE_SESSION_ID) return;
+  const own = (ctx) => ctx.sessionManager.getSessionId();
+  pi.on("before_provider_request", (event, ctx) =>
+    event.payload?.prompt_cache_key === own(ctx)
+      ? { ...event.payload, prompt_cache_key: LIVE_SESSION_ID }
+      : undefined,
   );
-}
-
-function createMcpClient(endpoint: string, token: string) {
-  let nextId = 1;
-  let sessionId: string | undefined;
-
-  const headers = (): Record<string, string> => {
-    const next: Record<string, string> = {
-      accept: "application/json, text/event-stream",
-      authorization: token.startsWith("Bearer ") ? token : \`Bearer \${token}\`,
-      "content-type": "application/json",
-      // Effect's HTTP MCP rejects post-initialize requests without this
-      // (400). The worktree client in McpHttpServer tests sends the same
-      // header; initialize itself does not require it.
-      "mcp-protocol-version": PROTOCOL,
-    };
-    if (sessionId !== undefined) next["mcp-session-id"] = sessionId;
-    return next;
-  };
-
-  const request = async (method: string, params?: unknown, signal?: AbortSignal) => {
-    const id = nextId++;
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: headers(),
-      body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
-      signal,
-    });
-    const nextSession = response.headers.get("mcp-session-id");
-    if (nextSession) sessionId = nextSession;
-    const body = await response.text();
-    if (!response.ok) {
-      throw new Error(\`MCP \${method} failed (\${response.status}): \${body.slice(0, 400)}\`);
+  pi.on("before_provider_headers", (event, ctx) => {
+    for (const [name, value] of Object.entries(event.headers)) {
+      if (value === own(ctx)) event.headers[name] = LIVE_SESSION_ID;
     }
+<<<<<<< fde60767314c4b29520e6ee96f6de6a61e572d7f
     if (body.length === 0) return undefined;
     const parsed = parseSseOrJson(body, response.headers.get("content-type") ?? "");
     if (parsed.error) {
@@ -560,6 +455,74 @@ export default async function vibeCodingerMcpExtension(pi: ExtensionAPI) {
       return undefined;
     }
     return { systemPrompt: event.systemPrompt + "\\n\\n" + instructions };
+=======
+>>>>>>> 4fa01feb82a1d5f04bd691137798d8ef2540cbf0
   });
 }
 `;
+
+export const PI_T3_COMPACTION_EXTENSION_SOURCE = `\
+import * as Pi from "@earendil-works/pi-coding-agent";
+
+function preserveToolOutput(preparation) {
+  const withTail = (message) => {
+    if (message.role !== "toolResult" || !Array.isArray(message.content) ||
+        !message.content.every((part) => part?.type === "text" && typeof part.text === "string")) return [message];
+    const output = message.content.map((part) => part.text).join("");
+    if (output.length <= 2000 || Pi.serializeConversation?.([message])?.includes(output)) return [message];
+    const tail = output.slice(Math.max(2000, output.length - 750)).toWellFormed();
+    const text = "[end of preceding tool result]\\n" + tail;
+    return [message, { ...message, content: [{ type: "text", text }] }];
+  };
+  preparation.messagesToSummarize = preparation.messagesToSummarize.flatMap(withTail);
+  preparation.turnPrefixMessages = preparation.turnPrefixMessages.flatMap(withTail);
+}
+
+export default function t3Compaction(pi: Pi.ExtensionAPI) {
+  pi.on("session_before_compact", ({ preparation }) => {
+    const { messagesToSummarize, turnPrefixMessages, settings, tokensBefore } = preparation;
+    const messages = [...messagesToSummarize, ...turnPrefixMessages];
+    // With a large new prompt Pi may only be summarizing a tiny preceding turn.
+    // Wait until the cut advances past enough history to leave space for another step.
+    const minimum = Math.min(settings?.keepRecentTokens ?? 0, tokensBefore / 10);
+    if (Pi.estimateTokens && messages.reduce((sum, message) => sum + Pi.estimateTokens(message), 0) < minimum) {
+      return { cancel: true };
+    }
+    preserveToolOutput(preparation);
+  });
+}
+`;
+
+export const piMcpConfig = {
+  URL_ENV: T3_MCP_URL_ENV,
+  TOKEN_ENV: T3_MCP_BEARER_ENV,
+  RUNTIME_MODE_ENV: T3_PI_RUNTIME_MODE_ENV,
+  EXTENSION_PATH_ENV: T3_PI_MCP_EXTENSION_PATH_ENV,
+  BROWSER_TOOLS_ENV: T3_MCP_BROWSER_TOOLS_ENV,
+  BROWSER_INSTRUCTIONS: T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
+  ORCHESTRATION_INSTRUCTIONS: T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
+  DELEGATE_ONLY_INSTRUCTIONS: t3CodeOrchestrationSections(false).join("\n\n"),
+  PULL_REQUEST_LINKING_INSTRUCTIONS,
+  SERVICE_TIER_COMMAND: PI_T3_SERVICE_TIER_COMMAND,
+  PREPARED_COMPACTION_COMMAND: PI_T3_PREPARED_COMPACTION_COMMAND,
+  COMPACTION_POINT_STATUS: PI_T3_COMPACTION_POINT_STATUS,
+  COMPACTION_POINT_COMMAND: PI_T3_COMPACTION_POINT_COMMAND,
+  DEFAULT_COMPACTION_RESERVE_TOKENS: PI_DEFAULT_COMPACTION_RESERVE_TOKENS,
+  ANTHROPIC_FAST_MODE_MODELS: PI_ANTHROPIC_FAST_MODE_MODELS,
+  SKILL_MENTION_PATTERN: String.raw`(?<=(?:^|\s|${SCRIPT_PUNCTUATION.source})[*~]*)\p{Sc}((?:(?!${SCRIPT_PUNCTUATION.source})\S)+)`,
+  SKILL_TRAILING_PUNCTUATION: [...SKILL_TRAILING_PUNCTUATION],
+  FILE_CHANGE_TOOLS: PI_FILE_CHANGE_TOOLS,
+};
+
+declare const __T3CODE_PI_MCP_EXTENSION__: string;
+
+const extension =
+  typeof __T3CODE_PI_MCP_EXTENSION__ === "string"
+    ? __T3CODE_PI_MCP_EXTENSION__
+    : NodeFS.readFileSync(new URL("./mcpExtension.ts", import.meta.url), "utf8");
+
+// Pi loads this file from its cache and resolves its own dependencies.
+export const PI_T3_MCP_EXTENSION_SOURCE = extension.replace(
+  'import { piMcpConfig } from "./mcpExtensionSource.ts";',
+  () => `const piMcpConfig = ${JSON.stringify(piMcpConfig)};`,
+);
