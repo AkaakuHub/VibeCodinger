@@ -1,5 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { CommandId, ThreadId } from "@vibecodinger/contracts";
+import { CommandId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { expect } from "e2e";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -37,11 +37,15 @@ const linkEnvironments = Effect.fn("scenario.linkEnvironments")(function* (
   primaryOrigin: string,
   secondOrigin: string,
 ) {
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   const primary = yield* rpcClient(APP_DATA_HOME, primaryOrigin);
   const second = yield* rpcClient(SECOND_HOME, secondOrigin);
   for (const client of [primary, second]) {
     yield* client["server.updateSettings"]({ patch: { linkedEnvironmentsEnabled: true } });
   }
+=======
+  const primary = yield* rpcClient(T3_HOME, primaryOrigin);
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   const pairing = yield* makeState(SECOND_HOME).cli(["auth", "pairing", "create", "--json"]);
   const { credential } = yield* decodePairing(pairing.stdout);
   yield* primary["peerLinks.link"]({
@@ -76,7 +80,12 @@ test(
       }
       await runPromise(settle(SECOND_HOME, host, threadIds));
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(host);

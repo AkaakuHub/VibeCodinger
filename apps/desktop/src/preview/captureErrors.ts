@@ -1,4 +1,4 @@
-import { PreviewCaptureFailure } from "@vibecodinger/contracts";
+import { PreviewCaptureFailure } from "@vibecodinger/contracts/previewCapture";
 import * as Cause from "effect/Cause";
 import type { PreviewManagerError } from "./Manager.ts";
 

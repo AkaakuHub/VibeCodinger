@@ -1,3 +1,9 @@
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+
+import type { RelayEnvironmentView } from "../connection/useConnectionController";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 
 const SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS: Readonly<Record<string, string>> = {
@@ -26,3 +32,49 @@ export function resolveShowcaseEnvironmentUpdateDisplayUrl(input: {
     ? input.actualDisplayUrl
     : input.submittedDisplayUrl;
 }
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+
+const pocketPiId = EnvironmentId.make("showcase-pocket-pi");
+const pocketPiEndpoint = {
+  httpBaseUrl: "https://pocket-pi.t3.sh",
+  wsBaseUrl: "wss://pocket-pi.t3.sh",
+  providerKind: "t3_relay" as const,
+};
+
+export const SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS: ReadonlyArray<ConnectedEnvironmentSummary> = [
+  {
+    environmentId: EnvironmentId.make("showcase-studio-gpu"),
+    // oxlint-disable-next-line vibecodinger/no-untranslated-copy -- showcase fixture data
+    environmentLabel: "Studio GPU Pod",
+    displayUrl: "https://studio-gpu.t3.sh",
+    isRelayManaged: true,
+    isEnabled: true,
+    isPinned: false,
+    connectionState: "connected",
+    connectionError: null,
+    connectionErrorTraceId: null,
+  },
+];
+
+export const SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS: ReadonlyArray<RelayEnvironmentView> = [
+  {
+    environment: {
+      environmentId: pocketPiId,
+      // oxlint-disable-next-line vibecodinger/no-untranslated-copy -- showcase fixture data
+      label: "Pocket Pi",
+      endpoint: pocketPiEndpoint,
+      linkedAt: "2026-07-16T08:00:00.000Z",
+    },
+    availability: "online",
+    status: {
+      environmentId: pocketPiId,
+      endpoint: pocketPiEndpoint,
+      status: "online",
+      checkedAt: "2026-07-16T08:41:00.000Z",
+    },
+    error: null,
+    traceId: null,
+  },
+];
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd

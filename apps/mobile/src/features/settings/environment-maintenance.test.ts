@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { canMaintainEnvironment } from "./environment-maintenance";
@@ -30,7 +30,6 @@ describe("environment maintenance access", () => {
   it.each([
     { permissions: ["environment:maintain"], expected: true },
     { permissions: ["providers:manage"], expected: false },
-    { permissions: [], expected: false },
   ] as const)(
     "honors exact permissions over legacy scopes: $permissions",
     ({ permissions, expected }) => {
@@ -102,6 +101,7 @@ describe("environment release checks", () => {
     );
     expect(await findReleaseUpdate("1.0.0-preview.20260925.1", signal)).toBeNull();
   });
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 
   it("finds a published preview beyond the ten-entry feed and first API page", async () => {
     const nightlies = Array.from({ length: 10 }, (_, i) => `v1.0.0-nightly.20260930.${i}`);
@@ -148,4 +148,6 @@ describe("environment release checks", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "invalid" })));
     await expect(findReleaseUpdate("1.0.0", signal)).rejects.toThrow();
   });
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 });

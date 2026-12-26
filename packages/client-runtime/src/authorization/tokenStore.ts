@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@vibecodinger/contracts";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import { RelayManagedEndpoint } from "@vibecodinger/contracts/relay";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";

@@ -1,8 +1,8 @@
 import {
-  AdvertisedEndpoint,
   DesktopServerExposureModeSchema,
   DesktopServerExposureStateSchema,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/ipc";
+import { AdvertisedEndpoint } from "@vibecodinger/contracts/remoteAccess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

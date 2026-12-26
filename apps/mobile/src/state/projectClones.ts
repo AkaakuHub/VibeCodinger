@@ -1,12 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
 import { parseScopedProjectKey, scopedProjectKey } from "@vibecodinger/client-runtime/environment";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import type {
   EnvironmentId,
   ProjectCloneSnapshot,
   ScopedProjectRef,
 } from "@vibecodinger/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
+=======
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@vibecodinger/contracts/environment";
+import type { ProjectCloneSnapshot } from "@vibecodinger/contracts/projectClone";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 
+import { appAtomRegistry } from "./atom-registry";
 import { serverEnvironment } from "./server";
 import { sourceControlEnvironment } from "./sourceControl";
 
@@ -48,4 +57,30 @@ const projectCloneAtom = Atom.family((key: string) => {
 
 export function useProjectClone(ref: ScopedProjectRef | null): ProjectCloneState {
   return useAtomValue(ref === null ? EMPTY_CLONE_ATOM : projectCloneAtom(scopedProjectKey(ref)));
+}
+
+export function waitForHandoffClone(environmentId: EnvironmentId, projectId: ProjectId) {
+  const atom = sourceControlEnvironment.projectClones({ environmentId, input: {} });
+  return new Promise<ProjectCloneSnapshot | null>((resolve) => {
+    let unsubscribe: (() => void) | undefined;
+    let settled = false;
+    const read = () => appAtomRegistry.get(atom);
+    // The start reply follows server registration, but the cached stream value can predate it.
+    const cached = read();
+    appAtomRegistry.refresh(atom);
+    const check = (result: ReturnType<typeof read>) => {
+      if (settled || result === cached || result.waiting || result._tag === "Initial") return;
+      const clone =
+        result._tag === "Success"
+          ? result.value.find((candidate) => candidate.projectId === projectId)
+          : undefined;
+      if (clone?.phase === "running") return;
+      settled = true;
+      unsubscribe?.();
+      resolve(clone ?? null);
+    };
+    unsubscribe = appAtomRegistry.subscribe(atom, check);
+    if (settled) unsubscribe();
+    else check(read());
+  });
 }

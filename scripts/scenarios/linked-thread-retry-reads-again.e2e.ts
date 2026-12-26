@@ -22,11 +22,15 @@ test(
       const { host } = await server.ready;
       await runPromise(
         Effect.gen(function* () {
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
           const primary = yield* rpcClient(APP_DATA_HOME, origin);
           const remote = yield* rpcClient(SECOND_HOME, host);
           for (const client of [primary, remote]) {
             yield* client["server.updateSettings"]({ patch: { linkedEnvironmentsEnabled: true } });
           }
+=======
+          const primary = yield* rpcClient(T3_HOME, origin);
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
           const pairing = yield* makeState(SECOND_HOME).cli([
             "auth",
             "pairing",
@@ -65,7 +69,7 @@ test(
           failed = true;
           const others = messages.filter((message) => message !== request);
           if (others.length > 0) send.call(this, JSON.stringify(others));
-          // @effect-diagnostics-next-line globalTimers:off - This callback is injected into the browser.
+          // oxlint-disable-next-line effecttsgo/global-timers -- This callback is injected into the browser.
           setTimeout(() => {
             this.dispatchEvent(
               new MessageEvent("message", {

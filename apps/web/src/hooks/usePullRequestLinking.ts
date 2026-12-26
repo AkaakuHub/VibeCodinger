@@ -1,8 +1,14 @@
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import type {
   EnvironmentId,
   ScopedThreadRef,
   ThreadPullRequestLink,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { ThreadPullRequestLink } from "@vibecodinger/contracts/threadPullRequest";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -17,10 +23,9 @@ import {
 } from "@vibecodinger/client-runtime/thread-pull-requests";
 import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import * as Atom from "effect/reactivity/Atom";
+import { useMessages, msg } from "gt-react";
 
-import { m } from "~/i18n/messages";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentServerConfigsAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
@@ -38,6 +43,7 @@ const linkModeAtom = Atom.family((environmentId: EnvironmentId | null) =>
 );
 
 export function usePullRequestLinking(environmentId: EnvironmentId | null | undefined) {
+  const m = useMessages();
   const mode = useAtomValue(linkModeAtom(environmentId ?? null));
   const link = useAtomCommand(threadEnvironment.linkPullRequest, { reportFailure: false });
   const unlink = useAtomCommand(threadEnvironment.unlinkPullRequest, { reportFailure: false });

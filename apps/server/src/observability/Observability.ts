@@ -41,18 +41,44 @@ export const layer = Layer.unwrap(
               durationMs: stats.durationMs,
             }),
         });
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+        const delegate =
+          config.otlpTracesUrl === undefined
+            ? undefined
+            : yield* OtlpTracer.make({
+                url: config.otlpTracesUrl,
+                exportInterval: `${traces.exportIntervalMs} millis`,
+                headers: traces.headers,
+                resource,
+              }).pipe(Effect.provide(OtlpExportFailures.layer("traces")));
+
+        const sampleRoutineSpans = ServerConfig.sampleRoutineSpans(config);
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
         const tracer = yield* makeLocalFileTracer({
           filePath: config.serverTracePath,
           maxBytes: config.traceMaxBytes,
           maxFiles: config.traceMaxFiles,
           batchWindowMs: config.traceBatchWindowMs,
           sink,
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+          sampleRoutineSpans,
+          ...(delegate ? { delegate } : {}),
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
         });
 
         const heapAttribution = yield* HeapAttribution.make(tracer);
         yield* heapAttribution.run;
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
         return Layer.succeed(Tracer.Tracer, heapAttribution.tracer);
+=======
+        return Layer.mergeAll(
+          Layer.succeed(Tracer.Tracer, heapAttribution.tracer),
+          BrowserTraceCollector.layer(sink, { sampleRoutineSpans }),
+        );
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
       }),
     );
     return Layer.mergeAll(ServerLogger.layer, layerTraceReferences, layerTracer);

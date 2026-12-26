@@ -1,4 +1,4 @@
-import type { DesktopAppBranding } from "@vibecodinger/contracts";
+import type { DesktopAppBranding } from "@vibecodinger/contracts/ipc";
 import {
   formatAppDisplayName,
   RELEASES_URL,

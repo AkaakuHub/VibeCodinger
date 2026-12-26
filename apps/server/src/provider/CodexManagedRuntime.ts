@@ -1,9 +1,15 @@
 import { resolveManagedCodexHomeLayout } from "./CodexManagedHome.ts";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import {
   CodexSettings,
   ProviderSetupError,
   type ProviderInstanceId,
 } from "@vibecodinger/contracts";
+=======
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import { ProviderSetupError } from "@vibecodinger/contracts/providerSetup";
+import { CodexSettings } from "@vibecodinger/contracts/settings";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -15,8 +21,8 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import { resolveSelfInvocation, selfInvocationArgs } from "@vibecodinger/shared/nodeRuntime";
 import * as CodexInstallation from "./CodexInstallation.ts";
 import { makeCodexChatGptAuth } from "./CodexChatGptAuth.ts";
-import { COMMAND_TIMEOUT_MS } from "./CodexManagedTokenProtocol.ts";
-import { materializeCodexShadowHome } from "./Drivers/CodexHomeLayout.ts";
+import { COMMAND_TIMEOUT_MS, TOKEN_REFRESH_INTERVAL_MS } from "./CodexManagedTokenProtocol.ts";
+import { materializeCodexShadowHome, withCodexSqliteHome } from "./Drivers/CodexHomeLayout.ts";
 
 export interface CodexEffectiveRuntime {
   readonly config: CodexSettings;
@@ -28,10 +34,12 @@ const managedCodexLaunchArgs = (command: string, args: ReadonlyArray<string>) =>
   [
     'model_provider="openai_token_sharing"',
     // Codex persists this provider ID in rollouts and needs it unchanged to resume.
-    `model_providers.openai_token_sharing={name="OpenAI Token Sharing",base_url="https://api.openai.com/v1",model_catalog_url="https://api.openai.com/v1/models",wire_api="responses",requires_openai_auth=false,supports_websockets=false,auth={command=${JSON.stringify(command)},args=${JSON.stringify(args)},timeout_ms=${COMMAND_TIMEOUT_MS},refresh_interval_ms=0}}`,
+    `model_providers.openai_token_sharing={name="OpenAI Token Sharing",base_url="https://api.openai.com/v1",model_catalog_url="https://api.openai.com/v1/models",wire_api="responses",requires_openai_auth=false,supports_websockets=false,auth={command=${JSON.stringify(command)},args=${JSON.stringify(args)},timeout_ms=${COMMAND_TIMEOUT_MS},refresh_interval_ms=${TOKEN_REFRESH_INTERVAL_MS}}}`,
     "features.api_key_model_discovery=true",
     "features.multi_agent=false",
     "features.multi_agent_v2=false",
+    // Catalog models declaring multi_agent_version still get agent tools without this.
+    "agents.enabled=false",
   ]
     .map((value) => `-c ${JSON.stringify(value)}`)
     .join(" ");
@@ -79,11 +87,12 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
     );
     const executable = yield* installation.acquire().pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
             instanceId: options.instanceId,
             operation: "install",
             detail: "Set up managed Codex before starting a session.",
+            cause,
           }),
       ),
     );
@@ -110,17 +119,18 @@ export const makeCodexManagedRuntime = Effect.fn("makeCodexManagedRuntime")(func
     );
     yield* fs.makeDirectory(homePath, { recursive: true }).pipe(
       Effect.mapError(
-        () =>
+        (cause) =>
           new ProviderSetupError({
             instanceId: options.instanceId,
             operation: "runtime",
             detail: "Could not prepare the managed Codex runtime.",
+            cause,
           }),
       ),
     );
     // Ambient CLI overrides cannot redirect a T3-owned token to a different provider.
     const environment: NodeJS.ProcessEnv = {
-      ...options.environment,
+      ...withCodexSqliteHome(homeLayout, options.environment),
       CODEX_HOME: homePath,
     };
     delete environment.ACCESS_TOKEN;

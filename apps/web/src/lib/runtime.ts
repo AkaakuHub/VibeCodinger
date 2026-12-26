@@ -9,9 +9,37 @@ import * as PrimaryEnvironmentHttpClient from "../environments/primary/httpClien
 import * as PrimaryEnvironmentHttpLayer from "../environments/primary/httpLayer";
 
 import * as Dpop from "../cloud/dpop";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import * as DpopSigner from "../cloud/dpopSigner";
 
 const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
+=======
+import * as ManagedRelayLayer from "../cloud/managedRelayLayer";
+import {
+  relayTracingConsent,
+  resolveCloudPublicConfig,
+  resolveRelayTracingConfig,
+} from "../cloud/publicConfig";
+import * as ClientTracer from "../observability/clientTracer";
+
+function configuredRelayUrl(): string {
+  return resolveCloudPublicConfig().relayUrl ?? "http://relay.invalid";
+}
+
+const layerHttpClient = layerRemoteHttpClient((input, init) => globalThis.fetch(input, init));
+const layerRelayTracing = RelayTracing.layer(
+  resolveRelayTracingConfig(),
+  {
+    serviceName: "t3code-web",
+    serviceVersion: import.meta.env.APP_VERSION,
+    runtime: "browser",
+    serviceInstanceId: ClientTracer.serviceInstanceId,
+    client: typeof window !== "undefined" && window.desktopBridge ? "desktop" : "web",
+  },
+  { consent: relayTracingConsent },
+).pipe(Layer.provide(layerHttpClient));
+
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 type RuntimeLayerSource =
   | typeof layerHttpClient
   | typeof Dpop.layer
@@ -19,9 +47,13 @@ type RuntimeLayerSource =
   | typeof ManagedRelay.layer
   | typeof DpopSigner.layer;
 
-const primaryHttpRuntime = ManagedRuntime.make(
-  PrimaryEnvironmentHttpClient.layer.pipe(Layer.provide(PrimaryEnvironmentHttpLayer.layer)),
+// A ManagedRuntime keeps a failed build forever. Provide this layer directly where a later attempt
+// must recover, such as after the desktop app had no address for its server yet.
+export const primaryHttpLayer = PrimaryEnvironmentHttpClient.layer.pipe(
+  Layer.provide(PrimaryEnvironmentHttpLayer.layer),
 );
+
+const primaryHttpRuntime = ManagedRuntime.make(primaryHttpLayer);
 
 export type PrimaryHttpEffectRunner = <A, E>(
   effect: Effect.Effect<A, E, PrimaryEnvironmentHttpClient.PrimaryEnvironmentHttpClient>,

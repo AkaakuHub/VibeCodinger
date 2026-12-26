@@ -2,9 +2,16 @@ import { readHostedPairingRequest } from "@vibecodinger/shared/remote";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
+import { markedTextEnglish, type MarkedText } from "@vibecodinger/client-runtime/errors";
 
 const MOBILE_PAIRING_URL_PARAM = "pairingUrl";
+const MOBILE_PAIRING_DEEP_LINK_PROTOCOLS = new Set([
+  "t3code:",
+  "t3code-dev:",
+  "t3code-preview:",
+  "t3nitro:",
+  "t3nitro-dev:",
+]);
 
 function isIpLiteral(host: string): boolean {
   try {
@@ -26,7 +33,11 @@ export class PairingQrPayloadEmptyError extends Schema.TaggedError<PairingQrPayl
   {},
 ) {
   override get message(): string {
-    return m(msg("Scanned QR code did not contain a pairing URL."));
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [msg("Scanned QR code did not contain a pairing URL.")];
   }
 }
 
@@ -83,7 +94,11 @@ export function extractPairingUrlFromQrPayload(payload: string): string {
 
   try {
     const url = new URL(trimmed);
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
     if (url.protocol === "vibecodinger:") {
+=======
+    if (MOBILE_PAIRING_DEEP_LINK_PROTOCOLS.has(url.protocol)) {
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
       const pairingUrl = url.searchParams.get(MOBILE_PAIRING_URL_PARAM)?.trim() ?? "";
       if (pairingUrl.length > 0) {
         return pairingUrl;

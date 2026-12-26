@@ -1,8 +1,8 @@
-import {
-  SourceControlProviderKind,
-  type PullRequestReviewCapabilities,
-  type PullRequestReviewerCapabilities,
-} from "@vibecodinger/contracts";
+import type {
+  PullRequestReviewCapabilities,
+  PullRequestReviewerCapabilities,
+} from "@vibecodinger/contracts/pullRequest";
+import { SourceControlProviderKind } from "@vibecodinger/contracts/sourceControl";
 import {
   providerAuth,
   type SourceControlProviderDiscoverySpec,

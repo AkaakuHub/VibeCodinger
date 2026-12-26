@@ -1,7 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeOS from "node:os";
 
-import { TRIAGE_PROMPT_FILE_NAME } from "@vibecodinger/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@vibecodinger/contracts/server";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

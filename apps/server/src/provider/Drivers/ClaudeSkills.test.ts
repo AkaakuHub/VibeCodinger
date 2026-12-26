@@ -6,7 +6,6 @@ import * as Path from "effect/Path";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 
 import { discoverClaudeSkills as discoverSkills } from "./ClaudeSkills.ts";
-import { planClaudeSkillDispatch } from "./ClaudeSkillDispatch.ts";
 
 // Windows makes the managed directory fixture-controlled without reading host policy or skills.
 const discoverClaudeSkills = (
@@ -29,6 +28,64 @@ const writeSkill = Effect.fn(function* (
 });
 
 it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
+  it.effect("discovers the signed-in account's synced org skills under anthropic-skills", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
+      const configDir = path.join(tempDir, "claude-home");
+      const org = "11111111-1111-4111-8111-111111111111";
+      const account = "22222222-2222-4222-8222-222222222222";
+      const synced = path.join(configDir, "skills", "synced");
+      yield* writeSkill(
+        path.join(synced, `${org}_${account}`),
+        "pdf",
+        "---\ndescription: PDFs.\n---\n",
+      );
+      yield* writeSkill(
+        path.join(synced, `33333333-3333-4333-8333-333333333333_${account}`),
+        "other-org",
+        "# Other org",
+      );
+      yield* fs.writeFileString(
+        path.join(configDir, ".claude.json"),
+        JSON.stringify({
+          oauthAccount: { organizationUuid: org.toUpperCase(), accountUuid: account },
+        }),
+      );
+
+      assert.deepEqual(yield* discoverClaudeSkills({ homePath: configDir }), []);
+      yield* fs.writeFileString(path.join(synced, `.bucket-${org}_${account}`), "");
+      yield* writeSkill(path.join(synced, `${org}_${account}`), "pdf.v2", "# Unsupported name");
+      const skills = yield* discoverClaudeSkills({ homePath: configDir });
+      assert.deepEqual(skills, [
+        {
+          name: "anthropic-skills:pdf",
+          path: path.join(synced, `${org}_${account}`, "pdf", "SKILL.md"),
+          enabled: true,
+          scope: "user",
+          description: "PDFs.",
+        },
+      ]);
+      yield* fs.writeFileString(
+        path.join(configDir, "settings.json"),
+        '{"syncClaudeAiSkills":false}',
+      );
+      assert.deepEqual(yield* discoverClaudeSkills({ homePath: configDir }), []);
+      yield* fs.writeFileString(path.join(configDir, "settings.json"), "{}");
+      const tokenAccount = "55555555-5555-4555-8555-555555555555";
+      yield* writeSkill(path.join(synced, `${org}_${tokenAccount}`), "token-skill", "# Token");
+      yield* fs.writeFileString(path.join(synced, `.bucket-${org}_${tokenAccount}`), "");
+      assert.deepEqual(
+        (yield* discoverClaudeSkills({ homePath: configDir }, undefined, {
+          CLAUDE_CODE_OAUTH_TOKEN: "token",
+          CLAUDE_CODE_ACCOUNT_UUID: tokenAccount,
+        })).map((skill) => skill.name),
+        ["anthropic-skills:token-skill"],
+      );
+    }),
+  );
+
   it.effect("discovers enabled plugin skills with manifest names and ignores skill overrides", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -85,37 +142,26 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
-  it.effect("loads only the skills a non-strict marketplace entry declares", () =>
+  it.effect("reads a directory-marketplace plugin from its folder, not the install cache", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
       const configDir = path.join(tempDir, "claude-home");
       const marketplace = path.join(tempDir, "marketplace");
-      const marketplaceJson = JSON.stringify({
-        name: "shared-root",
-        plugins: [
-          { name: "collection-a", source: "./", strict: false, skills: ["./skills/skill-one"] },
-          { name: "collection-b", source: "./", strict: false, skills: ["./skills/skill-two"] },
-        ],
-      });
-      // `claude plugin install` copies the whole repository into each plugin's cache folder.
-      const installs = ["collection-a", "collection-b"].map((name) =>
-        path.join(configDir, "plugins", "cache", "shared-root", name, "abc123"),
+      const source = path.join(marketplace, "plugins", "p");
+      const cache = path.join(configDir, "plugins", "cache", "local", "p", "0.0.1");
+      yield* writeSkill(path.join(cache, "skills"), "old-name", "---\nname: old-name\n---\n");
+      yield* writeSkill(path.join(source, "skills"), "new-name", "---\nname: new-name\n---\n");
+      yield* fs.makeDirectory(path.join(marketplace, ".claude-plugin"), { recursive: true });
+      yield* fs.writeFileString(
+        path.join(marketplace, ".claude-plugin", "marketplace.json"),
+        JSON.stringify({ name: "local", plugins: [{ name: "p", source: "./plugins/p" }] }),
       );
-      for (const root of [marketplace, ...installs]) {
-        yield* writeSkill(path.join(root, "skills"), "skill-one", "# One");
-        yield* writeSkill(path.join(root, "skills"), "skill-two", "# Two");
-        yield* fs.makeDirectory(path.join(root, ".claude-plugin"), { recursive: true });
-        yield* fs.writeFileString(
-          path.join(root, ".claude-plugin", "marketplace.json"),
-          marketplaceJson,
-        );
-      }
       yield* fs.writeFileString(
         path.join(configDir, "plugins", "known_marketplaces.json"),
         JSON.stringify({
-          "shared-root": {
+          local: {
             source: { source: "directory", path: marketplace },
             installLocation: marketplace,
           },
@@ -123,23 +169,17 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       );
       yield* fs.writeFileString(
         path.join(configDir, "plugins", "installed_plugins.json"),
-        JSON.stringify({
-          version: 2,
-          plugins: {
-            "collection-a@shared-root": [{ scope: "user", installPath: installs[0] }],
-            "collection-b@shared-root": [{ scope: "user", installPath: installs[1] }],
-          },
-        }),
+        JSON.stringify({ plugins: { "p@local": [{ scope: "user", installPath: cache }] } }),
       );
       yield* fs.writeFileString(
         path.join(configDir, "settings.json"),
-        '{"enabledPlugins":{"collection-a@shared-root":true,"collection-b@shared-root":true}}',
+        '{"enabledPlugins":{"p@local":true}}',
       );
 
       const skills = yield* discoverClaudeSkills({ homePath: configDir });
       assert.deepEqual(
         skills.map((skill) => skill.name),
-        ["collection-a:skill-one", "collection-b:skill-two"],
+        ["p:new-name"],
       );
     }),
   );
@@ -277,6 +317,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("resolves each install record's project repository once per discovery", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -426,6 +467,8 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   it.effect("discovers skills from the current account's claude.ai synced plugins", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -538,6 +581,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("gives a synced namespace to an installed plugin, then the first synced row", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -617,47 +661,38 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
   );
 
   it.effect("hides synced plugins from local settings but not shared project settings", () =>
+=======
+  it.effect("discovers unregistered plugins inside the personal skills directory", () =>
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-claude-skills-" });
       const configDir = path.join(tempDir, "claude-home");
-      const workspace = path.join(tempDir, "workspace");
-      const bucketName =
-        "11111111-2222-4333-8444-555555555555_66666666-7777-4888-9999-aaaaaaaaaaaa";
-      const synced = path.join(configDir, "plugins", "synced");
-      yield* writeSkill(path.join(synced, bucketName, "pstack", "skills"), "poteto-mode", "# S");
+      const live = path.join(tempDir, "live");
+      const plugin = path.join(configDir, "skills", "demo-wrapper");
+      yield* writeSkill(live, "review", "---\ndescription: Review changes.\n---\n");
+      yield* fs.makeDirectory(path.join(plugin, ".claude-plugin"), { recursive: true });
       yield* fs.writeFileString(
-        path.join(synced, bucketName, "manifest.json"),
-        '{"plugins":[{"pluginId":"plugin_01pstack","name":"pstack"}]}',
+        path.join(plugin, ".claude-plugin", "plugin.json"),
+        '{"name":"demo-tools"}',
       );
-      yield* fs.writeFileString(path.join(synced, `.bucket-${bucketName}`), "");
-      yield* fs.makeDirectory(path.join(workspace, ".claude"), { recursive: true });
-      yield* fs.writeFileString(
-        path.join(workspace, ".claude", "settings.json"),
-        '{"syncClaudeAiPlugins":false}',
+      yield* fs.makeDirectory(path.join(plugin, "skills"));
+      yield* fs.symlink(path.join(live, "review"), path.join(plugin, "skills", "review"));
+
+      const skills = yield* discoverClaudeSkills({ homePath: configDir });
+      assert.deepEqual(
+        skills.map(({ name, enabled, scope }) => ({ name, enabled, scope })),
+        [{ name: "demo-tools:review", enabled: true, scope: "user" }],
       );
-      const environment = {
-        CLAUDE_CODE_ORGANIZATION_UUID: "11111111-2222-4333-8444-555555555555",
-        CLAUDE_CODE_ACCOUNT_UUID: "66666666-7777-4888-9999-AAAAAAAAAAAA",
-      };
-      const names = Effect.map(
-        discoverClaudeSkills({ homePath: configDir }, workspace, environment),
-        (skills) => skills.map((skill) => skill.name),
-      );
-      assert.deepEqual(yield* names, ["pstack:poteto-mode"]);
-      yield* fs.writeFileString(
-        path.join(workspace, ".claude", "settings.local.json"),
-        '{"syncClaudeAiPlugins":false}',
-      );
-      assert.deepEqual(yield* names, []);
     }),
   );
 
-  it.effect("discovers inline plugins from CLAUDE_CODE_PLUGIN_DIRS over installed namesakes", () =>
+  it.effect("adopts only the skills-directory plugins Claude loads", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
       const workspace = yield* fs.makeTempDirectoryScoped({
         prefix: "vibecodinger-claude-skills-",
       });
@@ -694,55 +729,128 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       yield* writeSkill(path.join(inherited, "skills"), "stale", "# Stale");
       yield* writeSkill(path.join(workspace, "relative", "skills"), "skipped", "# Skipped");
       yield* fs.makeDirectory(path.join(configDir, "plugins"), { recursive: true });
+=======
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
+      const configDir = path.join(tempDir, "claude-home");
+      const writePlugin = Effect.fn(function* (root: string, skill: string, manifest: string) {
+        yield* writeSkill(path.join(root, "skills"), skill, "# Skill");
+        yield* fs.makeDirectory(path.join(root, ".claude-plugin"));
+        yield* fs.writeFileString(path.join(root, ".claude-plugin", "plugin.json"), manifest);
+      });
+      for (const [folder, manifest] of [
+        ["default-off", '{"name":"default-off","defaultEnabled":false}'],
+        ["invalid-default", '{"name":"invalid-default","defaultEnabled":"no"}'],
+        ["opted-in", '{"name":"opted-in","defaultEnabled":false}'],
+        ["root-skill", '{"name":"rooted","skills":["./"]}'],
+        ["taken", '{"name":"taken"}'],
+        ["turned-off", '{"name":"turned-off"}'],
+        ["unnamed", "{}"],
+      ] as const) {
+        yield* writePlugin(path.join(configDir, "skills", folder), "review", manifest);
+      }
+      yield* writeSkill(path.join(configDir, "skills"), "root-skill", "# Root");
+      const installPath = path.join(tempDir, "installed");
+      yield* writePlugin(installPath, "installed", '{"name":"taken"}');
+      yield* fs.makeDirectory(path.join(configDir, "plugins"));
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
       yield* fs.writeFileString(
         path.join(configDir, "plugins", "installed_plugins.json"),
-        JSON.stringify({ plugins: { "acme@shop": [{ scope: "user", installPath: installed }] } }),
+        JSON.stringify({ plugins: { "taken@shop": [{ scope: "user", installPath }] } }),
       );
       yield* fs.writeFileString(
         path.join(configDir, "settings.json"),
         JSON.stringify({
-          enabledPlugins: { "acme@shop": true, "muted@inline": false },
-          env: {
-            CLAUDE_CODE_PLUGIN_DIRS: [named, "relative", ` ${unnamed} `, muted, quiet, bundle].join(
-              ";",
-            ),
+          enabledPlugins: {
+            "opted-in@skills-dir": true,
+            "taken@shop": true,
+            "turned-off@skills-dir": false,
           },
         }),
       );
+      const programFiles = path.join(tempDir, "program-files");
+      const managedDir = path.join(programFiles, "ClaudeCode");
+      yield* fs.makeDirectory(managedDir, { recursive: true });
+      const namesUnder = Effect.fn(function* (managed: unknown) {
+        yield* fs.writeFileString(
+          path.join(managedDir, "managed-settings.json"),
+          JSON.stringify(managed),
+        );
+        const skills = yield* discoverClaudeSkills({ homePath: configDir }, undefined, {
+          ProgramFiles: programFiles,
+        });
+        return skills.map((skill) => skill.name);
+      });
 
-      const skills = yield* discoverClaudeSkills({ homePath: configDir }, workspace, {
-        CLAUDE_CODE_PLUGIN_DIRS: inherited,
+      const adopted = ["opted-in:review", "root-skill", "rooted:review", "taken:installed"];
+      for (const managed of [
+        {},
+        { strictPluginOnlyCustomization: [] },
+        { strictKnownMarketplaces: [{ source: "skills-dir" }] },
+      ]) {
+        assert.deepEqual(yield* namesUnder(managed), adopted, JSON.stringify(managed));
+      }
+      for (const managed of [
+        { strictPluginOnlyCustomization: ["hooks"] },
+        { strictPluginOnlyCustomization: true },
+        { strictKnownMarketplaces: [] },
+        { blockedMarketplaces: [{ source: "skills-dir" }] },
+      ]) {
+        assert.deepEqual(
+          yield* namesUnder(managed),
+          ["root-skill", "taken:installed"],
+          JSON.stringify(managed),
+        );
+      }
+      assert.deepEqual(yield* namesUnder({ enabledPlugins: { "rooted@shop": false } }), [
+        "opted-in:review",
+        "root-skill",
+        "taken:installed",
+      ]);
+    }),
+  );
+
+  it.effect("discovers plugin skills enabled only by the --settings launch arg", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-claude-skills-" });
+      const configDir = path.join(tempDir, "config");
+      const plugin = path.join(configDir, "plugins", "cache", "shop", "work", "1.0.0");
+      yield* writeSkill(path.join(plugin, "skills"), "deploy", "# Deploy");
+      yield* fs.writeFileString(
+        path.join(configDir, "plugins", "installed_plugins.json"),
+        JSON.stringify({ plugins: { "work@shop": [{ scope: "user", installPath: plugin }] } }),
+      );
+      const settingsPath = path.join(tempDir, "work-settings.json");
+      yield* fs.writeFileString(settingsPath, '{"enabledPlugins":{"work@shop":true}}');
+
+      const skills = yield* discoverClaudeSkills({
+        homePath: configDir,
+        launchArgs: `--settings ${settingsPath}`,
       });
       assert.deepEqual(
-        skills.map(({ name, scope, description }) => ({ name, scope, description })),
-        [
-          { name: "acme:qa", scope: "user", description: "QA a ticket" },
-          { name: "tools:fmt", scope: "user", description: undefined },
-          { name: "unnamed:lint", scope: "user", description: undefined },
-        ],
+        skills.map((skill) => skill.name),
+        ["work:deploy"],
       );
 
-      // Managed enabledPlugins entries lock their plugin name against inline copies.
-      const programFiles = path.join(workspace, "program-files");
+      // --settings outranks the project's local file and yields to managed policy.
+      const workspace = path.join(tempDir, "workspace");
+      yield* fs.makeDirectory(path.join(workspace, ".claude"), { recursive: true });
+      const disabled = '{"enabledPlugins":{"work@shop":false}}';
+      yield* fs.writeFileString(path.join(workspace, ".claude", "settings.local.json"), disabled);
+      const programFiles = path.join(tempDir, "ProgramFiles");
+      const config = { homePath: configDir, launchArgs: `--settings ${settingsPath}` };
+      const environment = { ProgramFiles: programFiles };
+      assert.deepEqual(
+        (yield* discoverClaudeSkills(config, workspace, environment)).map((skill) => skill.name),
+        ["work:deploy"],
+      );
       yield* fs.makeDirectory(path.join(programFiles, "ClaudeCode"), { recursive: true });
       yield* fs.writeFileString(
         path.join(programFiles, "ClaudeCode", "managed-settings.json"),
-        '{"enabledPlugins":{"acme@shop":true}}',
+        disabled,
       );
-      assert.deepEqual(
-        (yield* discoverClaudeSkills({ homePath: path.join(workspace, "empty") }, workspace, {
-          CLAUDE_CODE_PLUGIN_DIRS: [named, unnamed].join(";"),
-          ProgramFiles: programFiles,
-        })).map((skill) => skill.name),
-        ["unnamed:lint"],
-      );
-
-      assert.deepEqual(
-        (yield* discoverClaudeSkills({ homePath: path.join(workspace, "empty") }, workspace, {
-          CLAUDE_CODE_PLUGIN_DIRS: inherited,
-        })).map((skill) => skill.name),
-        ["inherited:stale"],
-      );
+      assert.deepEqual(yield* discoverClaudeSkills(config, workspace, environment), []);
     }),
   );
 
@@ -843,6 +951,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("discovers skills from the instance's --add-dir launch args", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -906,6 +1015,8 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   it.effect("prefers managed then user skills on collisions, even with a stray .agents copy", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1007,9 +1118,15 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-claude-skills-" });
       const configDir = path.join(tempDir, "claude-home");
 
-      for (const [description, comment] of [
-        ["Browser automation + AI test authoring via kane-cli: run browser objectives, ...", ""],
-        ['Read C:\\skills\\guide#tag: continue with "quoted".', " # trailing: comment"],
+      for (const [description, comment, extraLine] of [
+        [
+          "Browser automation + AI test authoring via kane-cli: run browser objectives, ...",
+          "",
+          "",
+        ],
+        ['Read C:\\skills\\guide#tag: continue with "quoted".', " # trailing: comment", ""],
+        ["Run: now", "   ", "foo:bar: [baz]"],
+        ["Steps:", "   ", ""],
       ] as const) {
         yield* writeSkill(
           path.join(configDir, "skills"),
@@ -1018,6 +1135,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
             "---",
             "name: frontmatter-alias",
             `description: ${description}${comment}`,
+            ...(extraLine ? [extraLine] : []),
             "allowed-tools: [Read, Write]",
             "disable-model-invocation: yes",
             "user-invocable: no",
@@ -1042,37 +1160,59 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
-  it.effect("falls back to the directory name and skips malformed frontmatter", () =>
+  it.effect("recovers skills whose frontmatter uses YAML special characters", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "vibecodinger-claude-skills-" });
       const configDir = path.join(tempDir, "claude-home");
       const skillsDir = path.join(configDir, "skills");
-
-      yield* writeSkill(skillsDir, "no-frontmatter", "# Just a heading\n");
-      for (const [directoryName, field] of [
-        ["broken-yaml", "name: [unclosed"],
-        ["broken-tools", "allowed-tools: [Read, Write"],
-        ["broken-quoted", 'name: "unclosed: text'],
-      ] as const) {
-        yield* writeSkill(
-          skillsDir,
-          directoryName,
-          ["---", "description: Run: browser objectives.", field, "---"].join("\n"),
-        );
-      }
-      yield* fs.makeDirectory(skillsDir, { recursive: true });
-      yield* fs.writeFileString(path.join(skillsDir, "README.md"), "not a skill");
-
+      const cases = [
+        [
+          "beta-backtick",
+          "---\r\nname: beta-backtick\r\ndescription: [Beta] Run `check` now\r\n---\r\n",
+          "[Beta] Run `check` now",
+          undefined,
+        ],
+        [
+          "comment-description",
+          "---\nname: comment-description\ndescription: # optional description\nargument-hint: [filename] [format]\n---\n",
+          undefined,
+          undefined,
+        ],
+        [
+          "hidden-hint",
+          "---\nname: hidden-hint\ndescription: Internal helper\nuser-invocable: false # hide\nargument-hint: [filename] [format]\n---\n",
+          "Internal helper",
+          false,
+        ],
+        [
+          "multiline-hint",
+          "---\nname: multiline-hint\ndescription: |\n  Line one\n  Line two\nargument-hint: [filename] [format]\n---\n",
+          "Line one\nLine two",
+          undefined,
+        ],
+        [
+          "tagged-hidden",
+          "---\nname: tagged-hidden\ndescription: Internal helper\nuser-invocable: !!bool false\nargument-hint: [filename] [format]\n---\n",
+          "Internal helper",
+          false,
+        ],
+      ] as const;
+      for (const [name, content] of cases) yield* writeSkill(skillsDir, name, content);
       const skills = yield* discoverClaudeSkills({ homePath: configDir }, undefined);
-
-      // Claude falls back to directory names without frontmatter, but skips malformed frontmatter.
       assert.deepEqual(
-        skills.map((skill) => skill.name),
-        ["no-frontmatter"],
+        skills.map(({ name, description, userInvocable }) => ({
+          name,
+          description,
+          userInvocable,
+        })),
+        cases.map(([name, , description, userInvocable]) => ({
+          name,
+          description,
+          userInvocable,
+        })),
       );
-      assert.equal(skills[0]?.description, undefined);
     }),
   );
 
@@ -1114,6 +1254,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("resolves a relative CLAUDE_CONFIG_DIR against the workspace cwd", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1141,6 +1282,8 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   it.effect("disables skills switched off by skillOverrides", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1181,6 +1324,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("ignores unreadable settings when resolving skillOverrides", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -1366,6 +1510,8 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
     }),
   );
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   // regression: #9128 skills picked from the composer did not run
   it.effect("switches a skill off by its directory name", () =>
     Effect.gen(function* () {
@@ -1392,6 +1538,7 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       );
     }),
   );
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 
   it.effect("accepts the YAML 1.1 boolean spellings Claude Code allows", () =>
     Effect.gen(function* () {
@@ -1433,4 +1580,6 @@ it.layer(NodeServices.layer)("discoverClaudeSkills", (it) => {
       );
     }),
   );
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 });

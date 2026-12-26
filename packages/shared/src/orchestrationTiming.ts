@@ -1,4 +1,7 @@
-import { isOrchestrationV2WorkActive, type OrchestrationV2Subagent } from "@vibecodinger/contracts";
+import {
+  isOrchestrationV2WorkActive,
+  type OrchestrationV2Subagent,
+} from "@vibecodinger/contracts/orchestrationV2";
 
 export function deriveSubagentElapsedMs(
   agent: {

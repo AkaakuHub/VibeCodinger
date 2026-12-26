@@ -1,4 +1,7 @@
-import { Connection } from "@vibecodinger/client-runtime/connection";
+import * as ClientState from "@vibecodinger/client-runtime/state/client-state";
+import { Connection, type ConnectionTarget } from "@vibecodinger/client-runtime/connection";
+import { ClientCapabilities } from "@vibecodinger/client-runtime/platform";
+import type { ServerConfigSubscriptionOptions } from "@vibecodinger/client-runtime/state/server";
 import { ShellSnapshotLoader } from "@vibecodinger/client-runtime/state/shell";
 import {
   BoundedThreadSnapshotLoader,
@@ -6,11 +9,35 @@ import {
 } from "@vibecodinger/client-runtime/state/threads";
 import { PullRequestDiffLoader } from "@vibecodinger/client-runtime/state/pull-requests";
 import * as Layer from "effect/Layer";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+import { isGuestPage } from "../guestPage";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
+
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import * as Runtime from "../lib/runtime";
 import * as BackgroundActivityReporter from "../lib/backgroundActivityReporter";
 import * as ConnectionPlatform from "./platform";
+
+/** Only the local machine's environment feeds theme palettes; skip remote theme streams unless local is off and host lookup runs asynchronously. */
+export function shouldSubscribeEnvironmentThemes(target: ConnectionTarget): boolean {
+  return target._tag === "PrimaryConnectionTarget" || isLocalEnvironmentDisabled();
+}
+
+export const WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS = {
+  keybindingsOverridesOnly: true,
+  sparseSettings: true,
+  environmentThemes: shouldSubscribeEnvironmentThemes,
+  usageLimitSources: true,
+  hostPressure: true,
+  usageLimitsCommand: true,
+  providerCatalogsOnDemand: true,
+  providerCatalogDigests: true,
+  providerStatusDeltas: true,
+  modelCapabilityProfiles: true,
+} satisfies ServerConfigSubscriptionOptions;
 
 const layerProvidedConnectionPlatform = ConnectionPlatform.layer.pipe(Layer.provide(Runtime.layer));
 
@@ -19,9 +46,13 @@ const layerSnapshotLoader = Layer.mergeAll(
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
   PullRequestDiffLoader.layer,
+  Layer.succeed(ClientCapabilities.TimelineHistoryGaps, true),
 );
 
+const layerClientState = ClientState.layer();
+
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof Runtime.layer
@@ -29,12 +60,12 @@ type ConnectionLayerSource =
   | typeof BackgroundActivityReporter.layerObserver
   | typeof BackgroundActivityReporter.layer;
 
-const layerProvidedClientConnection = layerSnapshotLoader.pipe(
+const layerProvidedClientConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(
     Connection.layerWithOptions({
-      environmentThemes: true,
-      usageLimitSources: true,
-      usageLimitsCommand: true,
+      ...WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS,
+      pingInterval: "10 seconds",
     }),
   ),
   Layer.provideMerge(

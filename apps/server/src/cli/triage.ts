@@ -1,21 +1,27 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- hands the user's terminal to a spawned agent CLI and prompts through readline
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeReadlinePromises from "node:readline/promises";
 
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import {
   isCommandAvailable,
   resolveCommandPath,
   resolveSpawnCommand,
 } from "@vibecodinger/shared/shell";
+=======
+import { windowsSystem32Path } from "@vibecodinger/shared/windowsSystem";
+import { isCommandAvailable, resolveCommandPath, resolveSpawnCommand } from "@vibecodinger/shared/shell";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Command, Flag } from "effect/cli";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
 
 import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
@@ -24,7 +30,7 @@ import { buildTriageLaunchPrompt } from "../triage/triagePrompt.ts";
 import { describeServerProcess, writeTriageSession } from "../triage/triageSession.ts";
 import { baseDirFlag } from "./config.ts";
 import { interactiveStdin } from "./consoleStdin.ts";
-import { resolveCliCommand } from "./invocation.ts";
+import { resolveCliCommand, resolveHostCliHint } from "./invocation.ts";
 
 interface TriageAgent {
   readonly id: "claude" | "codex" | "antigravity";
@@ -72,15 +78,6 @@ export class TriageAgentUnavailableError extends Schema.TaggedError<TriageAgentU
   }
 }
 
-export class TriageAgentChoiceRequiredError extends Schema.TaggedError<TriageAgentChoiceRequiredError>()(
-  "TriageAgentChoiceRequiredError",
-  {},
-) {
-  override get message(): string {
-    return "Multiple supported agent CLIs are installed and there is no terminal to ask which to use. Re-run with --agent claude, --agent codex, or --agent antigravity.";
-  }
-}
-
 export class TriageAgentSpawnError extends Schema.TaggedError<TriageAgentSpawnError>()(
   "TriageAgentSpawnError",
   { command: Schema.String, cause: Schema.Defect() },
@@ -108,12 +105,18 @@ export const pickAgent = <Agent extends { readonly id: string; readonly label: s
 ) =>
   Effect.promise(async () => {
     const readline = NodeReadlinePromises.createInterface({ input, output });
+    // A readline closed by ended input leaves a pending question unsettled, and asking after a
+    // close throws, so closing aborts every question.
+    const closed = new AbortController();
+    readline.once("close", () => closed.abort());
     try {
       const menu = agents
         .map((agent, index) => `  [${String(index + 1)}] ${agent.label}`)
         .join("\n");
       for (;;) {
-        const answer = await readline.question(`Run triage with:\n${menu}\n> `);
+        const answer = await readline.question(`Run triage with:\n${menu}\n> `, {
+          signal: closed.signal,
+        });
         const picked = matchAgentAnswer(agents, answer);
         if (picked !== undefined) {
           return picked;
@@ -129,13 +132,15 @@ export const pickAgent = <Agent extends { readonly id: string; readonly label: s
     }
   });
 
-const runInteractiveSession = (input: {
+const runInteractiveSession = Effect.fn("triage.runInteractiveSession")(function* (input: {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
   readonly shell: boolean;
   readonly cwd: string;
-}) =>
-  Effect.callback<number, TriageAgentSpawnError>((resume) => {
+}) {
+  const platform = yield* HostProcess.Platform;
+  const env = yield* HostProcess.Environment;
+  return yield* Effect.callback<number, TriageAgentSpawnError>((resume) => {
     const child = NodeChildProcess.spawn(input.command, [...input.args], {
       cwd: input.cwd,
       // The Windows desktop launcher supplies terminal input through the reopened console.
@@ -146,7 +151,35 @@ const runInteractiveSession = (input: {
       resume(Effect.fail(new TriageAgentSpawnError({ command: input.command, cause }))),
     );
     child.once("exit", (code, signal) => resume(Effect.succeed(code ?? (signal === null ? 0 : 1))));
+    const exited = Effect.callback<void>((done) => {
+      if (child.exitCode !== null || child.signalCode !== null) {
+        done(Effect.void);
+        return;
+      }
+      child.once("exit", () => done(Effect.void));
+      child.once("error", () => done(Effect.void));
+    });
+    if (child.pid === undefined) return Effect.void;
+    const pid = child.pid;
+    if (platform === "win32") {
+      // .cmd shims run through cmd.exe, which child.kill() would end without its agent.
+      return Effect.sync(() => {
+        const taskkill = NodeChildProcess.spawn(
+          windowsSystem32Path(env, "taskkill.exe"),
+          ["/PID", String(pid), "/T", "/F"],
+          { stdio: "ignore", windowsHide: true },
+        );
+        taskkill.once("error", () => child.kill());
+        taskkill.once("exit", (code) => code !== 0 && child.kill());
+      }).pipe(Effect.andThen(exited));
+    }
+    return Effect.sync(() => child.kill()).pipe(
+      Effect.andThen(exited),
+      Effect.timeout("3 seconds"),
+      Effect.catch(() => Effect.sync(() => child.kill("SIGKILL")).pipe(Effect.andThen(exited))),
+    );
   });
+});
 
 const describeTriageFiles = (session: {
   readonly promptFilePath: string;
@@ -215,7 +248,27 @@ export const triageCommand = Command.make("triage", {
       } else if (installed.length > 1) {
         // The picker needs terminal output too, or its invisible prompt hangs.
         if (!process.stdin.isTTY || !process.stdout.isTTY) {
-          return yield* new TriageAgentChoiceRequiredError();
+          const modelArgs = Option.match(flags.model, {
+            onNone: () => [],
+            onSome: (model) => ["--model", model],
+          });
+          const rerunCommands = yield* Effect.forEach(installed, (agent) =>
+            resolveHostCliHint("triage", flags.baseDir, ["--agent", agent.id, ...modelArgs]),
+          );
+          process.exitCode = 1;
+          yield* Console.error(
+            [
+              "Multiple supported agent CLIs are installed and this shell is not an interactive terminal.",
+              "",
+              "Re-run with one of:",
+              ...rerunCommands.map((command) => `  ${command}`),
+              "",
+              ...describeTriageFiles(session),
+              "",
+              "Or paste the prompt file into any coding agent to run triage by hand.",
+            ].join("\n"),
+          );
+          return;
         }
         const picked = yield* pickAgent(installed);
         if (picked === undefined) {

@@ -1,13 +1,13 @@
+import type { EnvironmentId, ProjectId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import type {
   DesktopAppActivationFailure,
   DesktopAppActivationRequest,
   DesktopAppActivationResponse,
-  EnvironmentId,
+} from "@vibecodinger/contracts/desktopAppActivation";
+import type {
   ExecutionEnvironmentPlatformOs,
-  ProjectId,
   ScopedProjectRef,
-  ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/environment";
 
 export interface DesktopAppActivationProject {
   readonly id: ProjectId;

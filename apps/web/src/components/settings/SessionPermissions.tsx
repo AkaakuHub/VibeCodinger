@@ -1,4 +1,5 @@
-import { type EnvironmentId, sessionGrantsScope } from "@vibecodinger/contracts";
+import { sessionGrantsScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import {
   AUTH_SCOPE_OPTIONS,
   sessionPermissionsUnavailableMessage,
@@ -36,8 +37,8 @@ export function SessionPermissions({
             <span>{messages(title)}</span>
             <span className="shrink-0 text-muted-foreground">
               {sessionGrantsScope(session.data!, scope)
-                ? gt("Allowed", { $context: "permission state" })
-                : gt("Not granted")}
+                ? gt({ context: "permission state" })`Allowed`
+                : gt`Not granted`}
             </span>
           </li>
         ))}

@@ -1,11 +1,16 @@
+import { type AuthEnvironmentScope, AuthStandardClientScopes } from "@vibecodinger/contracts/auth";
+import { PortSchema } from "@vibecodinger/contracts/baseSchemas";
 import {
-  type AuthEnvironmentScope,
-  AuthStandardClientScopes,
   ExecutionEnvironmentDescriptor,
   ORCHESTRATION_PROTOCOL_VERSION,
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   PortSchema,
 } from "@vibecodinger/contracts";
 import { resolveWorktreeAppDataHome } from "@vibecodinger/shared/devHome";
+=======
+} from "@vibecodinger/contracts/environment";
+import { resolveWorktreeT3Home } from "@vibecodinger/shared/devHome";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { formatHostForUrl, isWildcardHost } from "@vibecodinger/shared/hostClassification";
 import { buildPairingAppLink } from "@vibecodinger/shared/remote";
@@ -25,8 +30,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as References from "effect/References";
 import * as Schema from "effect/Schema";
-import { Command, Flag, GlobalFlag } from "effect/cli";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as CliError from "effect/cli/CliError";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
@@ -46,7 +56,7 @@ import {
 } from "../startupAccess.ts";
 import { authScopesFlag } from "./authScopes.ts";
 import { baseDirFlag, DurationFromString } from "./config.ts";
-import { hostShellWord, resolveHostCliCommand } from "./invocation.ts";
+import { hostShellWord, resolveHostCliCommand, resolveHostCliHint } from "./invocation.ts";
 
 const WELL_KNOWN_ENVIRONMENT_PATH = "/.well-known/vibecodinger/environment";
 const PAIR_PROBE_TIMEOUT = Duration.millis(2_500);
@@ -77,6 +87,10 @@ export class NoRunningServerError extends Schema.TaggedError<NoRunningServerErro
       `Start one with \`${this.serveCommand}\`.`,
     ].join("\n");
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class IncompatibleServerProtocolError extends Schema.TaggedError<IncompatibleServerProtocolError>()(
@@ -92,6 +106,10 @@ export class IncompatibleServerProtocolError extends Schema.TaggedError<Incompat
       `The running VibeCodinger server (${this.serverVersion}) speaks orchestration protocol ${String(this.serverProtocolVersion)}, but this CLI speaks protocol ${String(ORCHESTRATION_PROTOCOL_VERSION)}.`,
       `Pair with the matching CLI instead: \`${this.pairCommand}\`.`,
     ].join("\n");
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -111,6 +129,10 @@ export class MagicDnsNameMissingError extends Schema.TaggedError<MagicDnsNameMis
   override get message(): string {
     return "This machine has no MagicDNS name. Run `tailscale up` and enable MagicDNS.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class TailscaleServeNotEnabledError extends Schema.TaggedError<TailscaleServeNotEnabledError>()(
@@ -120,6 +142,10 @@ export class TailscaleServeNotEnabledError extends Schema.TaggedError<TailscaleS
   override get message(): string {
     return "Tailscale Serve is not enabled on your tailnet. Enable HTTPS certificates at https://login.tailscale.com/admin/dns, then run this command again.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class ServesOtherEnvironmentError extends Schema.TaggedError<ServesOtherEnvironmentError>()(
@@ -128,6 +154,10 @@ export class ServesOtherEnvironmentError extends Schema.TaggedError<ServesOtherE
 ) {
   override get message(): string {
     return `Tailscale Serve on HTTPS port ${String(this.servePort)} already fronts a different VibeCodinger server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -147,6 +177,10 @@ export class TailscaleOperatorRequiredError extends Schema.TaggedError<Tailscale
   override get message(): string {
     return "Tailscale refused the Serve config because this user is not its operator. Run `sudo tailscale set --operator=$USER` once, then run this command again.";
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class TailscaleServeTargetRefusedError extends Schema.TaggedError<TailscaleServeTargetRefusedError>()(
@@ -156,6 +190,10 @@ export class TailscaleServeTargetRefusedError extends Schema.TaggedError<Tailsca
   override get message(): string {
     return `This Tailscale install can only proxy to localhost, and the server listens on ${this.localHost}. Restart it with \`--host 127.0.0.1\` or \`--host 0.0.0.0\`, then run this command again.`;
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupiedError>()(
@@ -164,6 +202,10 @@ export class ServePortOccupiedError extends Schema.TaggedError<ServePortOccupied
 ) {
   override get message(): string {
     return `HTTPS port ${String(this.servePort)} on the tailnet already serves something that is not a VibeCodinger server. Pass --tailscale-serve-port to publish this one on another port.`;
+  }
+
+  override get [CliError.userMessage]() {
+    return this.message;
   }
 }
 
@@ -184,12 +226,16 @@ export class DevServerNotProxiableError extends Schema.TaggedError<DevServerNotP
   override get message(): string {
     return `Tailscale Serve can only proxy plain-HTTP local targets, and this dev server runs at ${this.devUrl}. Pair without --tailscale instead.`;
   }
+
+  override get [CliError.userMessage]() {
+    return this.message;
+  }
 }
 
 const isDevServerNotProxiableError = Schema.is(DevServerNotProxiableError);
 
 /** Publish the single-origin web dev port, which proxies the backend. Serve requires HTTP targets. */
-export const resolveTailscaleLocalTarget = (
+const resolveTailscaleLocalTarget = (
   state: PersistedServerRuntimeState,
 ): { readonly localPort: number; readonly localHost?: string } | DevServerNotProxiableError => {
   if (state.devUrl !== undefined) {
@@ -198,7 +244,7 @@ export const resolveTailscaleLocalTarget = (
       return new DevServerNotProxiableError({ devUrl: state.devUrl });
     }
     const localPort = devUrl.port.length > 0 ? Number.parseInt(devUrl.port, 10) : 80;
-    return isLoopbackHost(devUrl.hostname)
+    return devUrl.hostname !== "[::1]" && isLoopbackHost(devUrl.hostname)
       ? { localPort }
       : { localPort, localHost: devUrl.hostname };
   }
@@ -572,8 +618,16 @@ export const pairCommand = Command.make("pair", {
       } else {
         pairingBaseUrl = resolveDirectPairingBaseUrl(target.state, yield* HostProcess.Platform);
         if (isLoopbackHost(new URL(pairingBaseUrl).hostname)) {
+          const upCommand = yield* resolveHostCliHint(
+            "up",
+            Option.filter(flags.baseDir, (dir) => dir.trim().length > 0),
+          );
           notes.push(
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
             "This URL is only reachable from this machine. To reach it from your other devices, run `vibecodinger up`, or re-run with --tailscale.",
+=======
+            `This URL is only reachable from this machine. To reach it from your other devices, run \`${upCommand}\`, or re-run with --tailscale.`,
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
           );
         } else if (target.state.privateNetworkOnly) {
           notes.push(
@@ -606,6 +660,6 @@ export const pairCommand = Command.make("pair", {
           notes,
         }),
       );
-    }).pipe(Effect.provide(FetchHttpClient.layer)),
+    }),
   ),
 );

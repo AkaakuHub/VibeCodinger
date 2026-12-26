@@ -6,11 +6,17 @@ import {
 import {
   type AuthEnvironmentScope,
   type AuthSessionState,
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   type EnvironmentId,
+=======
+  AuthRelayConfigureScope,
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   sessionGrantsScope,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

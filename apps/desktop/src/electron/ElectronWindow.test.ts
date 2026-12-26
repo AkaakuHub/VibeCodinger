@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
 import type * as Electron from "electron";
 import { beforeEach, vi } from "vite-plus/test";
 
@@ -71,6 +71,7 @@ const layerTestFor = (platform: NodeJS.Platform) =>
 
 const layerTest = layerTestFor("linux");
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 function makeWindowsRevealWindow() {
   return {
     id: 41,
@@ -89,6 +90,8 @@ function makeWindowsRevealWindow() {
   };
 }
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 describe("ElectronWindow", () => {
   beforeEach(() => {
     activateWindowsForegroundMock.mockReset().mockResolvedValue(undefined);
@@ -111,6 +114,7 @@ describe("ElectronWindow", () => {
     windowsForegroundCloseMock.mockReset();
   });
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it.effect("cancels native focus when destroyed during the foreground query", () =>
     Effect.gen(function* () {
       const window = makeWindowsRevealWindow();
@@ -207,6 +211,8 @@ describe("ElectronWindow", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+=======
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   it.effect("never falls back to an auxiliary window as the main window", () =>
     Effect.gen(function* () {
       const electronWindow = yield* ElectronWindow.ElectronWindow;
@@ -220,6 +226,38 @@ describe("ElectronWindow", () => {
       getAllWindowsMock.mockReturnValue([auxiliary, ordinary]);
       const current = yield* electronWindow.currentMainOrFirst;
       assert.isTrue(current._tag === "Some" && current.value === ordinary);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  // regression: #65664 quitting dropped the text typed just before it
+  it.effect("lets the main page unload before destroying windows, but not forever", () =>
+    Effect.gen(function* () {
+      const events: string[] = [];
+      let answerClose: (() => void) | undefined;
+      const main = {
+        isDestroyed: () => false,
+        once: (_event: "closed", listener: () => void) => {
+          answerClose = listener;
+        },
+        close: () => events.push("close"),
+        destroy: () => events.push("destroy"),
+      } as unknown as Electron.BrowserWindow;
+      getAllWindowsMock.mockReturnValue([main]);
+      const electronWindow = yield* ElectronWindow.ElectronWindow;
+      yield* electronWindow.setMain(main);
+
+      const answered = yield* Effect.forkChild(electronWindow.destroyAll, {
+        startImmediately: true,
+      });
+      assert.deepEqual(events, ["close"]);
+      answerClose?.();
+      yield* Fiber.join(answered);
+      assert.deepEqual(events, ["close", "destroy"]);
+
+      const hung = yield* Effect.forkChild(electronWindow.destroyAll, { startImmediately: true });
+      yield* TestClock.adjust("1 second");
+      yield* Fiber.join(hung);
+      assert.deepEqual(events, ["close", "destroy", "close", "destroy"]);
     }).pipe(Effect.provide(layerTest)),
   );
 });

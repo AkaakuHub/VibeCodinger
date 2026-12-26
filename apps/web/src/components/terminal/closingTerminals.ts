@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 
 // Lifecycle commands run in order, so a queued close ends whichever shell holds its ID by then.
 const closingIdsByThread = new Map<string, Map<string, number>>();

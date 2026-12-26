@@ -1,9 +1,6 @@
-import {
-  SOURCE_CONTROL_MEDIA_ASSET,
-  type AssetResource,
-  type ChatFileAttachment,
-  type EnvironmentId,
-} from "@vibecodinger/contracts";
+import { SOURCE_CONTROL_MEDIA_ASSET, type AssetResource } from "@vibecodinger/contracts/assets";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@vibecodinger/contracts/chatAttachment";
 import { videoMimeType } from "@vibecodinger/shared/video";
 
 import type { DraftComposerFileAttachment } from "./composerImages";

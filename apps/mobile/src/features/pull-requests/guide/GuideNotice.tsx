@@ -35,8 +35,13 @@ export function GuideNotice({ state }: { readonly state: ReturnType<typeof useRe
           size={19}
           tintColorClassName={failed ? "accent-danger-foreground" : "accent-icon-muted"}
         />
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
         <Text className="text-base font-vc-semibold">
           {compact ? notice.title : gt("Review guide")}
+=======
+        <Text className="text-base font-t3-semibold">
+          {compact ? notice.title : gt`Review guide`}
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
         </Text>
       </View>
       <View style={compact ? undefined : { minHeight: 100 }} className="pt-3 pb-4">
@@ -54,8 +59,8 @@ export function GuideNotice({ state }: { readonly state: ReturnType<typeof useRe
         ) : (
           <Text className="text-xs text-foreground-muted">
             {notice.kind === "failed"
-              ? gt("Reconnect or ask someone with write access to retry.")
-              : gt("Writing a guide requires a connection and write access.")}
+              ? gt`Reconnect or ask someone with write access to retry.`
+              : gt`Writing a guide requires a connection and write access.`}
           </Text>
         )}
         {notice.kind === "writing" && state.data?.run?._tag === "Running" ? (

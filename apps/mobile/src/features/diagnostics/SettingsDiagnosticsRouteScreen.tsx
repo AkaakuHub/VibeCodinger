@@ -6,7 +6,8 @@ import * as Updates from "expo-updates";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
@@ -91,7 +92,7 @@ export function SettingsDiagnosticsRouteScreen() {
   };
 
   return (
-    <SettingsScreen title={gt("Diagnostics")}>
+    <SettingsScreen title={gt`Diagnostics`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -99,7 +100,14 @@ export function SettingsDiagnosticsRouteScreen() {
         contentContainerClassName="gap-6 px-5 pt-4"
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
         <SettingsSection title={gt("Startup crashes")}>
+=======
+        {crashReportingAvailable ? <CrashReportsSetting /> : null}
+        {connectionTracesAvailable ? <ConnectionTracesSetting /> : null}
+
+        <SettingsSection title={gt`Startup crashes`}>
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
           {state.status === "loading" ? (
             <View className="items-center gap-3 px-6 py-8">
               <AppActivityIndicator />
@@ -110,14 +118,14 @@ export function SettingsDiagnosticsRouteScreen() {
           ) : state.status === "unavailable" ? (
             <EmptyState
               icon="exclamationmark.triangle"
-              title={gt("Crash log unavailable")}
-              detail={gt("Startup crash records are only kept in store and TestFlight builds.")}
+              title={gt`Crash log unavailable`}
+              detail={gt`Startup crash records are only kept in store and TestFlight builds.`}
             />
           ) : records.length === 0 ? (
             <EmptyState
               icon="checkmark.circle"
-              title={gt("No startup crashes")}
-              detail={gt("Nothing has taken the app down during launch in the last 7 days.")}
+              title={gt`No startup crashes`}
+              detail={gt`Nothing has taken the app down during launch in the last 7 days.`}
             />
           ) : (
             records.map((record, index) => (
@@ -127,10 +135,10 @@ export function SettingsDiagnosticsRouteScreen() {
         </SettingsSection>
 
         <View className="gap-3">
-          <SettingsSection title={gt("Actions")}>
+          <SettingsSection title={gt`Actions`}>
             <SettingsActionRow
               icon={copied ? "checkmark" : "doc.on.doc"}
-              label={copied ? gt("Copied") : gt("Copy crash report")}
+              label={copied ? gt`Copied` : gt`Copy crash report`}
               disabled={state.status !== "ready"}
               onPress={() => void copyReport()}
             />
@@ -148,6 +156,74 @@ export function SettingsDiagnosticsRouteScreen() {
   );
 }
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
+=======
+function CrashReportsSetting() {
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences, { reportFailure: false });
+  // One change at a time, so a slow save never turns sending back on after a later opt-out.
+  const [saving, setSaving] = useState(false);
+  const gt = useGT();
+  const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting;
+  const enabled = AsyncResult.isSuccess(preferences)
+    ? preferences.value.crashReportsEnabled !== false
+    : true;
+
+  const change = (value: boolean) => {
+    setSaving(true);
+    // Sending stops before the save and starts only after it.
+    if (!value) void setCrashReportsEnabled(false);
+    savePreferences({ crashReportsEnabled: value })
+      .then((result) => {
+        if (result._tag === "Failure") {
+          console.warn("[diagnostics] could not save the crash report setting", result.cause);
+          return value ? undefined : setCrashReportsEnabled(true);
+        }
+        return value ? setCrashReportsEnabled(true) : undefined;
+      })
+      .catch((error: unknown) => {
+        console.warn("[diagnostics] could not apply the crash report setting", error);
+      })
+      .finally(() => setSaving(false));
+  };
+
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Crash reports`}>
+        <SettingsSwitchRow
+          icon="tray.and.arrow.up"
+          label={gt`Send crash reports`}
+          disabled={!ready || saving}
+          value={enabled}
+          onValueChange={change}
+        />
+      </SettingsSection>
+      <Text className="px-2 text-sm leading-normal text-foreground-muted">
+        <T>
+          When the app crashes or hits an error, it sends the error message, the stack trace, the
+          app version, and the device model and OS version to the T3 Code team. Each launch also
+          sends startup timings. Reports carry a random ID for this install.
+        </T>
+      </Text>
+    </View>
+  );
+}
+
+function ConnectionTracesSetting() {
+  const gt = useGT();
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Connection diagnostics`}>
+        <ConnectionTracesSwitch />
+      </SettingsSection>
+      <Text className="px-2 text-sm leading-normal text-foreground-muted">
+        {gt`When the app connects to a computer through ${{ product: "T3 Connect" }}, it sends the T3 Code team how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.`}
+      </Text>
+    </View>
+  );
+}
+
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 function EmptyState(props: {
   readonly icon: "exclamationmark.triangle" | "checkmark.circle";
   readonly title: string;

@@ -4,17 +4,22 @@ import {
   scopedThreadKey,
   scopeProjectRef,
 } from "@vibecodinger/client-runtime/environment";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import type {
   DesktopPreviewFavicon,
   ScopedProjectRef,
   ScopedThreadRef,
 } from "@vibecodinger/contracts";
+=======
+import type { ScopedProjectRef, ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { DesktopPreviewFavicon } from "@vibecodinger/contracts/ipc";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import * as Option from "effect/Option";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { normalizeHostname } from "~/browser/browserTargetResolver";
-import { readThreadShell, useQuietThreadShell } from "~/state/entities";
+import { readThreadShell, useThreadWorkspace } from "~/state/entities";
 import { readPreparedConnection, usePreparedConnection } from "~/state/session";
 
 import {
@@ -27,6 +32,7 @@ import {
   isStorableFaviconDataUrl,
   isValidFaviconCapturedAt,
   migratePersistedBrowserFaviconState,
+  readPersistedBrowserFaviconState,
 } from "./browserFaviconLogic";
 import { useComposerDraftStore } from "./composerDraftStore";
 import { createMemoryStorage, type StateStorage } from "./lib/storage";
@@ -80,7 +86,7 @@ function addPendingFavicon(
   );
 }
 
-export function resolveBrowserFaviconStorage(): StateStorage {
+function resolveBrowserFaviconStorage(): StateStorage {
   const fallback = createMemoryStorage();
   const shadowedNames = new Set<string>();
   let primary: Storage;
@@ -171,18 +177,18 @@ function mergeBrowserFaviconState(
 ): BrowserFaviconStoreState {
   return {
     ...currentState,
-    ...migratePersistedBrowserFaviconState(persistedState),
+    ...readPersistedBrowserFaviconState(persistedState),
   };
 }
 
 /** Server threads name their project in the shell; drafts in the composer draft store. */
 function useFaviconProjectRefForThread(threadRef: ScopedThreadRef): ScopedProjectRef | null {
-  const shell = useQuietThreadShell(threadRef);
+  const workspace = useThreadWorkspace(threadRef);
   const draftProjectRef = useComposerDraftStore((state) => {
     const draft = state.getDraftSessionByRef(threadRef);
     return draft ? scopedProjectKey(scopeProjectRef(draft.environmentId, draft.projectId)) : null;
   });
-  if (shell?.projectId) return scopeProjectRef(threadRef.environmentId, shell.projectId);
+  if (workspace?.projectId) return scopeProjectRef(threadRef.environmentId, workspace.projectId);
   return draftProjectRef === null ? null : parseScopedProjectKey(draftProjectRef);
 }
 
@@ -193,7 +199,7 @@ function readThreadProjectRef(threadRef: ScopedThreadRef): ScopedProjectRef | nu
   return draft ? scopeProjectRef(draft.environmentId, draft.projectId) : null;
 }
 
-export function recordFaviconForProject(
+function recordFaviconForProject(
   projectRef: ScopedProjectRef,
   favicon: DesktopPreviewFavicon,
   environmentHostname: string | null,
@@ -304,7 +310,7 @@ export function useFaviconForThreadUrl(threadRef: ScopedThreadRef, url: string):
  * A capture waiting for its thread's project still shows on that thread, and wins
  * over an older stored capture for the same origin.
  */
-export function lookupFaviconForThread(
+function lookupFaviconForThread(
   state: Pick<BrowserFaviconStoreState, "byKey" | "pendingByThreadKey">,
   threadKey: string,
   projectRef: ScopedProjectRef | null,
@@ -316,15 +322,6 @@ export function lookupFaviconForThread(
   const pending = originKey ? state.pendingByThreadKey[threadKey]?.[originKey] : undefined;
   if (pending && (!stored || pending.capturedAt > stored.capturedAt)) return pending.dataUrl;
   return stored?.dataUrl ?? null;
-}
-
-export function lookupFavicon(
-  byKey: Record<string, BrowserFaviconEntry>,
-  projectRef: ScopedProjectRef | null,
-  url: string,
-  environmentHostname: string | null,
-): string | null {
-  return lookupFaviconEntry(byKey, projectRef, url, environmentHostname)?.dataUrl ?? null;
 }
 
 function lookupFaviconEntry(

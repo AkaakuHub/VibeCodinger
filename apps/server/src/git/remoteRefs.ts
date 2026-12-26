@@ -1,4 +1,4 @@
-import { trimAsciiWhitespace } from "@vibecodinger/contracts";
+import { trimAsciiWhitespace } from "@vibecodinger/contracts/baseSchemas";
 
 export function parseRemoteNamesInGitOrder(stdout: string): ReadonlyArray<string> {
   const remoteNames: Array<string> = [];

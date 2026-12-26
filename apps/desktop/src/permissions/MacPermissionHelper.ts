@@ -1,6 +1,6 @@
-// @effect-diagnostics globalTimers:off -- Poll TCC only while the native permission helper is open.
+// oxlint-disable effecttsgo/global-timers -- Poll TCC only while the native permission helper is open.
 import * as Electron from "electron";
-import { msg } from "gt-i18n";
+import { getLocale, msg } from "gt-i18n";
 
 import { m } from "../i18n/messages.ts";
 import { MAC_PERMISSION_HELPER_CHANNEL } from "../ipc/channels.ts";
@@ -12,6 +12,8 @@ import {
 } from "./MacSettingsWindow.ts";
 
 import { MAC_PERMISSION_SETUP_TITLES, type MacPermission } from "./MacPermission.ts";
+import { escapeHtml, renderHtml } from "../DesktopHtml.ts";
+import helperTemplate from "./macPermissionHelper.html?raw";
 
 const permissionGranted = (permission: MacPermission) => {
   if (permission === "screen-recording")
@@ -25,24 +27,9 @@ function macAppBundlePath(executable: string): string | undefined {
   return /^(.+\.app)\/Contents\/MacOS\/[^/]+$/.exec(executable)?.[1];
 }
 
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (character) => {
-    switch (character) {
-      case "&":
-        return "&amp;";
-      case "<":
-        return "&lt;";
-      case ">":
-        return "&gt;";
-      case '"':
-        return "&quot;";
-      default:
-        return "&#39;";
-    }
-  });
-
 function helperHtml(permission: MacPermission, icon: string) {
   const title = escapeHtml(m(MAC_PERMISSION_SETUP_TITLES[permission]));
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
 <title>${title}</title><style>
@@ -65,6 +52,16 @@ img { width: 32px; height: 32px; pointer-events: none; }
 <header>${escapeHtml(m(msg("↑ Drag VibeCodinger into the list above")))}</header>
 <button id="app" draggable="true" aria-label="${escapeHtml(m(msg("Drag VibeCodinger to System Settings, or click to reveal in Finder")))}"><img src="${escapeHtml(icon)}" alt="" draggable="false">VibeCodinger</button>
 </main></body></html>`;
+=======
+  return renderHtml(helperTemplate, {
+    locale: escapeHtml(getLocale()),
+    title,
+    icon: escapeHtml(icon),
+    close: escapeHtml(m(msg("Close permission helper"))),
+    heading: escapeHtml(m(msg("↑ Drag T3 Code into the list above"))),
+    drag: escapeHtml(m(msg("Drag T3 Code to System Settings, or click to reveal in Finder"))),
+  });
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 }
 
 export class MacPermissionHelper {

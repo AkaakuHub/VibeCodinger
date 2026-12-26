@@ -1,4 +1,4 @@
-import type { DesktopPreviewAnnotationTheme } from "@vibecodinger/contracts";
+import type { DesktopPreviewAnnotationTheme } from "@vibecodinger/contracts/ipc";
 
 const readVariable = (styles: CSSStyleDeclaration, name: string, fallback: string): string =>
   styles.getPropertyValue(name).trim() || fallback;

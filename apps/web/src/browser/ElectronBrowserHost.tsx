@@ -1,11 +1,8 @@
 import { parseScopedThreadKey } from "@vibecodinger/client-runtime/environment";
-import {
-  AuthPreviewOperateScope,
-  type DesktopPreviewBridge,
-  type DesktopPreviewOpenLinkEvent,
-  type EnvironmentId,
-  FILL_PREVIEW_VIEWPORT,
-} from "@vibecodinger/contracts";
+import { AuthPreviewOperateScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { DesktopPreviewBridge, DesktopPreviewOpenLinkEvent } from "@vibecodinger/contracts/ipc";
+import { FILL_PREVIEW_VIEWPORT } from "@vibecodinger/contracts/preview";
 import { useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@vibecodinger/client-runtime/state/runtime";
 import { type ComponentProps, useState } from "react";

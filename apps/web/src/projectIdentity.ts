@@ -1,5 +1,5 @@
 import { PROJECT_ICON_COLORS } from "./projectIconColors";
-import type { ProjectIconColor } from "@vibecodinger/contracts";
+import type { ProjectIconColor } from "@vibecodinger/contracts/project";
 import { projectMonogram } from "@vibecodinger/shared/projectMonogram";
 
 export interface ProjectIdentity {

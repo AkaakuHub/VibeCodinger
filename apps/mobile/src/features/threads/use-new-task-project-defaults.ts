@@ -1,6 +1,7 @@
 import { resolveFilesystemReadAccess } from "@vibecodinger/client-runtime/state/filesystem";
 import { isScratchProject } from "@vibecodinger/client-runtime/state/projects";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import type { ProjectReadFileResult } from "@vibecodinger/contracts";
 import { DEFAULT_SERVER_SETTINGS, VIBECODINGER_PROJECT_FILE_NAME } from "@vibecodinger/contracts";
 import {
@@ -8,10 +9,18 @@ import {
   resolveProjectSettings,
 } from "@vibecodinger/shared/projectSettings";
 import { parseVibeCodingerProjectFile } from "@vibecodinger/shared/vibeCodingerProjectFile";
+=======
+import type { ProjectReadFileResult } from "@vibecodinger/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@vibecodinger/contracts/settings";
+import { T3_PROJECT_FILE_NAME } from "@vibecodinger/contracts/t3ProjectFile";
+import { resolveNewThreadEnvMode, resolveProjectSettings } from "@vibecodinger/shared/projectSettings";
+import { parseT3ProjectFile } from "@vibecodinger/shared/t3ProjectFile";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 
-import { m } from "../../i18n/messages";
+import { useMessages } from "gt-react-native";
+
 import { useEnvironmentServerConfig } from "../../state/entities";
-import { useEnvironmentPresentation } from "../../state/presentation";
+import { useEnvironmentConnection } from "../../state/presentation";
 import { useProjectHasThreads } from "../../state/project-has-threads";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
@@ -24,6 +33,7 @@ import { environmentSession } from "../../state/session";
  * Every read is a shared per-environment or per-project atom.
  */
 export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
+  const m = useMessages();
   const serverConfig = useEnvironmentServerConfig(project?.environmentId ?? null);
   const isScratch =
     project !== null && isScratchProject(project, serverConfig?.scratchWorkspaceRoot);
@@ -31,11 +41,11 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   const fileAccessSession = useEnvironmentQuery(
     hasWorkspace ? environmentSession.sessionStateAtom(project.environmentId) : null,
   );
-  const fileEnvironment = useEnvironmentPresentation(project?.environmentId ?? null);
+  const fileEnvironment = useEnvironmentConnection(project?.environmentId ?? null);
   const fileAccess = resolveFilesystemReadAccess(
     {
       isCatalogReady: fileEnvironment.isReady,
-      connection: fileEnvironment.presentation?.connection ?? null,
+      connection: fileEnvironment.connection,
       session: fileAccessSession.data,
       sessionError: fileAccessSession.error,
     },
@@ -80,12 +90,22 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   // While vibecodinger.json loads, the environment default is provisional; vibecodinger.json may replace it.
   const defaultWorkspaceModeSettled =
     projectSettings.sources.defaultThreadEnvMode !== "environment" ||
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
     (!vibeCodingerProjectFileQuery.isPending && !fileAccessPending);
+=======
+    (!t3ProjectFileQuery.isPending && !fileAccessPending);
+  const retryFailedProjectFile = () => {
+    if (t3ProjectFileQuery.error !== null && !t3ProjectFileQuery.isPending) {
+      t3ProjectFileQuery.refresh();
+    }
+  };
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   return {
     serverConfig,
     isScratch,
     projectSettings,
     defaultWorkspaceMode,
     defaultWorkspaceModeSettled,
+    retryFailedProjectFile,
   };
 }

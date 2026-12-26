@@ -1,5 +1,5 @@
 import * as SecretResolverCore from "@vibecodinger/secret-provider-core/server/SecretResolver";
-import type { ServerSettings } from "@vibecodinger/contracts";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 

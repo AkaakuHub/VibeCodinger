@@ -1,4 +1,4 @@
-import type { PreviewAnnotationPayload } from "@vibecodinger/contracts";
+import type { PreviewAnnotationPayload } from "@vibecodinger/contracts/ipc";
 
 import { dataUrlToFile } from "./imageCompression";
 

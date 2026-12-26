@@ -1,9 +1,14 @@
 import { threadChipCopyTarget } from "@vibecodinger/client-runtime/thread-reference";
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
 import {
   type ComposerContextClipboardFragment,
   EnvironmentId,
   ThreadId,
 } from "@vibecodinger/contracts";
+=======
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ComposerContextClipboardFragment } from "@vibecodinger/contracts/composerContextClipboard";
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   encodeComposerContextFragment,
@@ -11,15 +16,14 @@ import {
 import { threadContextRecord } from "@vibecodinger/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
-import { importPastedComposerText } from "./composerInlineTokenPaste";
+import { importPastedComposerText, readPastedComposerClipboard } from "./composerInlineTokenPaste";
 
 const thread = {
   environmentId: EnvironmentId.make("env-1"),
   threadId: ThreadId.make("thread-1"),
 };
-const clipboard = (data: Record<string, string>) => ({
-  getData: (type: string) => data[type] ?? "",
-});
+const clipboard = (data: Record<string, string>) =>
+  readPastedComposerClipboard({ getData: (type) => data[type] ?? "" });
 const chip = (title: string) =>
   `[${title}](vc-context://v1/thread/${threadContextRecord(thread, title).contextId})`;
 
@@ -35,23 +39,40 @@ describe("importPastedComposerText", () => {
   it("pastes a copied thread link back as the chip it was copied from", () => {
     const target = threadChipCopyTarget(thread, "Fix the login flow");
     const imported: Array<ComposerContextClipboardFragment> = [];
-    const text = importPastedComposerText(
-      clipboard({
-        "text/plain": `See ${target.value}`,
-        [COMPOSER_CONTEXT_CLIPBOARD_MIME]: encodeComposerContextFragment(target.fragment!)!,
-      }),
-      importAll(imported),
-    );
+    const paste = clipboard({
+      "text/plain": `See ${target.value}`,
+      [COMPOSER_CONTEXT_CLIPBOARD_MIME]: encodeComposerContextFragment(target.fragment!)!,
+    });
+    expect(paste.hasCopiedContext).toBe(true);
+    const text = importPastedComposerText(paste, importAll(imported));
     expect(text).toBe(`See ${chip("Fix the login flow")}`);
     expect(imported.map((fragment) => fragment.records)).toEqual([target.fragment!.records]);
   });
 
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   it("makes a chip of a v2 link pasted without VibeCodinger's clipboard format", () => {
+=======
+  it("only keeps the paste inline when it references the copied thread on its machine", () => {
+    const target = threadChipCopyTarget(thread, "Fix the login flow");
+    const other = "https://app.t3.codes/threads/env-2/thread-1";
+    const paste = (text: string) =>
+      clipboard({
+        "text/plain": text,
+        [COMPOSER_CONTEXT_CLIPBOARD_MIME]: encodeComposerContextFragment(target.fragment!)!,
+      });
+    expect(paste(other).hasCopiedContext).toBe(false);
+    expect(paste(`${target.value} ${other}`).hasCopiedContext).toBe(true);
+    expect(paste(`${other} ${target.value}`).hasCopiedContext).toBe(true);
+  });
+
+  it("makes a chip of a v2 link pasted without T3's clipboard format", () => {
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
     const text = importPastedComposerText(
       clipboard({ "text/plain": "[Login](vc-thread://v2/env-1/thread-1)" }),
       importAll([]),
     );
     expect(text).toBe(chip("Login"));
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
   });
 
   it("keeps the link when the composer cannot take the thread", () => {
@@ -59,6 +80,12 @@ describe("importPastedComposerText", () => {
     expect(importPastedComposerText(clipboard({ "text/plain": pasted }), () => new Map())).toBe(
       pasted,
     );
+=======
+    const withBrackets = clipboard({
+      "text/plain": String.raw`[Fix \[login\]](https://app.t3.codes/threads/env-1/thread-1)`,
+    });
+    expect(importPastedComposerText(withBrackets, importAll([]))).toBe(chip("Fix login"));
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
   });
 
   it("imports CRLF and CR clipboard text with LF line breaks", () => {

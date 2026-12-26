@@ -1,11 +1,11 @@
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/model";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProviderModel } from "@vibecodinger/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,

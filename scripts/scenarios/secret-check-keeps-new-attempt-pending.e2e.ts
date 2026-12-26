@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { SecretProviderId, SecretProviderKind } from "@vibecodinger/contracts";
+import { SecretProviderId } from "@vibecodinger/contracts/secretReference";
+import { SecretProviderKind } from "@vibecodinger/contracts/settings";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

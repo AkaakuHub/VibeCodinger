@@ -1,11 +1,8 @@
 import { availableScratchWorkspaceRoot } from "@vibecodinger/client-runtime/operations/projects";
 import { isScratchProject } from "@vibecodinger/client-runtime/state/projects";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
-import {
-  type EnvironmentId,
-  type ProjectId,
-  resolveEnvironmentMachineKind,
-} from "@vibecodinger/contracts";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@vibecodinger/contracts/server";
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import {
@@ -37,6 +34,7 @@ export function useLogicalProjectEnvironments(
       projectId,
       label: environment?.label ?? environmentId,
       isPrimary: environmentId === primaryEnvironmentId,
+      pinned: environment?.pinned === true,
       machine: resolveEnvironmentMachineKind(environment?.serverConfig ?? null),
     });
   };
@@ -68,8 +66,11 @@ export function useLogicalProjectEnvironments(
     }
   }
   envs.sort((a, b) => {
+    const aPinned = a.pinned === true;
+    const bPinned = b.pinned === true;
+    if (aPinned !== bPinned) return aPinned ? -1 : 1;
     if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
-    return a.label.localeCompare(b.label);
+    return a.label.localeCompare(b.label) || a.environmentId.localeCompare(b.environmentId);
   });
   return envs;
 }

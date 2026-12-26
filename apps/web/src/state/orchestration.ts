@@ -1,4 +1,4 @@
-import { ORCHESTRATION_V2_WS_METHODS } from "@vibecodinger/contracts";
+import { ORCHESTRATION_V2_WS_METHODS } from "@vibecodinger/contracts/orchestrationV2";
 import { createOrchestrationEnvironmentAtoms } from "@vibecodinger/client-runtime/state/orchestration";
 import { createEnvironmentRpcCommand } from "@vibecodinger/client-runtime/state/runtime";
 

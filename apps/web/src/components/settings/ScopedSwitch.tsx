@@ -1,4 +1,4 @@
-import type { ServerSettings } from "@vibecodinger/contracts";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
 import type { ComponentProps } from "react";
 
 import { Switch } from "../ui/switch";

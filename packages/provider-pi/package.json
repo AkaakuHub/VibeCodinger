@@ -3,26 +3,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./client": {
-      "types": "./src/client.ts",
-      "import": "./src/client.ts"
-    },
-    "./settings": {
-      "types": "./src/settings.ts",
-      "import": "./src/settings.ts"
-    },
-    "./server": {
-      "types": "./src/server.ts",
-      "import": "./src/server.ts"
-    },
-    "./server/usage": {
-      "types": "./src/server/usage.ts",
-      "import": "./src/server/usage.ts"
-    }
-  },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
-    "test": "vp test run --config ../../vite.config.ts --dir ."
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./server": "./src/server.ts",
+    "./server/driver": "./src/server/driver.ts",
+    "./server/usage": "./src/server/usage.ts"
   },
   "dependencies": {
     "@vibecodinger/contracts": "workspace:*",
@@ -31,10 +16,15 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+<<<<<<< de91edde7ede5f9df7dcfe17f68b5f2654adc2fb
     "@vibecodinger/provider-testing": "workspace:*",
+=======
+    "typebox": "1.3.27",
+>>>>>>> 0c3858537a2c27ef51e2d471c9e8d55a8bd382dd
     "vite-plus": "catalog:"
   }
 }
