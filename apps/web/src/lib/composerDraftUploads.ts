@@ -1,4 +1,4 @@
-import type { ScopedProjectRef, ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedProjectRef, ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";

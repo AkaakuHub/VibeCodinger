@@ -1,4 +1,4 @@
-import { ClientSettingsSchema, type ClientSettings } from "@vibecodinger/contracts";
+import { ClientSettingsSchema, type ClientSettings } from "@vibecodinger/contracts/settings";
 
 import { getLocalStorageItem, setLocalStorageItem } from "./hooks/useLocalStorage";
 

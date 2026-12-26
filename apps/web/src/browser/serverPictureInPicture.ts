@@ -3,7 +3,7 @@ import {
   createPreviewStreamClient,
   type PreviewStreamClient,
 } from "@vibecodinger/client-runtime/preview/server-browser-stream";
-import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { scopedThreadKey } from "@vibecodinger/client-runtime/environment";
 import { previewPdfAssetUrl } from "@vibecodinger/shared/preview";
 import { useSyncExternalStore } from "react";
@@ -131,6 +131,8 @@ export async function openServerPictureInPicture(input: {
           retryTimer = setTimeout(() => void connect(true), 1_000 * 2 ** refusals++);
         },
         onGone: onLeave,
+        onHostSetup: onLeave,
+        onUnavailable: onLeave,
       },
     );
   };

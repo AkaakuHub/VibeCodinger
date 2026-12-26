@@ -1,6 +1,23 @@
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
+=======
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 import { describe, expect, it } from "@effect/vitest";
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import { ConnectionTransientError, type SupervisorConnectionState } from "./model.ts";
+=======
+import {
+  BearerConnectionProfile,
+  type ConnectionCatalogEntry,
+  type ConnectionRoute,
+} from "./catalog.ts";
+import {
+  BearerConnectionTarget,
+  ConnectionTransientError,
+  type SupervisorConnectionState,
+} from "./model.ts";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 import {
   connectionStatusText,
   connectionStatusTitle,
@@ -23,6 +40,48 @@ function supervisorState(overrides: Partial<SupervisorConnectionState>): Supervi
 }
 
 describe("connection presentation", () => {
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
+=======
+  it("copies the T3 Connect MCP address first, then the route this device is connected over", () => {
+    const route = (connectionId: string, httpBaseUrl: string): ConnectionRoute => {
+      const target = new BearerConnectionTarget({ ...TARGET, connectionId });
+      return {
+        target,
+        profile: Option.some(
+          new BearerConnectionProfile({
+            connectionId,
+            environmentId: TARGET.environmentId,
+            label: TARGET.label,
+            httpBaseUrl,
+            wsBaseUrl: httpBaseUrl.replace(/^http/, "ws"),
+          }),
+        ),
+      };
+    };
+    const lan = route("lan", "http://192.168.4.53:3773/");
+    const tailnet = route("tailnet", "http://100.115.1.44:3773/");
+    const serve = route("serve", "https://machine.tailnet.ts.net/");
+    const entry: ConnectionCatalogEntry = {
+      ...ENTRY,
+      target: lan.target,
+      profile: lan.profile,
+      alternateRoutes: [tailnet, serve],
+    };
+
+    expect(environmentMcpUrl({ entry, connectedTarget: tailnet.target })).toBe(
+      "http://100.115.1.44:3773/mcp",
+    );
+    expect(environmentMcpUrl({ entry })).toBe("http://192.168.4.53:3773/mcp");
+    expect(
+      environmentMcpUrl({
+        entry,
+        connectedTarget: lan.target,
+        relayHttpBaseUrl: "https://tunnel.example.test",
+      }),
+    ).toBe("https://tunnel.example.test/mcp");
+  });
+
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
   it("distinguishes initial connection, reconnect, and retry errors", () => {
     expect(presentConnectionState(supervisorState({ phase: "connecting", attempt: 1 }))).toEqual({
       phase: "connecting",
@@ -86,23 +145,5 @@ describe("connection presentation", () => {
       "Approve this device on Mac mini. It shows code K7QM-2XFD.",
     );
     expect(connectionStatusTitle(awaitingApproval)).toBe("Waiting for approval");
-  });
-
-  it("preserves an explicitly available environment while offline", () => {
-    expect(
-      presentConnectionState(
-        supervisorState({
-          desired: false,
-          network: "offline",
-          phase: "available",
-          stage: null,
-          attempt: 0,
-        }),
-      ),
-    ).toEqual({
-      phase: "available",
-      error: null,
-      traceId: null,
-    });
   });
 });

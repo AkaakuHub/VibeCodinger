@@ -1,5 +1,6 @@
-import { assert, describe, it } from "vite-plus/test";
+import { assert, describe, expect, it } from "vite-plus/test";
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   hasSpecificPierreIconForFileName,
   resolvePierreIconForEntry,
@@ -54,6 +55,11 @@ describe("Pierre file icons", () => {
     }
   });
 
+=======
+import { basenameOfPath, resolvePierreIconForEntry, T3_PIERRE_ICONS } from "./pierre-icons";
+
+describe("Pierre file icons", () => {
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
   it("ships every custom icon referenced by the extended resolver", () => {
     const customIconNames = new Set(
       [
@@ -67,6 +73,7 @@ describe("Pierre file icons", () => {
   });
 
   it.each([
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
     ["src/app.test.ts", "vc-file-icon-typescript-test"],
     ["src/App.spec.tsx", "vc-file-icon-typescript-test"],
     ["src/app.test.js", "vc-file-icon-javascript-test"],
@@ -91,6 +98,26 @@ describe("Pierre file icons", () => {
     assert.equal(
       resolvePierreIconForEntry(syntheticFileNameForLanguageId(dialect), "file")?.name,
       baseIcon,
+=======
+    ["C:\\repo\\.gitignore", "/repo/.gitignore", "file-tree-builtin-git"],
+    ["C:\\repo\\package.json", "/repo/package.json", "file-tree-builtin-npm"],
+    ["\\\\server\\share\\Dockerfile", "/repo/Dockerfile", "file-tree-builtin-docker"],
+    ["src\\config\\.prettierrc.json", "src/config/.prettierrc.json", "file-tree-builtin-prettier"],
+  ])(
+    "resolves Windows path %s to the same icon as POSIX path %s",
+    (windowsPath, posixPath, expectedIcon) => {
+      expect(resolvePierreIconForEntry(windowsPath, "file")).toEqual(
+        resolvePierreIconForEntry(posixPath, "file"),
+      );
+      expect(resolvePierreIconForEntry(windowsPath, "file")?.name).toBe(expectedIcon);
+    },
+  );
+
+  it("preserves literal backslashes in POSIX paths", () => {
+    expect(basenameOfPath("src/a\\package.json")).toBe("a\\package.json");
+    expect(resolvePierreIconForEntry("/tmp/dir/a\\package.json", "file")?.name).toBe(
+      "file-tree-builtin-json",
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
     );
   });
 });

@@ -1,4 +1,4 @@
-import { ProviderDriverKind } from "@vibecodinger/contracts";
+import { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
 import {
   makeCachedProviderMaintenanceResolution,
   makePackageManagedProviderMaintenanceResolver,

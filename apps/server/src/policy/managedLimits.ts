@@ -4,11 +4,8 @@
  *
  * @module managedLimits
  */
-import type {
-  ManagedPolicyClient,
-  ManagedPolicyDocument,
-  ServerAuthPolicy,
-} from "@vibecodinger/contracts";
+import type { ServerAuthPolicy } from "@vibecodinger/contracts/auth";
+import type { ManagedPolicyClient, ManagedPolicyDocument } from "@vibecodinger/contracts/managedPolicy";
 import {
   disableTailscaleServe,
   disableTailscaleServeTcp,
@@ -88,10 +85,21 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 // Node throws ENOTDIR, outside the spawner's error mapping, when PATH ends in a file.
+=======
+export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "T3 Connect");
+
+const isEnotdir = (cause: unknown) =>
+  cause instanceof Error && "code" in cause && cause.code === "ENOTDIR";
+
+// A PATH that ends in a file fails the spawn with ENOTDIR, typed or as a thrown defect.
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 const isMissingCli = (cause: unknown) =>
-  (PlatformError.isPlatformError(cause) && cause.reason._tag === "NotFound") ||
-  (cause instanceof Error && "code" in cause && cause.code === "ENOTDIR");
+  PlatformError.isPlatformError(cause)
+    ? cause.reason._tag === "NotFound" ||
+      (cause.reason._tag === "BadResource" && isEnotdir(cause.reason.cause))
+    : isEnotdir(cause);
 
 const NOTHING_FORWARDED: ReadonlyArray<TailscaleServeRoute> = [];
 

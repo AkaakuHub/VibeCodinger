@@ -1,6 +1,6 @@
 import * as NodeUtil from "node:util";
 
-import { type ProjectSettingsOverrides } from "@vibecodinger/contracts";
+import type { ProjectSettingsOverrides } from "@vibecodinger/contracts/settings";
 import * as Effect from "effect/Effect";
 
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";

@@ -1,12 +1,20 @@
-import type { OrchestrationV2Run, OrchestrationV2TurnItem } from "@vibecodinger/contracts";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@vibecodinger/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   FEEDBACK_TRACE_TURNS,
   type FeedbackTrace,
   resolveVibeCodingerToolName,
 } from "./FeedbackReport.ts";
 import { scrubFeedbackText } from "./scrubFeedback.ts";
+=======
+import { FEEDBACK_TRACE_TURNS, type FeedbackTrace, resolveT3ToolName } from "./FeedbackReport.ts";
+import { scrubFeedbackText } from "@vibecodinger/shared/telemetryScrub";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 
 const MAX_ENTRIES = 80;
 const MAX_TEXT_CHARS = 1_000;
@@ -24,9 +32,19 @@ export const FEEDBACK_TRACE_ITEM_TYPES = [
   "subagent",
 ] as const satisfies ReadonlyArray<OrchestrationV2TurnItem["type"]>;
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 // Claude and Codex namespace or mark tools from other MCP servers; other harnesses name them
 // like built-ins, so there every tool that is not VibeCodinger's could be one.
 const NAMES_BUILT_IN_TOOLS: ReadonlySet<string> = new Set(["claudeAgent", "codex"]);
+=======
+// Claude, Codex and Copilot namespace or mark tools from other MCP servers; other harnesses name them
+// like built-ins, so there every tool that is not T3's could be one.
+const NAMES_BUILT_IN_TOOLS: ReadonlySet<string> = new Set([
+  "claudeAgent",
+  "codex",
+  "githubCopilot",
+]);
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 const BUILT_IN_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/u;
 /** Every tool from the user's other MCP servers, whose names describe their setup. */
 const OTHER_TOOL = "mcp";

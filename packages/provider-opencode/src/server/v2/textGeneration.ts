@@ -1,7 +1,6 @@
 // Generate endpoints return 403 on the free tier; use and remove a temporary prompt session.
 import { AbsolutePath, Location, Model, Provider, Session } from "@opencode/client/effect";
-import { TextGenerationError } from "@vibecodinger/contracts";
-import * as NodeURL from "node:url";
+import { TextGenerationError } from "@vibecodinger/contracts/git";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,6 +10,7 @@ import * as Stream from "effect/Stream";
 import { isProviderNativeImageAttachment } from "@vibecodinger/provider-core/server/attachmentPrompt";
 import * as ProviderHost from "@vibecodinger/provider-core/server/ProviderHost";
 import * as OpenCode2Server from "./OpenCode2Server.ts";
+import * as PromptImages from "./promptImages.ts";
 import * as OpenCodeRuntime from "../OpenCodeRuntime.ts";
 import * as TextGenerationOperations from "@vibecodinger/provider-core/server/textGenerationOperations";
 
@@ -25,6 +25,43 @@ const GENERATION_PERMISSIONS = [{ action: "*", resource: "*", effect: "ask" }] a
 type Outcome =
   | { readonly _tag: "text"; readonly text: string }
   | { readonly _tag: "failed"; readonly detail: string; readonly cause?: unknown };
+
+const LIMIT_TYPES = new Set([
+  "provider.rate-limit",
+  "provider.go-limit",
+  "provider.chatgpt-limit",
+  "provider.chatgpt-workspace-limit",
+  "provider.budget-limit",
+  "provider.model-budget-limit",
+]);
+
+const failedExecutionDetail = (error: {
+  readonly type: string;
+  readonly status?: number | undefined;
+}) => {
+  if (error.type === "provider.free-limit") {
+    return "OpenCode's free usage limit was reached. Connect a provider in OpenCode or switch models.";
+  }
+  if (
+    error.type === "provider.auth" ||
+    error.type === "provider.go-access" ||
+    error.status === 401 ||
+    error.status === 403
+  ) {
+    return "The model provider rejected the credentials. Check the provider's sign-in or API key in OpenCode.";
+  }
+  if (LIMIT_TYPES.has(error.type) || error.status === 429) {
+    return "The model provider's usage or rate limit was reached. Try again later.";
+  }
+  if (error.type === "provider.no-route") {
+    return "The selected model is not available. Choose another model.";
+  }
+  if (error.type === "aborted") return "OpenCode stopped the generation.";
+  if (error.status !== undefined) {
+    return `The model provider failed the request (HTTP ${error.status}).`;
+  }
+  return "OpenCode could not generate the text.";
+};
 
 const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
   connection: OpenCode2Server.OpenCode2Connection,
@@ -92,7 +129,7 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
         case "session.execution.failed":
           return Deferred.succeed(outcome, {
             _tag: "failed",
-            detail: "OpenCode could not generate the text.",
+            detail: failedExecutionDetail(event.data.error),
             cause: event.data.error,
           });
         case "session.execution.interrupted":
@@ -134,21 +171,28 @@ const runOnServer = Effect.fn("Opencode2TextGeneration.runOnServer")(function* (
         .remove({ sessionID: session.id })
         .pipe(Effect.timeout("5 seconds"), Effect.ignore({ log: true })),
     );
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
     const images: Array<{ uri: string; name: string }> = [];
     // As in the adapter: an external server may not share VibeCodinger's attachment directory, and
+=======
+    const images: Array<PromptImages.PromptImage> = [];
+    // As in the adapter: an external server may not share T3's attachment directory, and
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
     // OpenCode rejects the whole prompt if an attached file is missing.
     for (const attachment of connection.external ? [] : (input.attachments ?? [])) {
       if (!isProviderNativeImageAttachment(attachment)) continue;
       const path = resolveAttachmentPath(attachment);
       if (path === null) continue;
       const exists = yield* fileSystem.exists(path).pipe(Effect.orElseSucceed(() => false));
-      if (exists) images.push({ uri: NodeURL.pathToFileURL(path).href, name: attachment.name });
+      if (exists) images.push({ path, name: attachment.name });
     }
-    yield* client.session.prompt({
-      sessionID: session.id,
-      text: input.prompt,
-      ...(images.length === 0 ? {} : { files: images }),
-    });
+    yield* PromptImages.promptWithoutDamagedImages(images, ({ images }) =>
+      client.session.prompt({
+        sessionID: session.id,
+        text: input.prompt,
+        ...PromptImages.promptImageFiles(images),
+      }),
+    );
     return yield* Deferred.await(outcome);
   });
   const result = yield* generate.pipe(

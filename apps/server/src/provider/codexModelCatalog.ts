@@ -1,11 +1,11 @@
-import type { ServerProviderUpdateRequiredModel } from "@vibecodinger/contracts";
+import { TrimmedNonEmptyString } from "@vibecodinger/contracts/baseSchemas";
+import type { ServerProviderUpdateRequiredModel } from "@vibecodinger/contracts/server";
 import * as ModelCatalog from "@vibecodinger/provider-core/server/ModelCatalog";
 import type { ServerProviderDraft } from "@vibecodinger/provider-core/server/snapshotProbe";
 import { codexModelFamily } from "@vibecodinger/shared/model";
 import { compareSemverVersions, parseSemver } from "@vibecodinger/shared/semver";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { TrimmedNonEmptyString } from "@vibecodinger/contracts";
 
 const CODEX_MATCHING: ModelCatalog.CatalogMatching = { family: codexModelFamily };
 

@@ -18,8 +18,16 @@ Repository and package scripts are written in TypeScript with Effect and `effect
   }
   ```
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 - **References:** [`scripts/build-npm-launcher.ts`](../../scripts/build-npm-launcher.ts).
 
 ## Exceptions
 
 Thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/vibecodinger.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
+=======
+- **References:** [`scripts/build-npm-launcher.ts`](../../scripts/build-npm-launcher.ts) and [`scripts/generate-release-notes.ts`](../../scripts/generate-release-notes.ts).
+
+## Exceptions
+
+Workflow helpers in `.github/scripts/*.cjs` and thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/t3.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f

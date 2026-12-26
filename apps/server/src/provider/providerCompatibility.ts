@@ -1,12 +1,11 @@
+import { TrimmedNonEmptyString } from "@vibecodinger/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import { ProviderSetupError } from "@vibecodinger/contracts/providerSetup";
 import {
-  ProviderSetupError,
-  TrimmedNonEmptyString,
   ServerProviderCompatibilityStatus,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
   type ServerProvider,
   type ServerProviderCompatibilityAdvisory,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/server";
 import { brokenVersionDetail } from "@vibecodinger/provider-core/server/compatibility";
 import { satisfiesSemverRange } from "@vibecodinger/shared/semver";
 import * as Schema from "effect/Schema";

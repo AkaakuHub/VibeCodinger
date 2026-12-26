@@ -1,10 +1,15 @@
 import type { HighlightScheme } from "../../lib/highlights";
 
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
+=======
+import { settlePromise, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 import { useEffect, useRef, useState } from "react";
 
 import {

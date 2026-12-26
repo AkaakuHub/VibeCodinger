@@ -10,6 +10,10 @@ const trimNonEmptyOption = (value: string): Option.Option<string> => {
 export const trimmedString = (name: string) =>
   Config.String(name).pipe(Config.option, Config.map(Option.flatMap(trimNonEmptyOption)));
 
+/** The XDG spec ignores relative base directories; using one would follow the working directory. */
+export const xdgBaseDirectory = (name: string) =>
+  trimmedString(name).pipe(Config.map(Option.filter((value) => value.startsWith("/"))));
+
 const optionalBoolean = (name: string) =>
   Config.Boolean(name).pipe(Config.option, Config.map(Option.getOrElse(() => false)));
 
@@ -34,6 +38,7 @@ const compactEnv = (env: Readonly<Record<string, string | undefined>>): Record<s
 
 export const DesktopConfig = Config.all({
   appDataDirectory: trimmedString("APPDATA"),
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
   xdgConfigHome: trimmedString("XDG_CONFIG_HOME"),
   xdgDataHome: trimmedString("XDG_DATA_HOME"),
   appDataHome: trimmedString("VIBECODINGER_HOME"),
@@ -45,6 +50,31 @@ export const DesktopConfig = Config.all({
   desktopLanHostOverride: trimmedString("VIBECODINGER_DESKTOP_LAN_HOST"),
   desktopHttpsEndpointUrls: commaSeparatedStrings("VIBECODINGER_DESKTOP_HTTPS_ENDPOINTS"),
   desktopLauncherPath: trimmedString("VIBECODINGER_DESKTOP_LAUNCHER_PATH"),
+=======
+  xdgConfigHome: xdgBaseDirectory("XDG_CONFIG_HOME"),
+  xdgDataHome: xdgBaseDirectory("XDG_DATA_HOME"),
+  t3Home: trimmedString("T3CODE_HOME"),
+  devServerUrl: Config.URL("VITE_DEV_SERVER_URL").pipe(Config.option),
+  /** Development only: its own profile, so side-by-side dev windows don't share one or its lock. */
+  userDataDirectoryOverride: trimmedString("T3CODE_DESKTOP_USER_DATA_DIR"),
+  appUserModelIdOverride: trimmedString("T3CODE_DESKTOP_APP_USER_MODEL_ID"),
+  devRemoteT3ServerEntryPath: trimmedString("T3CODE_DEV_REMOTE_T3_SERVER_ENTRY_PATH"),
+  configuredBackendPort: Config.Port("T3CODE_PORT").pipe(Config.option),
+  commitHashOverride: trimmedString("T3CODE_COMMIT_HASH"),
+  desktopLanHostOverride: trimmedString("T3CODE_DESKTOP_LAN_HOST"),
+  desktopHttpsEndpointUrls: commaSeparatedStrings("T3CODE_DESKTOP_HTTPS_ENDPOINTS"),
+  otlpTracesUrl: trimmedString("T3CODE_OTLP_TRACES_URL"),
+  otlpMetricsUrl: trimmedString("T3CODE_OTLP_METRICS_URL"),
+  otlpLogsUrl: trimmedString("T3CODE_OTLP_LOGS_URL"),
+  otlpExportIntervalMs: Config.Int("T3CODE_OTLP_EXPORT_INTERVAL_MS").pipe(
+    Config.withDefault(10_000),
+  ),
+  otlpHeaders: Config.schema(OtlpHeadersFromString, "T3CODE_OTLP_HEADERS").pipe(Config.option),
+  otlpProtocol: Config.schema(OtlpProtocol, "T3CODE_OTLP_PROTOCOL").pipe(
+    Config.withDefault("http/json"),
+  ),
+  desktopLauncherPath: trimmedString("T3CODE_DESKTOP_LAUNCHER_PATH"),
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
   appImagePath: trimmedString("APPIMAGE"),
   disableAutoUpdate: optionalBoolean("VIBECODINGER_DISABLE_AUTO_UPDATE"),
   mockUpdates: optionalBoolean("VIBECODINGER_DESKTOP_MOCK_UPDATES"),

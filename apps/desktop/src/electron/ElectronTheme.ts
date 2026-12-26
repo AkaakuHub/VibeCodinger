@@ -1,4 +1,4 @@
-import { DesktopThemeSchema, type DesktopTheme } from "@vibecodinger/contracts";
+import { DesktopThemeSchema, type DesktopTheme } from "@vibecodinger/contracts/ipc";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

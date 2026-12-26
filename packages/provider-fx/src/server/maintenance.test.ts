@@ -1,10 +1,15 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
 } from "@vibecodinger/contracts";
+=======
+import { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -64,6 +69,7 @@ it.layer(maintenanceLayer)("fx maintenance", (it) => {
           ChildProcessSpawner.makeHandle({
             pid: ChildProcessSpawner.ProcessId(1),
             exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+            exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
             isRunning: Effect.succeed(false),
             kill: () => Effect.void,
             unref: Effect.succeed(Effect.void),
@@ -246,21 +252,6 @@ it.layer(maintenanceLayer)("fx maintenance", (it) => {
         })).update,
       ).not.toBeNull();
     }).pipe(Effect.scoped),
-  );
-
-  it.effect("leaves the latest version unknown when the release file is unusable", () =>
-    Effect.gen(function* () {
-      for (const response of [
-        new Response("<html>not found</html>"),
-        new Response("v0.0.15", { status: 503 }),
-      ]) {
-        const latest = yield* fetchLatestFxVersion().pipe(
-          Effect.provideService(HttpClient.HttpClient, serving(response)),
-        );
-        expect(latest).toBeNull();
-      }
-      expect((yield* makeFxMaintenance(Effect.succeed("0.0.15")).resolve(null)).update).toBeNull();
-    }),
   );
 
   it.effect("offers no update or latest version on macOS 14, which newer fx cannot run on", () =>

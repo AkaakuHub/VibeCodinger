@@ -1,7 +1,11 @@
 import type {
   PullRequestFileViewedState,
   PullRequestFilesViewedResult,
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/pullRequest";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 
 export type FileViewedStates = ReadonlyMap<string, PullRequestFileViewedState>;
 
@@ -29,6 +33,20 @@ export function isFileViewed(
 ): boolean {
   const pressed = overlay.get(path);
   return pressed ?? isViewedState(states?.get(path));
+}
+
+export function countViewedFiles(
+  states: FileViewedStates | null,
+  overlay: FileViewedOverlay,
+): number {
+  let count = 0;
+  for (const [path, state] of states ?? []) {
+    if (overlay.get(path) ?? isViewedState(state)) count++;
+  }
+  for (const [path, viewed] of overlay) {
+    if (viewed && !states?.has(path)) count++;
+  }
+  return count;
 }
 
 /** Retain presses until a read could have observed the write. */

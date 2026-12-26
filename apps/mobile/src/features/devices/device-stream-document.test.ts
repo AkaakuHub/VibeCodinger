@@ -1,7 +1,7 @@
 import * as NodeVM from "node:vm";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
-import { deviceStreamDocument, deviceStreamMessage } from "./device-stream-document";
+import { deviceStreamDocument } from "./device-stream-document";
 
 describe("native device stream document", () => {
   it("keeps ticket and device values from terminating the embedded script", () => {
@@ -16,6 +16,7 @@ describe("native device stream document", () => {
     const input: unknown = NodeVM.runInNewContext(script!, { window: { addEventListener() {} } });
     expect(input).toEqual({ deviceId, ticket: "<ticket>" });
   });
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 
   it("reports a bootstrap exception to the native recovery UI", () => {
     const postMessage = vi.fn();
@@ -46,4 +47,6 @@ describe("native device stream messages", () => {
     '{"type":"status","status":"error","detail":42}',
     '{"type":"status"}',
   ])("ignores invalid bridge messages: %s", (data) => expect(deviceStreamMessage(data)).toBeNull());
+=======
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 });

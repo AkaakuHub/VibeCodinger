@@ -1,4 +1,4 @@
-import type { ProviderApprovalDecision } from "@vibecodinger/contracts";
+import type { ProviderApprovalDecision } from "@vibecodinger/contracts/providerPolicy";
 import * as Schema from "effect/Schema";
 
 const NonEmptyString = Schema.String.check(Schema.isMinLength(1));

@@ -2,7 +2,11 @@ import type {
   PullRequestCheck,
   PullRequestChecks,
   PullRequestDetail,
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/pullRequest";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 
 export function resolvePullRequestDetailChecks(
   detail: PullRequestDetail | null,

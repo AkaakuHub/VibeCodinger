@@ -1,10 +1,7 @@
-import {
-  ProviderOptionDescriptor,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderModel,
-  type ServerSettings,
-} from "@vibecodinger/contracts";
+import { ProviderOptionDescriptor } from "@vibecodinger/contracts/model";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider, ServerProviderModel } from "@vibecodinger/contracts/server";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

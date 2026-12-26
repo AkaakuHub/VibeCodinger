@@ -1,9 +1,15 @@
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   EnvironmentHttpApi,
   requiredScopesForProjectMutation,
 } from "@vibecodinger/contracts";
+=======
+import { AuthOrchestrationReadScope } from "@vibecodinger/contracts/auth";
+import { EnvironmentHttpApi } from "@vibecodinger/contracts/environmentHttp";
+import { requiredScopesForProjectMutation } from "@vibecodinger/contracts/settings";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
@@ -22,10 +28,12 @@ import { mutateProjectWithClone } from "./ProjectMutation.ts";
 const failProjectMutation = Effect.fn("environment.projects.failMutation")(function* (
   cause: ProjectService.ProjectServiceError | ServerRuntimeStartup.ServerRuntimeStartupError,
 ) {
+  if (cause._tag === "ProjectNotEmptyError") {
+    return yield* failEnvironmentInvalidRequest("project_not_empty");
+  }
   if (
     cause._tag === "ProjectNotFoundError" ||
     cause._tag === "ProjectConflictError" ||
-    cause._tag === "ProjectNotEmptyError" ||
     cause._tag === "ProjectInvalidError"
   ) {
     return yield* failEnvironmentInvalidRequest("invalid_command");
@@ -46,7 +54,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "snapshot",
         Effect.fn("environment.projects.snapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* projects.snapshot.pipe(
             Effect.catch((cause) => failEnvironmentInternal("project_snapshot_failed", cause)),
@@ -56,7 +64,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "mutate",
         Effect.fn("environment.projects.mutate")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           for (const scope of requiredScopesForProjectMutation(args.payload)) {
             yield* requireEnvironmentScope(scope);
           }

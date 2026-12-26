@@ -1,9 +1,14 @@
 import { canCreateProjectInEnvironment } from "@vibecodinger/client-runtime/operations/projects";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
+<<<<<<< ff0b9d5d69a1dd6f0a183e235656c5c90ba284a4
 import {
   AuthSourceControlWriteScope,
   resolveEnvironmentMachineKind,
 } from "@vibecodinger/contracts";
+=======
+import { AuthSourceControlWriteScope } from "@vibecodinger/contracts/auth";
+import { resolveEnvironmentMachineKind } from "@vibecodinger/contracts/server";
+>>>>>>> 30fe12319c6063c167de4e09b8649bb485defb9f
 
 import type { EnvironmentOption } from "../components/BranchToolbar.logic";
 import { useEnvironments } from "../state/environments";
@@ -38,7 +43,11 @@ export function useAddProjectTargets(
     .map((environment) => ({
       environmentId: environment.environmentId,
       label: environment.label,
+      pinned: environment.pinned,
       machine: resolveEnvironmentMachineKind(environment.serverConfig),
     }))
-    .toSorted((a, b) => a.label.localeCompare(b.label));
+    .toSorted((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return a.label.localeCompare(b.label) || a.environmentId.localeCompare(b.environmentId);
+    });
 }

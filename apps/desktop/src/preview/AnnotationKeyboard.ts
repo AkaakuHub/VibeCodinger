@@ -1,4 +1,4 @@
-import type { PreviewAnnotationSubmission } from "@vibecodinger/contracts";
+import type { PreviewAnnotationSubmission } from "@vibecodinger/contracts/ipc";
 
 interface AnnotationKeyboardEvent {
   readonly isTrusted: boolean;

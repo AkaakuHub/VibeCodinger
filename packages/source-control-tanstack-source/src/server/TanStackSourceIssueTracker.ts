@@ -4,7 +4,7 @@ import {
   type IssueComment,
   type IssueEvent,
   type IssueState,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/issue";
 import {
   IssueTrackerError,
   type IssueScopeTarget,
