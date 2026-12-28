@@ -1,15 +1,12 @@
+import { CommandId, EnvironmentId, MessageId, TurnItemId } from "@vibecodinger/contracts/baseSchemas";
 import {
-  CommandId,
-  EnvironmentId,
-  MessageId,
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2RpcSchemas,
-  TurnItemId,
   type OrchestrationV2Command,
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2TurnItem,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/orchestrationV2";
 import { describe, expect, it } from "@effect/vitest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
@@ -175,6 +172,7 @@ const makeSupervisor = Effect.fn("CommandPerformance.makeSupervisor")(function* 
     ready: Effect.void,
     probe: Effect.void,
     inboundFrames: Effect.succeed(0),
+    awaitingReply: Effect.succeed(false),
     closed: Effect.never,
   };
   return EnvironmentSupervisor.EnvironmentSupervisor.of({

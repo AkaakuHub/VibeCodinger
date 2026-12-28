@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, MessageId, ThreadId } from "@vibecodinger/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { serializeAssistantCitation } from "@vibecodinger/shared/assistantCitations";
 import * as NodeSqliteClient from "@vibecodinger/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";

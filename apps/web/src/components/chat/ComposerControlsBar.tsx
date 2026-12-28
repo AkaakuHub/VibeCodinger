@@ -11,14 +11,11 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { RuntimeMode } from "@vibecodinger/contracts/providerPolicy";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 import type { EffortDisplay } from "@vibecodinger/contracts/settings";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
@@ -68,6 +65,7 @@ export function ComposerControlsBar(props: {
   showProviderUnavailable: boolean;
   providerSetupInstanceId: ProviderInstanceId | undefined;
   onOpenProviderSetup: ChatComposerProps["onOpenProviderSetup"];
+  onAddProvider: (() => void) | undefined;
   providerCatalogPending: boolean;
   isSendBusy: boolean;
   multipleModelsEnabled: boolean;
@@ -112,6 +110,7 @@ export function ComposerControlsBar(props: {
     showProviderUnavailable,
     providerSetupInstanceId,
     onOpenProviderSetup,
+    onAddProvider,
     providerCatalogPending,
     isSendBusy,
     multipleModelsEnabled,
@@ -246,6 +245,7 @@ export function ComposerControlsBar(props: {
       onOpenChange={onModelPickerOpenChange}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
+      {...(onAddProvider ? { onAddProvider } : {})}
     />
   );
   return showProviderUnavailable ? (
@@ -261,7 +261,7 @@ export function ComposerControlsBar(props: {
       className="shrink-0"
     >
       <CircleAlertIcon className="size-4" />
-      {providerSetupInstanceId ? gt("Open provider settings") : gt("No provider available")}
+      {providerSetupInstanceId ? gt`Open provider settings` : gt`No provider available`}
     </ComposerControl>
   ) : (
     <>

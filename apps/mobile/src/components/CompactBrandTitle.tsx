@@ -34,7 +34,8 @@ export function CompactBrandTitle(
   // Measured only while the badge shows, so hiding it does not make it look like it fits.
   const [fullWidth, setFullWidth] = useState<number | null>(null);
   const showStage =
-    !props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth;
+    stageLabel !== null &&
+    (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
 
   const title = (
     <View
@@ -42,7 +43,11 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
       accessibilityLabel={props.accessibilityLabel ?? gt("VibeCodinger, Threads")}
+=======
+      accessibilityLabel={props.accessibilityLabel ?? gt`T3 Code, Threads`}
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"
@@ -74,10 +79,14 @@ export function CompactBrandTitle(
           <Text
             allowFontScaling={props.allowFontScaling}
             maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
             className="font-vc-bold text-foreground-muted uppercase"
+=======
+            className="font-t3-bold text-foreground-muted"
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
             style={{ fontSize: 9 * scale, letterSpacing: 0.9 * scale }}
           >
-            {stageLabel}
+            {stageLabel.toUpperCase()}
           </Text>
         </View>
       ) : null}
@@ -87,7 +96,11 @@ export function CompactBrandTitle(
   return props.fit ? (
     <View
       className="min-w-0 flex-1 flex-row items-center"
-      onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+      onLayout={
+        stageLabel !== null
+          ? (event) => setAvailableWidth(event.nativeEvent.layout.width)
+          : undefined
+      }
     >
       {title}
     </View>

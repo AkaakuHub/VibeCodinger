@@ -1,3 +1,7 @@
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
+=======
+import type { EnvironmentCloudLinkStateResult } from "@vibecodinger/contracts/environmentHttp";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import { describe, expect, it } from "vite-plus/test";
 import {
   BearerConnectionTarget,
@@ -50,6 +54,7 @@ describe("direct MCP setup", () => {
   });
 
   it.each([
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
     new RelayConnectionTarget(identity),
     new SshConnectionTarget({ ...identity, connectionId: "forward" }),
   ])("does not use the %s address", (target) => {
@@ -64,4 +69,31 @@ describe("direct MCP setup", () => {
     expect(resolveMcpGate({ ...ready, approvalCodes: undefined }).kind).toBe("checking");
     expect(resolveMcpGate({ ...ready, approvalCodes: false }).kind).toBe("update");
   });
+=======
+    ["no T3 Connect sign-in", { ...open, signedIn: false }, "sign-in"],
+    ["no tunnel", { ...open, linkState: { ...tunnel, managedTunnelActive: false } }, "turn-on"],
+    [
+      "an offline tunnel",
+      {
+        ...open,
+        reachability: {
+          status: "unreachable",
+          checkedAt: "2026-11-08T00:00:00.000Z",
+          cause: "no_connector",
+          reason: "Cloudflare has no live connection from this machine for the tunnel.",
+          hint: null,
+          fix: "Restart T3 Code.",
+        },
+      },
+      "offline",
+    ],
+    [
+      "a hostname that is not a plain DNS name",
+      { ...open, linkState: { ...tunnel, tunnelHostname: "a.com;touch$IFS/tmp/x" } },
+      "offline",
+    ],
+  ] as const)("stays closed with %s", (_, input, kind) => {
+    expect(resolveMcpGate(input).kind).toBe(kind);
+  });
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 });

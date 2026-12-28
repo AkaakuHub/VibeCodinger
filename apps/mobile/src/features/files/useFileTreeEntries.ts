@@ -1,19 +1,24 @@
 import { errorDisplayMessage } from "@vibecodinger/client-runtime/errors";
 import { useAtomMount, useAtomSubscribe } from "@effect/atom-react";
 import { executeAtomQuery } from "@vibecodinger/client-runtime/state/runtime";
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import {
   ProjectListEntriesError,
   type EnvironmentId,
   type ProjectEntry,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import { ProjectListEntriesError, type ProjectEntry } from "@vibecodinger/contracts/project";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Atom } from "effect/reactivity";
-import { msg } from "gt-react-native";
+import * as Atom from "effect/reactivity/Atom";
+import { useMessages, msg } from "gt-react-native";
 
 import { environmentCatalog } from "../../connection/catalog";
-import { m } from "../../i18n/messages";
+
 import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useDebouncedValue } from "../../state/queries";
@@ -114,6 +119,7 @@ export function useFileTreeEntries(input: {
   readonly environmentId: EnvironmentId | null;
   readonly searchQuery: string;
 }) {
+  const m = useMessages();
   const { cwd, environmentId } = input;
   const searching = input.searchQuery.trim().length > 0;
   const query = input.searchQuery.trim().slice(0, 256);

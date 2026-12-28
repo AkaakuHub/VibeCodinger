@@ -1,8 +1,14 @@
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import type {
   EnvironmentId,
   SecretProviderConfig,
   SecretProviderId,
 } from "@vibecodinger/contracts";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { SecretProviderId } from "@vibecodinger/contracts/secretReference";
+import type { SecretProviderConfig } from "@vibecodinger/contracts/settings";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import * as Result from "effect/Result";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -75,9 +81,7 @@ export function SecretProviderDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {existing
-              ? gt("Edit {label}", { label: existing.config.label })
-              : gt("Add a 1Password provider")}
+            {existing ? gt`Edit ${{ label: existing.config.label }}` : gt`Add a 1Password provider`}
           </DialogTitle>
           <DialogDescription>
             <T>
@@ -101,7 +105,7 @@ export function SecretProviderDialog({
               </Label>
               <Input
                 id="secret-provider-name"
-                placeholder={gt("Personal")}
+                placeholder={gt`Personal`}
                 value={draft.name}
                 onChange={(event) => update({ name: event.target.value })}
                 maxLength={64}
@@ -164,7 +168,7 @@ export function SecretProviderDialog({
             form="secret-provider-form"
             disabled={submitted && Result.isFailure(result)}
           >
-            {existing ? gt("Save changes") : gt("Add provider")}
+            {existing ? gt`Save changes` : gt`Add provider`}
           </Button>
         </DialogFooter>
       </DialogPopup>

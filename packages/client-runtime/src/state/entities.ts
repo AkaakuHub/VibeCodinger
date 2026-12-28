@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@vibecodinger/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import * as Schema from "effect/Schema";
 
 export class InvalidScopedProjectKeyError extends Schema.TaggedError<InvalidScopedProjectKeyError>()(

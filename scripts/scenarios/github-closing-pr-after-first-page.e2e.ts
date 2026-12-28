@@ -7,16 +7,27 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { APP_DIR, APP_DATA_HOME } from "../e2e.config.ts";
 import { run, ScenarioError } from "./shell.ts";
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import { prepareHome, start } from "./start-app.ts";
 import { makeState, runPromise, test, WEB } from "./vc.ts";
 
 const HOST = "github.scenario.invalid";
 const SCOPE = "scenario/demo";
 const HOME = `${APP_DATA_HOME}-github-issue-links`;
+=======
+import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
+import { makeState, runPromise, test, WEB } from "./t3.ts";
+
+const HOST = "github.scenario.invalid";
+const SCOPE = "scenario/demo";
+const HOME = `${T3_HOME}/github-issue-links`;
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 
 // Install only on the isolated server. The real GitHub adapter still builds and decodes requests.
 const upstream = String.raw`
@@ -128,6 +139,7 @@ function startFixtureServer(webOrigin: string) {
           webOrigin,
         ],
         env: {
+          ...SCENARIO_MACHINE_ENV,
           PATH: `${path.join(HOME, "bin")}:${searchPath}`,
           HOME,
           GH_HOST: HOST,
@@ -192,7 +204,12 @@ test(
         selectedProjectId: projectId,
       });
 
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(origin);

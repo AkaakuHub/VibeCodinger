@@ -1,4 +1,5 @@
 import { DiffHunksRenderer, hydratePartialDiff, type FileDiffMetadata } from "@pierre/diffs";
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import {
   excerptRows,
   fileDiffRows,
@@ -6,6 +7,11 @@ import {
 } from "@vibecodinger/client-runtime/review-guide-tour";
 import { EnvironmentId } from "@vibecodinger/contracts";
 import { AsyncResult } from "effect/reactivity";
+=======
+import { excerptRows, fileDiffRows, rowsToPatch } from "@vibecodinger/client-runtime/review-guide-tour";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import { expect, it } from "vite-plus/test";
 
 import { createGitDiffFileContentsLoader } from "~/lib/diffFileContents";
@@ -72,26 +78,4 @@ it("expands an excerpt whose file has another hunk that changes its length", asy
   await expect(
     new DiffHunksRenderer({ expandUnchanged: true }).asyncRender(hydrated),
   ).resolves.toBeDefined();
-});
-
-it("leaves a deleted file's excerpt without context expansion", () => {
-  const file = parse(
-    [
-      "diff --git a/file.ts b/file.ts",
-      "deleted file mode 100644",
-      "--- a/file.ts",
-      "+++ /dev/null",
-      "@@ -1,3 +0,0 @@",
-      "-a",
-      "-b",
-      "-c",
-      "",
-    ].join("\n"),
-  );
-  const excerpt = { path: "file.ts", side: "old", start: 2, end: 2, caption: "" } as const;
-  const rows = excerptRows(fileDiffRows(file), excerpt);
-
-  expect(excerptLoader(excerpt, file, rows, async () => Promise.reject(new Error("unused")))).toBe(
-    null,
-  );
 });

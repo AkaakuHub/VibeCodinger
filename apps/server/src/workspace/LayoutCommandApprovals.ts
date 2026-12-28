@@ -1,8 +1,16 @@
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import {
   ProjectId,
   TaskFolderError,
   type WorktreeLayoutCommandKind,
 } from "@vibecodinger/contracts";
+=======
+import { ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import {
+  TaskFolderError,
+  type WorktreeLayoutCommandKind,
+} from "@vibecodinger/contracts/workspaceFolders";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as Effect from "effect/Effect";

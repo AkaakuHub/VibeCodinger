@@ -1,4 +1,4 @@
-import { IssueTrackerKind } from "@vibecodinger/contracts";
+import { IssueTrackerKind } from "@vibecodinger/contracts/issue";
 
 export const LINEAR_KIND = IssueTrackerKind.make("linear");
 export const LINEAR_HOST = "linear.app";

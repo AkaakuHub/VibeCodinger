@@ -11,8 +11,13 @@ export function ThreadCreationFailedCard(props: {
   const gt = useGT();
   return (
     <View className="gap-2.5 rounded-[20px] border border-border-subtle bg-card-alt p-4">
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
       <Text className="font-vc-bold text-2xs uppercase tracking-[1.1px] text-danger-foreground">
         <T>Could not start task</T>
+=======
+      <Text className="font-t3-bold text-2xs tracking-[1.1px] text-danger-foreground">
+        {gt`Could not start task`.toUpperCase()}
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
       </Text>
       <Text className="font-sans text-sm leading-normal text-foreground-secondary">
         {props.reason}
@@ -21,7 +26,7 @@ export function ThreadCreationFailedCard(props: {
         <T>Your prompt was kept in the project draft.</T>
       </Text>
       <View className="flex-row">
-        <Button label={gt("Edit task")} tone="primary" onPress={props.onEditTask} />
+        <Button label={gt`Edit task`} tone="primary" onPress={props.onEditTask} />
       </View>
     </View>
   );

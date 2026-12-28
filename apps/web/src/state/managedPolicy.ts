@@ -1,21 +1,41 @@
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import type {
   EnvironmentId,
   ManagedPolicySummary,
   ProviderDriverKind,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@vibecodinger/contracts/managedPolicy";
+import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
+import { mSource, msg } from "gt-react";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
-import { useServerConfigs } from "./entities";
+import { serverEnvironment } from "./server";
 import { usePrimaryEnvironmentId } from "./environments";
+
+const EMPTY_MANAGED_POLICY_ATOM = Atom.make<ManagedPolicySummary | undefined>(undefined).pipe(
+  Atom.withLabel("web-managed-policy:empty"),
+);
+
+const managedPolicyAtomFamily = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get): ManagedPolicySummary | undefined =>
+      get(serverEnvironment.configValueAtom(environmentId))?.managedPolicy,
+  ).pipe(Atom.withLabel(`web-managed-policy:${environmentId}`)),
+);
 
 /** The policy an environment's administrator applies, or undefined when it is unmanaged. */
 export function useManagedPolicy(
   environmentId: EnvironmentId | null | undefined,
 ): ManagedPolicySummary | undefined {
-  const serverConfigs = useServerConfigs();
-  return environmentId == null ? undefined : serverConfigs.get(environmentId)?.managedPolicy;
+  return useAtomValue(
+    environmentId == null ? EMPTY_MANAGED_POLICY_ATOM : managedPolicyAtomFamily(environmentId),
+  );
 }
 
 export function usePrimaryManagedPolicy(): ManagedPolicySummary | undefined {
@@ -37,6 +57,7 @@ export function firstManagedDenial(
   return undefined;
 }
 
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 export interface ManagedInstanceLocks {
   /** Keys inside the instance's `config` users cannot change. */
   readonly configKeys: ReadonlySet<string>;
@@ -63,4 +84,14 @@ export function managedInstanceLocks(
     wholeEnvironment: paths.includes("environment"),
     reason: resolve(msg("Managed by {organization}.", { organization: policy.organization })),
   };
+=======
+/** What usage-data notices say when the policy turns product analytics off. */
+export function managedTelemetryOffMessage(
+  policy: ManagedPolicySummary | undefined,
+  resolve: MessageResolver = mSource,
+): string | undefined {
+  return policy?.limits?.telemetry === false
+    ? resolve(msg`${{ organization: policy.organization }} turned off product usage data.`)
+    : undefined;
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 }

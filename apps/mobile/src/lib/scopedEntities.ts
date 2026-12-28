@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@vibecodinger/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 
 export function scopedProjectKey(environmentId: EnvironmentId, projectId: ProjectId): string {
   return `${environmentId}:${projectId}`;

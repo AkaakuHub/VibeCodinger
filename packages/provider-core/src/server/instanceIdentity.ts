@@ -1,4 +1,5 @@
-import type { ProviderDriverKind, ServerProvider } from "@vibecodinger/contracts";
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 
 import type { ProviderInstance } from "@vibecodinger/provider-core/server/driver";
 import type { ServerProviderDraft } from "@vibecodinger/provider-core/server/snapshotProbe";

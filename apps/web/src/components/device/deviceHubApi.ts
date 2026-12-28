@@ -1,6 +1,6 @@
 import { withDeviceHubQuery } from "@vibecodinger/client-runtime/state/deviceHubAccess";
 import type { DeviceHubAccess } from "@vibecodinger/client-runtime/state/deviceHubAccess";
-import type { DevicePlatform } from "@vibecodinger/contracts";
+import type { DevicePlatform } from "@vibecodinger/contracts/device";
 
 export interface DeviceAxElement {
   readonly id: string;

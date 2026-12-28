@@ -1,12 +1,12 @@
 // Shared with the client settings form; keep schema code browser-safe.
+import { TrimmedString } from "@vibecodinger/contracts/baseSchemas";
+import { CustomModelSetting } from "@vibecodinger/contracts/model";
 import {
-  CustomModelSetting,
   makeBinaryPathSetting,
   makeProviderSettingsSchema,
   secretSetting,
-  SettingsSecretValue,
-  TrimmedString,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/settings";
+import { SettingsSecretValue } from "@vibecodinger/contracts/settingsSecretValue";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -18,8 +18,8 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
     ),
     binaryPath: makeBinaryPathSetting("opencode").pipe(
       Schema.annotateKey({
-        title: "Binary path",
-        description: "Path to the OpenCode binary.",
+        title: "Command",
+        description: "Program to run, as a name or a full path.",
         providerSettingsForm: {
           placeholder: "opencode",
           clearWhenEmpty: "omit",
@@ -30,7 +30,11 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "Server URL",
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
         description: "Leave blank to let VibeCodinger spawn the server when needed.",
+=======
+        description: "Leave empty and T3 Code starts one.",
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
         providerSettingsForm: {
           placeholder: "http://127.0.0.1:4096",
           clearWhenEmpty: "omit",
@@ -42,7 +46,7 @@ export const OpenCodeSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
         title: "Server password",
-        description: "Stored separately on the host.",
+        description: "Only if that server asks for one.",
         providerSettingsForm: {
           control: "password",
           placeholder: "Optional",

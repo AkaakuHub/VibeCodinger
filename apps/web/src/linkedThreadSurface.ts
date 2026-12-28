@@ -1,5 +1,5 @@
 import type { LinkedThreadTarget } from "@vibecodinger/client-runtime/linked-thread";
-import { EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 
 /** A linked environment's thread as a right panel tab, read through `viaEnvironmentId`. */
 export type LinkedThreadSurface = {

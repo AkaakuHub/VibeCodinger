@@ -1,7 +1,12 @@
+<<<<<<< 99f44138aa44c5de8b81ebb42e654907302dce0a
 import type {
   ProviderDriverKind,
   ServerProviderCompatibilityAdvisory,
 } from "@vibecodinger/contracts";
+=======
+import type { ProviderDriverKind } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProviderCompatibilityAdvisory } from "@vibecodinger/contracts/server";
+>>>>>>> 59e60f3c2d76fc5821e65c1aff80daae0fcd0407
 import * as Effect from "effect/Effect";
 
 /** Rates a detected provider version against the host's compatibility policy. */

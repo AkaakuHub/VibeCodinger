@@ -7,7 +7,8 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlSchema from "effect/sql/SqlSchema";
 
-import { PullRequestReviewGuide, ThreadPullRequestKey } from "@vibecodinger/contracts";
+import { PullRequestReviewGuide } from "@vibecodinger/contracts/pullRequestReviewGuide";
+import { ThreadPullRequestKey } from "@vibecodinger/contracts/threadPullRequest";
 
 import {
   PersistenceDecodeError,
