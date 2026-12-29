@@ -1,7 +1,7 @@
-import { AuthFilesystemReadScope } from "@vibecodinger/contracts";
+import { AuthFilesystemReadScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import { readEnvironmentScope } from "../../state/session";
 import { executeAtomQuery } from "@vibecodinger/client-runtime/state/runtime";
-import type { EnvironmentId } from "@vibecodinger/contracts";
 import {
   isWorkspaceBrowserPreviewPath,
   isWorkspaceImagePreviewPath,

@@ -3,8 +3,9 @@ import {
   getBuiltInSpriteSheet,
   type FileTreeIcons,
 } from "@pierre/trees";
-import { VIDEO_FILE_EXTENSIONS } from "@vibecodinger/shared/video";
+import { T3_FILE_ICON_SPRITE, T3_PIERRE_ICONS } from "@vibecodinger/shared/fileTreeIcons";
 import { fileIconPathForMimeType } from "@vibecodinger/shared/mediaPreview";
+import { fileBasename } from "@vibecodinger/shared/path";
 
 import type { ContextChipAccentKind } from "~/lib/contextChipAccents";
 
@@ -15,6 +16,7 @@ export interface PierreIconResolution {
 
 const PIERRE_ICON_SPRITE_ID = "vibecodinger-pierre-file-icon-sprite";
 
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 const DOCUMENT_ICON_COLORS: Readonly<Record<string, string>> = {
   "vc-file-icon-pdf": "light-dark(#d52c36, #ff6762)",
   "vc-file-icon-word": "light-dark(#1a85d4, #69b1ff)",
@@ -258,6 +260,13 @@ export const VIBECODINGER_PIERRE_ICONS = {
 } satisfies FileTreeIcons;
 
 const completeIconResolver = createFileTreeIconResolver(VIBECODINGER_PIERRE_ICONS);
+=======
+export { T3_PIERRE_ICONS };
+
+const icons: FileTreeIcons = T3_PIERRE_ICONS;
+
+const completeIconResolver = createFileTreeIconResolver(icons);
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 
 const LANGUAGE_EXTENSION_ALIASES: Record<string, string> = {
   bash: "sh",
@@ -293,10 +302,9 @@ const LANGUAGE_FILE_NAMES: Record<string, string> = {
 
 export function syntheticFileNameForLanguageId(languageId: string): string {
   const normalized = languageId.toLowerCase();
-  return (
-    LANGUAGE_FILE_NAMES[normalized] ??
-    `file.${LANGUAGE_EXTENSION_ALIASES[normalized] ?? normalized}`
-  );
+  const lookup = (names: Record<string, string>) =>
+    Object.hasOwn(names, normalized) ? names[normalized] : undefined;
+  return lookup(LANGUAGE_FILE_NAMES) ?? `file.${lookup(LANGUAGE_EXTENSION_ALIASES) ?? normalized}`;
 }
 
 export function resolvePierreIconForEntry(
@@ -305,15 +313,20 @@ export function resolvePierreIconForEntry(
   mimeType?: string,
 ): PierreIconResolution | null {
   if (kind === "directory") return null;
-  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", pathValue);
-  if (icon?.name === "file-tree-builtin-image" && icon.token === undefined)
-    return { ...icon, token: "image" };
+  const icon = resolveFileIcon(pathValue);
   return icon?.token === "default" && mimeType
-    ? completeIconResolver.resolveIcon(
-        "file-tree-icon-file",
-        fileIconPathForMimeType(pathValue, mimeType),
-      )
+    ? resolveFileIcon(fileIconPathForMimeType(pathValue, mimeType))
     : icon;
+}
+
+function resolveFileIcon(pathValue: string) {
+  // @pierre/trees only splits paths on `/` and reads extensions from plain objects
+  // (so `.constructor` resolves to Object.prototype).
+  const icon = completeIconResolver.resolveIcon("file-tree-icon-file", fileBasename(pathValue));
+  const token: unknown = icon?.token;
+  return token === undefined || typeof token === "string"
+    ? icon
+    : completeIconResolver.resolveIcon("file-tree-icon-file", "file");
 }
 
 const DOCUMENT_CHIP_KINDS: Readonly<Record<string, ContextChipAccentKind>> = {
@@ -333,14 +346,12 @@ export function hasSpecificPierreIconForFileName(fileName: string): boolean {
   return resolvePierreIconForEntry(fileName, "file")?.token !== "default";
 }
 
-export function ensurePierreIconSprite(): void {
-  if (
-    typeof document === "undefined" ||
-    !document.body ||
-    document.getElementById(PIERRE_ICON_SPRITE_ID)
-  )
-    return;
-  const container = document.createElement("div");
+/** Puts the icon sprite in `target` once. An icon finds its symbol only in its own document. */
+export function ensurePierreIconSprite(
+  target = typeof document === "undefined" ? undefined : document,
+): void {
+  if (!target?.body || target.getElementById(PIERRE_ICON_SPRITE_ID)) return;
+  const container = target.createElement("div");
   container.id = PIERRE_ICON_SPRITE_ID;
   container.setAttribute("aria-hidden", "true");
   container.style.position = "absolute";
@@ -348,6 +359,11 @@ export function ensurePierreIconSprite(): void {
   container.style.height = "0";
   container.style.overflow = "hidden";
   container.style.pointerEvents = "none";
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
   container.innerHTML = `${getBuiltInSpriteSheet("complete")}${VIBECODINGER_FILE_ICON_SPRITE}`;
   document.body.prepend(container);
+=======
+  container.innerHTML = `${getBuiltInSpriteSheet("complete")}${T3_FILE_ICON_SPRITE}`;
+  target.body.append(container);
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 }

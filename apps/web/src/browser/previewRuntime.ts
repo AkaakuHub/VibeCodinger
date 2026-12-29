@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  allowsPreviewTunnel,
-  type EnvironmentId,
-  type PreviewRuntime,
-  type PreviewSessionSnapshot,
-} from "@vibecodinger/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import { allowsPreviewTunnel } from "@vibecodinger/contracts/managedPolicy";
+import type { PreviewRuntime, PreviewSessionSnapshot } from "@vibecodinger/contracts/preview";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentCatalog } from "~/connection/catalog";
 import { isElectron } from "~/env";

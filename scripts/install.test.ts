@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Drives the real shell installer against a local GitHub fixture.
+// oxlint-disable effecttsgo/node-builtin-import -- Drives the real shell installer against a local GitHub fixture.
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
@@ -16,6 +16,7 @@ const nightlies = Array.from({ length: 100 }, (_, index) => ({
   tag_name: `v1.2.4-nightly.20261020.${200 - index}`,
 }));
 
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home", () => {
   it("installs a relative home from a directory ending in a newline", async () => {
     const temporaryRoot = await NodeFSP.realpath(
@@ -71,16 +72,26 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer home
   });
 });
 
+=======
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 // regression: #22490
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer channel lookup", () => {
   it.each([
     // regression: #32897
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
     ["stable", "1.2.3-pr.4.1", 1],
     ["preview", "1.2.4-preview.20261019.50", 0],
   ])("finds %s %s behind nightlies and %i HTTP 504s", async (channel, version, failures) => {
     const root = await NodeFSP.mkdtemp(
       NodePath.join(NodeOS.tmpdir(), "vibecodinger-install-index-"),
     );
+=======
+    ["stable", "1.2.3", 1],
+    ["nightly", "1.2.4-nightly.20261020.200", 0],
+    ["preview", "1.2.4-preview.20261019.50", 0],
+  ])("finds %s %s in minified releases after %i HTTP 504s", async (channel, version, failures) => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-index-"));
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
     const target = NodePath.join(root, "home/runtime/versions", version);
     const server = NodeHttp.createServer((request, response) => {
       if (failures-- > 0) return response.writeHead(504).end();
@@ -88,20 +99,29 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
       const body =
         url.pathname === "/AkaakuHub/VibeCodinger/releases/latest" &&
         request.headers.accept === "application/json"
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
           ? { tag_name: "v1.2.3-pr.4.1" }
           : url.pathname === "/repos/AkaakuHub/VibeCodinger/releases"
             ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
                 url.searchParams.get("page") ?? ""
               ]
+=======
+          ? { tag_name: "v1.2.3" }
+          : url.pathname === "/repos/pingdotgg/t3code/releases"
+            ? {
+                "1": nightlies,
+                "2": [{ tag_name: "v1.2.4-preview.20261019.50" }, { tag_name: "v1.2.3" }],
+              }[url.searchParams.get("page") ?? ""]
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
             : undefined;
       if (body === undefined) response.statusCode = 404;
-      // The API pretty-prints and the installer reads it line by line.
-      response.end(JSON.stringify(body ?? [], null, 2));
+      response.end(JSON.stringify(body ?? []));
     });
     try {
       // An existing completed install isolates release resolution from archive downloads.
       await NodeFSP.mkdir(target, { recursive: true });
       await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), `${version}\n`);
+      await NodeFSP.writeFile(NodePath.join(target, "t3"), "#!/bin/sh\n", { mode: 0o755 });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       const address = server.address();
       if (!address || typeof address === "string") throw new Error("Expected a TCP listener");
@@ -143,6 +163,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
   });
 });
 
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 // regression: #35834
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   "installer archive download",
@@ -200,6 +221,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
 );
 
 /** Runs an installer for a version that is already unpacked, so only the vibecodinger command step runs. */
+=======
+/** Runs an installer for a version that is already unpacked, so only the t3 command step runs. */
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 async function installOver(input: {
   readonly script: "install.sh" | "install.ps1";
   readonly home: string;
@@ -210,6 +234,8 @@ async function installOver(input: {
   const target = NodePath.join(input.home, "runtime", "versions", "1.2.3");
   await NodeFSP.mkdir(target, { recursive: true });
   await NodeFSP.writeFile(NodePath.join(target, ".install-complete"), "1.2.3\n");
+  const binary = input.script === "install.sh" ? "t3" : "t3.exe";
+  await NodeFSP.writeFile(NodePath.join(target, binary), "", { mode: 0o755 });
   const installer = NodePath.resolve(import.meta.dirname, input.script);
   const [command, args] =
     input.script === "install.sh"
@@ -396,6 +422,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
           NodePath.join(upgrade.target, "vibecodinger.exe"),
         );
 
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
         const again = await installOver({ script: "install.ps1", home, binDir });
         expect(again.code, again.output).toBe(0);
 
@@ -416,6 +443,146 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
         expect(shadowed.output).toContain(
           `Another vibecodinger at ${NodePath.join(otherBin, "vibecodinger.cmd")} runs first`,
         );
+=======
+      await NodeFSP.rm(link);
+      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
+      const overDesktop = await installOver({
+        script: "install.sh",
+        home: `${home}//`,
+        binDir: `${binDir}/`,
+      });
+      expect(overDesktop.code, overDesktop.output).toBe(0);
+      expect(await NodeFSP.readFile(link, "utf8")).toBe(
+        launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3")),
+      );
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  // regression: #67749
+  it("expands a home-relative T3CODE_HOME the way the server does", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-tilde-"));
+    try {
+      const cwd = NodePath.join(root, "cwd");
+      const binDir = NodePath.join(root, "bin");
+      await NodeFSP.mkdir(cwd);
+      const installed = await installOver({
+        script: "install.sh",
+        home: NodePath.join(root, "t3-data"),
+        binDir,
+        cwd,
+        env: { HOME: root, T3CODE_HOME: "~/t3-data" },
+      });
+      expect(installed.code, installed.output).toBe(0);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "t3"), "utf8")).toBe(
+        launcherScript(NodePath.join(installed.target, "t3")),
+      );
+      expect(await NodeFSP.readdir(cwd)).toEqual([]);
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  // regression: #66527
+  it("keeps a desktop launcher that runs a newer build than the default channel", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-desktop-"));
+    try {
+      const home = NodePath.join(root, "home");
+      const binDir = NodePath.join(root, "bin");
+      const tools = NodePath.join(root, "tools");
+      const link = NodePath.join(binDir, "t3");
+      // Like the real CLI, FORCE_COLOR styles the version even through a pipe.
+      const desktop = `#!/bin/sh
+if [ -n "$FORCE_COLOR" ] && [ -z "$NO_COLOR" ]; then printf '\\033[1mt3\\033[0m '; else printf 't3 '; fi
+echo 'v1.2.4-nightly.20261226.1'
+`;
+      for (const dir of [binDir, tools, NodePath.join(home, "bin")]) {
+        await NodeFSP.mkdir(dir, { recursive: true });
+      }
+      await NodeFSP.writeFile(NodePath.join(home, "bin/t3"), desktop, { mode: 0o755 });
+      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
+      // Answers the latest stable release lookup; the output file is curl's last argument.
+      await NodeFSP.writeFile(
+        NodePath.join(tools, "curl"),
+        `#!/bin/sh\nfor out; do :; done\necho '{"tag_name": "v1.2.3"}' > "$out"\nprintf 200\n`,
+        { mode: 0o755 },
+      );
+
+      const env = {
+        HOME: root,
+        T3CODE_VERSION: "",
+        PATH: `${tools}:/usr/bin:/bin`,
+        FORCE_COLOR: "1",
+        NO_COLOR: "",
+      };
+      const result = await installOver({ script: "install.sh", home, binDir, env });
+      expect(await NodeFSP.readFile(link, "utf8"), result.output).toBe(desktop);
+      expect(result.code, result.output).toBe(0);
+      expect(result.output).toContain("it runs 1.2.4-nightly.20261226.1, newer than 1.2.3");
+
+      const chosen = await installOver({
+        script: "install.sh",
+        home,
+        binDir,
+        env: { ...env, T3CODE_CHANNEL: "stable" },
+      });
+      expect(await NodeFSP.readFile(link, "utf8"), chosen.output).toBe(
+        launcherScript(NodePath.join(chosen.target, "t3")),
+      );
+
+      // A stable release is newer than its own nightlies.
+      await NodeFSP.writeFile(
+        NodePath.join(home, "bin/t3"),
+        "#!/bin/sh\necho 't3 v1.2.3-nightly.20261226.1'\n",
+      );
+      await NodeFSP.rm(link);
+      await NodeFSP.symlink(NodePath.join(home, "bin/t3"), link);
+      const upgrade = await installOver({ script: "install.sh", home, binDir, env });
+      expect(await NodeFSP.readFile(link, "utf8"), upgrade.output).toBe(
+        launcherScript(NodePath.join(upgrade.target, "t3")),
+      );
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")("install.ps1 t3 command", () => {
+  // regression: #67749
+  it("expands a home-relative T3CODE_HOME the way the server does", async () => {
+    // PowerShell takes its home folder from the account, so the test home has to be inside it.
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.homedir(), "t3-install-tilde-"));
+    try {
+      const cwd = NodePath.join(root, "cwd");
+      const binDir = NodePath.join(root, "bin");
+      await NodeFSP.mkdir(cwd);
+      const installed = await installOver({
+        script: "install.ps1",
+        home: NodePath.join(root, "t3-data"),
+        binDir,
+        cwd,
+        env: { T3CODE_HOME: `~/${NodePath.basename(root)}/t3-data` },
+      });
+      expect(installed.code, installed.output).toBe(0);
+      expect(await NodeFSP.readFile(NodePath.join(binDir, "t3.cmd"), "utf8")).toContain(
+        `"${NodePath.join(installed.target, "t3.exe")}"`,
+      );
+      expect(await NodeFSP.readdir(cwd)).toEqual([]);
+    } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("replaces only its own t3.cmd, also in non-ASCII and bracketed paths", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-install-ps1-"));
+    try {
+      // Windows PowerShell 5.1 reads files as ANSI by default and expands wildcards in paths.
+      const home = NodePath.join(root, "José", ".t3");
+      const binDir = NodePath.join(root, "bin[t3]");
+      const shim = NodePath.join(binDir, "t3.cmd");
+      await NodeFSP.mkdir(binDir, { recursive: true });
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 
         // Its own folder on PATH with a trailing separator is already on PATH.
         const slashed = await installOver({
@@ -442,14 +609,16 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "win32")(
   },
 );
 
-describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer checksum", () => {
-  it.each(
-    ["home\\data", "home\ndata"].flatMap((homeName) =>
-      [true, false].map((validChecksum) => ({ homeName, validChecksum })),
+describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer archive", () => {
+  it.each([
+    ...["home\\data", "home\ndata"].flatMap((homeName) =>
+      [true, false].map((validChecksum) => ({ homeName, validChecksum, cache: "empty" })),
     ),
-  )(
-    "verifies home $homeName with valid checksum $validChecksum",
-    async ({ homeName, validChecksum }) => {
+    { homeName: "home", validChecksum: true, cache: "missing binary" },
+    { homeName: "home", validChecksum: true, cache: "non-executable binary" },
+  ])(
+    "installs with $cache in $homeName and valid checksum $validChecksum",
+    async ({ homeName, validChecksum, cache }) => {
       const availableTools = ["sha256sum", "shasum"].filter(
         (tool) =>
           NodeChildProcess.spawnSync("sh", ["-c", 'command -v "$1"', "sh", tool]).status === 0,
@@ -473,6 +642,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
             "tar",
             "gzip",
             "cut",
+            "cat",
             "curl",
             "grep",
             "mkdir",
@@ -497,6 +667,15 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
             "#!/bin/sh\necho 'vibecodinger v1.2.3'\n",
             { mode: 0o755 },
           );
+          if (cache !== "empty") {
+            const cached = NodePath.join(home, "runtime", "versions", version);
+            await NodeFSP.mkdir(cached, { recursive: true });
+            await NodeFSP.writeFile(NodePath.join(cached, ".install-complete"), `${version}\n`);
+            if (cache === "non-executable binary")
+              await NodeFSP.writeFile(NodePath.join(cached, "t3"), "#!/bin/sh\n", {
+                mode: 0o644,
+              });
+          }
           const archivePath = NodePath.join(root, archiveName);
           NodeChildProcess.execFileSync("tar", ["-czf", archivePath, "-C", root, stem]);
           const archive = await NodeFSP.readFile(archivePath);
@@ -565,6 +744,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chec
     },
   );
 });
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 
 // regression: #38234
 describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("concurrent installers", () => {
@@ -667,3 +847,5 @@ if (process.env.VIBECODINGER_TEST_INSTALLER === 'first') await fetch(process.env
     }
   });
 });
+=======
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f

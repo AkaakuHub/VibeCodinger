@@ -1,12 +1,10 @@
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
+import { CommandId, MessageId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
 import {
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  MessageId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/providerPolicy";
 
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 

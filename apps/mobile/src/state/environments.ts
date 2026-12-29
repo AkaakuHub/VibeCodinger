@@ -5,7 +5,8 @@ import {
   type EnvironmentPresentation as BaseEnvironmentPresentation,
 } from "@vibecodinger/client-runtime/connection";
 import type { ComposerEnvironmentCandidate } from "@vibecodinger/client-runtime/composerThreadItems";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@vibecodinger/contracts/server";
 
 import { environmentCatalog } from "../connection/catalog";
 import { environmentPresentations } from "./presentation";
@@ -15,6 +16,7 @@ export interface EnvironmentPresentation extends BaseEnvironmentPresentation {
   readonly label: string;
   readonly displayUrl: string | null;
   readonly relayManaged: boolean;
+  readonly pinned: boolean;
 }
 
 export function projectEnvironmentPresentation(
@@ -27,12 +29,12 @@ export function projectEnvironmentPresentation(
     label: presentation.entry.target.label,
     displayUrl: connectionCatalogDisplayUrl(presentation.entry),
     relayManaged: hasRelayRoute(presentation.entry),
+    pinned: presentation.entry.pinned === true,
   };
 }
 
 export function useEnvironments() {
-  const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
-  const networkStatus = useAtomValue(environmentCatalog.networkStatusValueAtom);
+  const isReady = useAtomValue(environmentCatalog.catalogValueAtom, (catalog) => catalog.isReady);
   const presentationById = useAtomValue(environmentPresentations.presentationsAtom);
 
   const environments = [...presentationById.entries()].map(([environmentId, presentation]) =>
@@ -40,8 +42,7 @@ export function useEnvironments() {
   );
 
   return {
-    isReady: catalog.isReady,
-    networkStatus,
+    isReady,
     environments,
     presentationById,
   };

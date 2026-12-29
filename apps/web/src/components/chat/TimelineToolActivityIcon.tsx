@@ -1,5 +1,6 @@
+import type { WorkEntryIconName } from "@vibecodinger/client-runtime/work-log/entry-icon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
-import { type ToolActivityIcon } from "@vibecodinger/contracts";
+import type { ToolActivityIcon } from "@vibecodinger/contracts/providerRuntime";
 import { toolActivityFaviconUrl } from "@vibecodinger/shared/favicon";
 import { getProjectFaviconCacheKey } from "@vibecodinger/shared/projectFavicon";
 import { use, useState } from "react";
@@ -33,6 +34,7 @@ export function toolIconAcceptsTint(toolIcon: ToolActivityIcon | undefined): boo
   return toolIcon === undefined;
 }
 
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 export type WorkEntryIconName =
   | "bot"
   | "brain"
@@ -56,6 +58,8 @@ export type WorkEntryIconName =
   | "x"
   | "zap";
 
+=======
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 function BrowserAppIcon({ className }: { className: string }) {
   return (
     <svg
@@ -82,12 +86,12 @@ export function ToolActivityIconView(props: {
   className: string;
   muted: boolean;
 }) {
-  const { resolvedTheme } = use(TimelineRowCtx);
   const fallbackClassName = cn(props.className, props.muted && "opacity-70 light:brightness-60");
   if (!props.icon) {
     return <WorkEntryIcon name={props.fallbackName} className={fallbackClassName} />;
   }
   if (props.icon._tag === "website") {
+    const { resolvedTheme } = use(TimelineRowCtx);
     const src = toolActivityFaviconUrl(props.icon, resolvedTheme, 32);
     return src ? (
       <ToolActivityImageIcon
@@ -103,6 +107,7 @@ export function ToolActivityIconView(props: {
     );
   }
   if (props.icon._tag === "themed-logo") {
+    const { resolvedTheme } = use(TimelineRowCtx);
     const src =
       resolvedTheme === "dark"
         ? (props.icon.logoUrlDark ?? props.icon.logoUrl)

@@ -1,4 +1,4 @@
-import type { ManagedPolicyDocument } from "@vibecodinger/contracts";
+import type { ManagedPolicyDocument } from "@vibecodinger/contracts/managedPolicy";
 import {
   MACOS_POLICY_DOMAIN,
   WINDOWS_POLICY_KEY,
@@ -127,6 +127,27 @@ const policies = (): ReadonlyArray<Policy> => [
     toggle: "WorktreeLayoutCommands",
   },
   {
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
+=======
+    id: "LinkedEnvironments",
+    title: "Allow linked environments",
+    help: "Disabled stops this machine from linking to other environments and from accepting links. Existing links stop working but can still be unlinked.",
+    toggle: "LinkedEnvironments",
+  },
+  {
+    id: "McpGateway",
+    title: "Allow the MCP gateway",
+    help: "Disabled stops T3 Code from signing in to MCP servers and from starting its command servers on demand in Claude sessions. Agents sign in and start servers themselves.",
+    toggle: "McpGateway",
+  },
+  {
+    id: "Telemetry",
+    title: "Allow usage data",
+    help: "Disabled stops T3 Code from sending product usage data and relay connection traces. Enabled cannot turn them on for a user who turned them off.",
+    toggle: "Telemetry",
+  },
+  {
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
     id: "AllowedDrivers",
     title: "Allowed providers",
     help: "Only the checked providers may run. Threads on other providers stay, marked unavailable.\n\nDisabled or Not Configured: no restriction.",
@@ -183,7 +204,9 @@ const escapeXml = (text: string) =>
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    // XML parsers can normalize literal carriage returns before decoding text.
+    .replaceAll("\r", "&#13;");
 
 // ADMX keys are relative to the hive the policy class picks.
 const ADMX_KEY = WINDOWS_POLICY_KEY.replace(/^HKLM\\/, "");

@@ -1,4 +1,5 @@
-import { EnvironmentId, type PersistedSavedEnvironmentRecord } from "@vibecodinger/contracts";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { PersistedSavedEnvironmentRecord } from "@vibecodinger/contracts/ipc";
 import { fromLenientJson } from "@vibecodinger/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

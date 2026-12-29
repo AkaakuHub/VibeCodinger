@@ -1,4 +1,4 @@
-import type { ServerProviderSubProvider } from "@vibecodinger/contracts";
+import type { ServerProviderSubProvider } from "@vibecodinger/contracts/server";
 
 export interface SubProviderGroup<Model> {
   readonly subProvider: ServerProviderSubProvider;

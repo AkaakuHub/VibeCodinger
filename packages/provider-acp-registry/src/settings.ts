@@ -1,8 +1,14 @@
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 import {
   CustomModelSetting,
   TrimmedString,
   makeProviderSettingsSchema,
 } from "@vibecodinger/contracts";
+=======
+import { TrimmedString } from "@vibecodinger/contracts/baseSchemas";
+import { CustomModelSetting } from "@vibecodinger/contracts/model";
+import { makeProviderSettingsSchema } from "@vibecodinger/contracts/settings";
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
@@ -14,7 +20,7 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
     source: Schema.Literals(["registry", "local"]).pipe(
       Schema.withDecodingDefault(Effect.succeed("registry")),
       Schema.annotateKey({
-        title: "ACP source",
+        title: "Agent source",
         providerSettingsForm: {
           control: "select",
           options: [
@@ -31,17 +37,16 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
     agentId: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
-        title: "Registry agent ID",
-        description: "Agent identifier from the official ACP Registry, for example 'devin'.",
+        title: "Agent ID",
+        description: "From the ACP Registry, such as devin.",
         providerSettingsForm: { placeholder: "devin", clearWhenEmpty: "persist" },
       }),
     ),
     commandPath: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
-        title: "Executable override",
-        description:
-          "Executable on this environment. For registry agents, this overrides the distribution executable while keeping its arguments and environment.",
+        title: "Command",
+        description: "Runs instead of the registry's program.",
         providerSettingsForm: { placeholder: "Registry default", clearWhenEmpty: "omit" },
       }),
     ),
@@ -52,10 +57,9 @@ export const AcpRegistrySettings = makeProviderSettingsSchema(
     authMethodId: TrimmedString.pipe(
       Schema.withDecodingDefault(Effect.succeed("")),
       Schema.annotateKey({
-        title: "Authentication method",
-        description:
-          "Optional ACP authentication method ID. By default, the first agent-managed method is selected.",
-        providerSettingsForm: { placeholder: "auto", clearWhenEmpty: "omit" },
+        title: "Sign-in method",
+        description: "ID of a sign-in method the agent offers.",
+        providerSettingsForm: { signIn: true, placeholder: "Automatic", clearWhenEmpty: "omit" },
       }),
     ),
     distribution: AcpRegistryDistributionPreference.pipe(

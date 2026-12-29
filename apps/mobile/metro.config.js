@@ -1,20 +1,18 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { getDefaultConfig } = require("expo/metro-config");
-const { withUniwindConfig } = require("uniwind/metro");
-const extraThemes = require("./generated-uniwind-theme-names.json");
+const config = require("./metro.base.js");
 
-/** @type {import("expo/metro-config").MetroConfig} */
-const config = getDefaultConfig(__dirname);
 const workspaceRoot = path.resolve(__dirname, "../..");
-const generatedLicenseModuleRoot = path.join(__dirname, ".generated", "third-party-licenses");
+const generatedLicenseModuleRoot =
+  config.resolver.extraNodeModules["@vibecodinger/mobile-third-party-licenses"];
 const licenseGeneratorSource = path.join(
   workspaceRoot,
   "scripts",
   "lib",
   "third-party-licenses.ts",
 );
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 const escapedWorkspaceRoot = workspaceRoot.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const generatedDeviceStreamRoot = path.join(__dirname, ".generated", "device-stream");
 const generatedPreviewStreamRoot = path.join(__dirname, ".generated", "preview-stream");
@@ -37,6 +35,8 @@ config.resolver = {
     "@vibecodinger/mobile-preview-stream": generatedPreviewStreamRoot,
   },
 };
+=======
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 
 async function writeFileIfChanged(filePath, contents) {
   try {
@@ -111,10 +111,5 @@ async function prepareStreamScripts() {
 }
 
 module.exports = Promise.all([generateMobileThirdPartyLicenses(), prepareStreamScripts()]).then(
-  () =>
-    withUniwindConfig(config, {
-      cssEntryFile: "./global.css",
-      extraThemes,
-      polyfills: { rem: 14 },
-    }),
+  () => config,
 );

@@ -1,9 +1,9 @@
 import type {
   AuthClientMetadataDeviceType,
   AuthClientPresentationMetadata,
-  ClientOs,
-  DesktopBridge,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/auth";
+import type { ClientOs } from "@vibecodinger/contracts/baseSchemas";
+import type { DesktopBridge } from "@vibecodinger/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;

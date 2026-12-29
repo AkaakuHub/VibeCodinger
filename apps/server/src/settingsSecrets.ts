@@ -1,24 +1,26 @@
+import { EasDeviceHostConfig, SimlockDeviceHostConfig } from "@vibecodinger/contracts/device";
+import type {
+  ProviderInstanceConfig,
+  ProviderInstanceId,
+} from "@vibecodinger/contracts/providerInstance";
 import {
   AntigravitySettings,
   ClaudeSettings,
   CloudSpeechCredentials,
   CodexSettings,
-  EasDeviceHostConfig,
-  type ProviderInstanceConfig,
-  type ProviderInstanceId,
-  type ServerSettings,
-  type SettingsSecretValue,
-  SimlockDeviceHostConfig,
   TextGeneratorConfig,
   UsageLimitSourceConfig,
-  type UsageLimitSourceId,
-  isSecretReference,
   secretSettingsFields,
-} from "@vibecodinger/contracts";
+  type ServerSettings,
+} from "@vibecodinger/contracts/settings";
+import {
+  type SettingsSecretValue,
+  isSecretReference,
+} from "@vibecodinger/contracts/settingsSecretValue";
+import type { UsageLimitSourceId } from "@vibecodinger/contracts/usageLimitSourceId";
 import * as Predicate from "effect/Predicate";
 import { acpRegistryClient } from "@vibecodinger/provider-acp-registry/client";
 import { cursorClient } from "@vibecodinger/provider-cursor/client";
-import { grokClient } from "@vibecodinger/provider-grok/client";
 import { kiroClient } from "@vibecodinger/provider-kiro/client";
 import { museClient } from "@vibecodinger/provider-muse/client";
 import { openCodeClient } from "@vibecodinger/provider-opencode/client";
@@ -36,15 +38,7 @@ const providerSecretFields = new Map([
   ["codex", secretSettingsFields(CodexSettings)],
   ["claudeAgent", secretSettingsFields(ClaudeSettings)],
   ["antigravity", secretSettingsFields(AntigravitySettings)],
-  ...[
-    cursorClient,
-    grokClient,
-    kiroClient,
-    museClient,
-    openCodeClient,
-    piClient,
-    acpRegistryClient,
-  ].map(
+  ...[cursorClient, kiroClient, museClient, openCodeClient, piClient, acpRegistryClient].map(
     (definition) =>
       [definition.driverKind, secretSettingsFields(definition.settingsSchema)] as const,
   ),

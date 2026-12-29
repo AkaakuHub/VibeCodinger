@@ -1,5 +1,13 @@
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 import type { SecretReference, ServerSettings } from "@vibecodinger/contracts";
 import * as Clock from "effect/Clock";
+=======
+// Reads secrets that settings point at through a configured secret provider. Each read, including
+// a failed one, is held for the server's life so rebuilds never re-prompt an unlock; `invalidate`
+// (the Settings refresh) and a `fresh` read are the only ways to read again.
+import type { SecretReference } from "@vibecodinger/contracts/secretReference";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -104,6 +112,7 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     readOptions,
   ) {
     const fresh = readOptions?.fresh === true;
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
     const providers = yield* options.secretProviders;
     const plans = references.map((reference) => planFor(providers, reference));
     let now = yield* Clock.currentTimeMillis;
@@ -116,26 +125,41 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
     return yield* semaphore.withPermits(1)(
       Effect.gen(function* () {
         now = yield* Clock.currentTimeMillis;
+=======
+    const isMissingFor =
+      (plans: ReadonlyArray<ReadablePlan | undefined>) =>
+      (reference: SecretReference, index: number) => {
+        const plan = plans[index];
+        return plan !== undefined && (fresh || !isCached(reference, plan));
+      };
+    const initialProviders = yield* options.secretProviders;
+    const initialPlans = references.map((reference) => planFor(initialProviders, reference));
+    if (!references.some(isMissingFor(initialPlans))) return answer(references, initialPlans);
+
+    return yield* semaphore.withPermits(1)(
+      Effect.gen(function* () {
+        const providers = yield* options.secretProviders;
+        const plans = references.map((reference) => planFor(providers, reference));
+        const isMissing = isMissingFor(plans);
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
         const wanted = new Map<
           string,
           {
             readonly plan: ReadablePlan;
-            readonly byReference: Map<string, Array<SecretReference>>;
+            readonly byReference: Map<string, SecretReference>;
           }
         >();
         references.forEach((reference, index) => {
           const plan = plans[index];
           if (plan === undefined || !isMissing(reference, index)) return;
           const group = wanted.get(reference.provider) ?? { plan, byReference: new Map() };
-          group.byReference.set(reference.reference, [
-            ...(group.byReference.get(reference.reference) ?? []),
-            reference,
-          ]);
+          group.byReference.set(reference.reference, reference);
           wanted.set(reference.provider, group);
         });
         const answered = new Map<string, string | undefined>();
         for (const { plan, byReference } of wanted.values()) {
           const values = yield* plan.driver.read(plan.config, [...byReference.keys()]);
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
           now = yield* Clock.currentTimeMillis;
           for (const [index, sameReference] of [...byReference.values()].entries()) {
             const value = values[index];
@@ -155,6 +179,14 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
                   Effect.forkIn(scope),
                 );
               }
+=======
+          [...byReference.values()].forEach((reference, index) => {
+            const value = values[index];
+            const readable = value !== undefined && value.trim() !== "";
+            answered.set(cacheKey(reference), value);
+            if (!fresh || readable || !isCached(reference, plan)) {
+              cache.set(cacheKey(reference), { config: plan.configKey, value });
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
             }
           }
         }

@@ -2,8 +2,12 @@ import { flushSync } from "react-dom";
 
 export const DRAFT_HERO_TRANSITION_ANIMATION_ID = "vc-draft-hero-transition";
 export const DRAFT_HERO_TRANSITION_EASING = "cubic-bezier(0.4, 0, 0.2, 1)";
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 export const MOBILE_COMPOSER_VIEW_TRANSITION_NAME = "vc-mobile-composer";
 export const MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME = "vc-mobile-draft-headline";
+=======
+export const MOBILE_DRAFT_HEADLINE_VIEW_TRANSITION_NAME = "t3-mobile-draft-headline";
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 const MOBILE_COMPOSER_TRANSITION_DURATION_PROPERTY = "--mobile-composer-transition-duration";
 
 type ComposerViewTransition = {

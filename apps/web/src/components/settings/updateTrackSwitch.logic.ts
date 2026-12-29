@@ -3,11 +3,15 @@ import type {
   DesktopBridge,
   DesktopUpdateChannel,
   DesktopUpdateState,
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/ipc";
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 import { acceptsTrackSwitchRelease } from "@vibecodinger/shared/cliRelease";
-import { msg } from "gt-react";
+import { mSource, getMessages, msg } from "gt-react";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 type TrackSwitchBridge = Pick<DesktopBridge, "setUpdateChannel">;
 
@@ -26,6 +30,7 @@ export async function prepareLocalTrackSwitch(
   | { readonly ok: true; readonly local: DesktopUpdateState | null }
   | { readonly ok: false; readonly message: string }
 > {
+  const m = await getMessages();
   let local: DesktopUpdateState;
   try {
     // A build on another track re-checks the feed, older releases allowed down to the checked one.
@@ -56,13 +61,10 @@ export async function prepareLocalTrackSwitch(
     message:
       found !== null
         ? m(
-            msg(
-              "This app found {found}, which is older than {version}. Try again in a few minutes.",
-              { found, version: input.version },
-            ),
+            msg`This app found ${{ found }}, which is older than ${{ version: input.version }}. Try again in a few minutes.`,
           )
         : (local.message ??
-          m(msg("This app found no build of {version} to install.", { version: input.version }))),
+          m(msg`This app found no build of ${{ version: input.version }} to install.`)),
   };
 }
 
@@ -79,7 +81,7 @@ export function nothingToMove(
     readonly rows: ReadonlyArray<{ readonly skipped: string | null }>;
     readonly hasTargets: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): { readonly note: string | null; readonly disabledReason: string | null } {
   if (input.switchesLocal || input.rows.some((row) => row.skipped === null)) {
     return { note: null, disabledReason: null };
@@ -90,18 +92,14 @@ export function nothingToMove(
     return {
       note: null,
       disabledReason: allOnTrack
-        ? resolve(msg("Every connected machine is already on {label}.", { label }))
-        : resolve(msg("No machine can switch to {label} now.", { label })),
+        ? resolve(msg`Every connected machine is already on ${{ label }}.`)
+        : resolve(msg`No machine can switch to ${{ label }} now.`),
     };
   }
   return {
     note: allOnTrack
-      ? resolve(
-          msg("Every connected machine is already on {label}. This only saves the track.", {
-            label,
-          }),
-        )
-      : resolve(msg("No machine can switch to {label} now. This only saves the track.", { label })),
+      ? resolve(msg`Every connected machine is already on ${{ label }}. This only saves the track.`)
+      : resolve(msg`No machine can switch to ${{ label }} now. This only saves the track.`),
     disabledReason: null,
   };
 }

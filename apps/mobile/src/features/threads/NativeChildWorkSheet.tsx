@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2GetNativeChildWorkResult,
   OrchestrationV2NativeChildWork,
-  ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/orchestrationV2";
 import { T, useGT } from "gt-react-native";
 import { useEffect } from "react";
 import { AppState, ScrollView, View } from "react-native";
@@ -36,7 +35,7 @@ export function NativeChildWorkSheet(props: {
   );
   const children = query.data?.children;
   return (
-    <Sheet title={gt("Subagent work")} onClose={props.onClose}>
+    <Sheet title={gt`Subagent work`} onClose={props.onClose}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
@@ -66,7 +65,7 @@ export function NativeChildWorkSheet(props: {
         )}
         <View className="flex-row justify-end">
           <Button
-            label={gt("Refresh")}
+            label={gt`Refresh`}
             tone="secondary"
             disabled={query.isPending}
             onPress={query.refresh}
@@ -153,12 +152,19 @@ function NativeChild(props: {
   const { child, hidePrompt = false } = props;
   return (
     <View className="gap-2">
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
       <Text className="font-vc-bold text-sm text-foreground">{child.role || gt("Subagent")}</Text>
       {hidePrompt ? null : (
         <Text selectable className="font-sans text-sm text-foreground-secondary">
           {child.prompt}
         </Text>
       )}
+=======
+      <Text className="font-t3-bold text-sm text-foreground">{child.role || gt`Subagent`}</Text>
+      <Text selectable className="font-sans text-sm text-foreground-secondary">
+        {child.prompt}
+      </Text>
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
       {child.truncated ? (
         <Text className="font-sans text-xs text-foreground-secondary">
           <T>Earlier steps are not shown.</T>

@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { useParams } from "@tanstack/react-router";
 
 import {

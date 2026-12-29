@@ -1,4 +1,4 @@
-import type { SnapShotSound } from "@vibecodinger/contracts";
+import type { SnapShotSound } from "@vibecodinger/contracts/settings";
 
 import snapShotClickUrl from "../assets/snap-shot-click.mp3?url";
 import snapShotWhooshUrl from "../assets/snap-shot-whoosh.mp3?url";

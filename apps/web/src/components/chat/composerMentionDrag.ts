@@ -1,6 +1,7 @@
-import { PullRequestContextMetadata } from "@vibecodinger/contracts";
+import { PullRequestContextMetadata } from "@vibecodinger/contracts/composerContext";
 import { serializeComposerFileLink } from "@vibecodinger/shared/composerTrigger";
-import { Option, Schema } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 export const COMPOSER_MENTION_DRAG_TYPE = "application/x-vibecodinger-composer-mention";
 

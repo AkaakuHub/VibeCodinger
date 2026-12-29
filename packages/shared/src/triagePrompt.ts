@@ -1,4 +1,4 @@
-import { TRIAGE_PROMPT_FILE_NAME } from "@vibecodinger/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@vibecodinger/contracts/server";
 
 const PLAYBOOK_LINK_START = `[${TRIAGE_PROMPT_FILE_NAME}](`;
 

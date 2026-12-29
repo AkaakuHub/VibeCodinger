@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectId, ServerSettings } from "@vibecodinger/contracts";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
 
 export type AutoSettleSettings = Pick<
   ServerSettings,

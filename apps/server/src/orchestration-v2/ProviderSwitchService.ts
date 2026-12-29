@@ -1,9 +1,6 @@
-import {
-  ModelSelection,
-  OrchestrationV2ThreadProjection,
-  ProviderSessionId,
-  ThreadId,
-} from "@vibecodinger/contracts";
+import { ProviderSessionId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import { OrchestrationV2ThreadProjection } from "@vibecodinger/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@vibecodinger/shared/model";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

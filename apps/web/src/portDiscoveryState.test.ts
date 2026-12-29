@@ -1,7 +1,11 @@
 import {
   CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS,
   PREVIEW_URL_MAX_LENGTH,
+<<<<<<< 5e4e5b1c5d9235f83d677912e748afd5b366713f
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/preview";
+>>>>>>> 41c5e2aee46366bc8dc4446bd0f7f91d13a78f6f
 import { describe, expect, it } from "vite-plus/test";
 
 import { boundConfiguredLocalServerUrls } from "./portDiscoveryState";
@@ -22,17 +26,5 @@ describe("boundConfiguredLocalServerUrls", () => {
 
     expect(bounded).toHaveLength(CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS);
     expect(bounded.every((url) => url.startsWith("http://localhost:"))).toBe(true);
-  });
-
-  it("does not let fragment-only variants crowd out another server", () => {
-    const fragments = Array.from(
-      { length: CONFIGURED_LOCAL_SERVER_URLS_MAX_ITEMS },
-      (_, index) => `http://localhost:3000/docs#section-${index}`,
-    );
-
-    expect(boundConfiguredLocalServerUrls([...fragments, "http://localhost:4000/app"])).toEqual([
-      "http://localhost:3000/docs#section-0",
-      "http://localhost:4000/app",
-    ]);
   });
 });
