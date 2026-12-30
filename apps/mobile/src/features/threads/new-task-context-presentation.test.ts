@@ -2,9 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   fillNewTaskWorkspaceBranch,
-  resolveNewTaskBranchLabel,
+  filterNewTaskBranches,
   resolveNewTaskBranchWorktreePath,
-  resolveNewTaskLocalWorkspaceSelection,
   resolveNewTaskWorkspaceSelection,
 } from "./new-task-context-presentation";
 
@@ -16,6 +15,7 @@ describe("resolveNewTaskWorkspaceSelection", () => {
       resolveNewTaskWorkspaceSelection({ selection: undefined, fallback, isGitRepo: false }),
     ).toEqual({ mode: "local", branch: null, worktreePath: null });
   });
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 
   it.each(["local", "worktree"] as const)(
     "clears stale %s selections for non-git projects",
@@ -127,6 +127,8 @@ describe("resolveNewTaskLocalWorkspaceSelection", () => {
       awaitsCurrentBranch: false,
     });
   });
+=======
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
 });
 
 describe("resolveNewTaskBranchWorktreePath", () => {
@@ -144,11 +146,11 @@ describe("resolveNewTaskBranchWorktreePath", () => {
 describe("fillNewTaskWorkspaceBranch", () => {
   const branches = [
     { name: "origin/main", current: false, isDefault: true, isRemote: true },
-    { name: "feature", current: true, isDefault: false, worktreePath: "/repo-feature" },
+    { name: "feature", current: true, isDefault: false, worktreePath: "/repo" },
   ];
   const base = {
     branches,
-    projectCwd: "/repo",
+    projectCwd: "/repo/packages/app",
     worktreeDefaultSettled: true,
   };
 
@@ -161,14 +163,7 @@ describe("fillNewTaskWorkspaceBranch", () => {
     ).toEqual({ mode: "worktree", branch: "origin/main", worktreePath: null });
   });
 
-  it("waits for the workspace default to settle before picking a base", () => {
-    const selection = { mode: "worktree", branch: null, worktreePath: null } as const;
-    expect(fillNewTaskWorkspaceBranch({ ...base, selection, worktreeDefaultSettled: false })).toBe(
-      selection,
-    );
-  });
-
-  it("follows the current checkout only for a local selection the user just chose", () => {
+  it("follows the project's own checkout only for a local selection the user just chose", () => {
     const selection = { mode: "local", branch: null, worktreePath: null } as const;
     expect(fillNewTaskWorkspaceBranch({ ...base, selection })).toBe(selection);
     expect(
@@ -179,27 +174,23 @@ describe("fillNewTaskWorkspaceBranch", () => {
     ).toEqual({
       mode: "local",
       branch: "feature",
-      worktreePath: "/repo-feature",
-      followsCurrentCheckout: true,
-    });
-  });
-
-  it("fills the current branch once refs arrive after local mode was chosen", () => {
-    const selection = {
-      mode: "local",
-      branch: null,
       worktreePath: null,
       followsCurrentCheckout: true,
-    } as const;
-    expect(fillNewTaskWorkspaceBranch({ ...base, branches: [], selection })).toBe(selection);
-    expect(fillNewTaskWorkspaceBranch({ ...base, selection })).toMatchObject({
-      branch: "feature",
-      worktreePath: "/repo-feature",
     });
   });
 
   it("keeps an explicit branch", () => {
     const selection = { mode: "worktree", branch: "release", worktreePath: null } as const;
     expect(fillNewTaskWorkspaceBranch({ ...base, selection })).toBe(selection);
+  });
+});
+
+describe("filterNewTaskBranches", () => {
+  it("finds a Greek branch when the uppercase query prefix ends in sigma", () => {
+    for (const query of ["feature/ΟΣ", "feature/οσ"]) {
+      expect(filterNewTaskBranches([{ name: "feature/ΟΣΑ" }], query)).toEqual([
+        { name: "feature/ΟΣΑ" },
+      ]);
+    }
   });
 });

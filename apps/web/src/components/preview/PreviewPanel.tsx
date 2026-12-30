@@ -1,9 +1,7 @@
 import { useGT } from "gt-react";
-import {
-  AuthPreviewOperateScope,
-  type PreviewAnnotationPayload,
-  type ScopedThreadRef,
-} from "@vibecodinger/contracts";
+import { AuthPreviewOperateScope } from "@vibecodinger/contracts/auth";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { PreviewAnnotationPayload } from "@vibecodinger/contracts/ipc";
 
 import type { ComposerImageAttachment } from "~/composerDraftStore";
 import { usePreviewAvailable } from "~/browser/previewRuntime";
@@ -41,8 +39,13 @@ export function PreviewPanel({
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
           <p className="max-w-sm text-sm text-muted-foreground">
             {canOperatePreview
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
               ? gt("Preview is only available in the VibeCodinger desktop app.")
               : gt("Pair this client again with preview access to control browser previews.")}
+=======
+              ? gt`Preview is only available in the T3 Code desktop app.`
+              : gt`Pair this client again with preview access to control browser previews.`}
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
           </p>
         </div>
       </PreviewPanelShell>

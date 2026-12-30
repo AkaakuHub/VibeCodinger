@@ -2,11 +2,13 @@ import {
   DEFAULT_BROWSER_PROFILE_ID,
   resolveBrowserProfiles,
   type BrowserProfile,
-  type DesktopPreviewTabDefaults,
-  type PreviewAppearancePreference,
-  type PreviewViewportSetting,
-  type PreviewZoomFactor,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/browserProfile";
+import type { DesktopPreviewTabDefaults } from "@vibecodinger/contracts/ipc";
+import type {
+  PreviewAppearancePreference,
+  PreviewViewportSetting,
+  PreviewZoomFactor,
+} from "@vibecodinger/contracts/preview";
 
 import {
   ensureClientSettingsHydrated,

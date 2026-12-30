@@ -11,6 +11,7 @@ const packagedPolicy: MainWindowRequestHeaderPolicy = {
   isDevelopment: false,
 };
 
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 const devPolicy: MainWindowRequestHeaderPolicy = {
   desktopOrigin: "vibecodinger-dev://app",
   mainWebContentsId: 42,
@@ -35,16 +36,33 @@ describe("RemoteRequestHeaders", () => {
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Dest": "empty",
         "sec-fetch-user": "?1",
+=======
+describe("RemoteRequestHeaders", () => {
+  it.each(["https://remote.example.com/.well-known/t3/environment"])(
+    "strips Origin and Sec-Fetch-* on outbound main-window %s requests",
+    (url) => {
+      const headers = stripDesktopOriginHeaders(packagedPolicy, {
+        url,
+        webContentsId: 42,
+        frame: { parent: null },
+        requestHeaders: {
+          Origin: "t3code://app",
+          "Sec-Fetch-Site": "cross-site",
+          "Sec-Fetch-Mode": "cors",
+          "Sec-Fetch-Dest": "empty",
+          "sec-fetch-user": "?1",
+          Authorization: "Bearer secret",
+          DPoP: "proof-jwt",
+        },
+      });
+
+      assert.deepEqual(headers, {
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
         Authorization: "Bearer secret",
         DPoP: "proof-jwt",
-      },
-    });
-
-    assert.deepEqual(headers, {
-      Authorization: "Bearer secret",
-      DPoP: "proof-jwt",
-    });
-  });
+      });
+    },
+  );
 
   it("strips lowercase origin headers and allows null frames (WebSocket upgrades and workers)", () => {
     const headers = stripDesktopOriginHeaders(packagedPolicy, {
@@ -63,6 +81,7 @@ describe("RemoteRequestHeaders", () => {
     });
   });
 
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
   it("preserves headers for dev loopback and exact devServerOrigin, while stripping other ports and remote hosts", () => {
     for (const url of [
       "http://localhost:3773/api/health",
@@ -103,6 +122,20 @@ describe("RemoteRequestHeaders", () => {
         }),
         { "Content-Type": "application/json" },
       );
+=======
+  it("preserves headers for Clerk frontend API requests", () => {
+    for (const url of ["https://clerk.t3.codes/v1/client", "https://CLERK.T3.CODES./v1/client"]) {
+      const headers = stripDesktopOriginHeaders(packagedPolicy, {
+        url,
+        webContentsId: 42,
+        frame: { parent: null },
+        requestHeaders: {
+          Origin: "t3code://app",
+          "Sec-Fetch-Site": "cross-site",
+        },
+      });
+      assert.isUndefined(headers);
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
     }
   });
 

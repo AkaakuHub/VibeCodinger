@@ -1,4 +1,4 @@
-import type { ProjectScript } from "@vibecodinger/contracts";
+import type { ProjectScript } from "@vibecodinger/contracts/project";
 
 export function getConfiguredPreviewUrls(
   scripts: ReadonlyArray<ProjectScript> | undefined,

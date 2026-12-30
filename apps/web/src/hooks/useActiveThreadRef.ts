@@ -1,5 +1,6 @@
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@vibecodinger/contracts";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { useState } from "react";
 
 function toThreadRef(

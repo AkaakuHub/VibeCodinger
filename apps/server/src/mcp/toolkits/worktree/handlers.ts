@@ -1,4 +1,4 @@
-import { OrchestratorMcpFailure } from "@vibecodinger/contracts";
+import { OrchestratorMcpFailure } from "@vibecodinger/contracts/orchestratorMcp";
 import * as Option from "effect/Option";
 import * as Project from "../../../project/ProjectService.ts";
 import { readThread, unavailable } from "../../threadAccess.ts";
@@ -39,11 +39,15 @@ const handlers = {
         .pipe(Effect.mapError(unavailable));
     }),
   ),
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
   vc_worktree_handoff: McpToolAccess.actsAsCaller((input) =>
+=======
+  t3_worktree_handoff: McpToolAccess.actsAsCaller((input, activeRunId) =>
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
     Effect.gen(function* () {
       const scope = yield* McpInvocationContext.McpInvocationContext;
       const service = yield* WorktreeMcpService.WorktreeMcpService;
-      return yield* service.handoff(scope, input);
+      return yield* service.handoff(scope, input, activeRunId);
     }),
   ),
   vc_worktree_status: McpToolAccess.readsAsCaller(() =>

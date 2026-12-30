@@ -1,14 +1,35 @@
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 import { msg } from "gt-react";
-import { Link } from "@tanstack/react-router";
+=======
 import {
-  AgentFeedbackMode,
+  backgroundCompactionDescription,
+  managedCapabilityDenial,
+} from "@vibecodinger/client-runtime/contract-labels";
+import { useAuth } from "@clerk/react";
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
+import { Link } from "@tanstack/react-router";
+import { TriangleAlertIcon, XIcon } from "lucide-react";
+import {
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/settings";
 import { T, useGT, useMessages } from "gt-react";
 
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
+=======
+import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { isElectron } from "~/env";
+import {
+  updateClientSettings,
+  useClientSettings,
+  useClientSettingsHydrationStatus,
+} from "~/hooks/useSettings";
+import { isMacPlatform } from "~/lib/utils";
+import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
+import { Button } from "../ui/button";
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
 import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { ScopedSwitch } from "./ScopedSwitch";
@@ -18,30 +39,75 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
   useUpdateScopedSettings,
 } from "./useScopedSettings";
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 import { useSettingsScope } from "./SettingsScopeContext";
+=======
+import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
+import { firstManagedDenial, usePrimaryManagedPolicy } from "~/state/managedPolicy";
+import { hasDesktopNotifications, hasNotificationSound } from "~/threadNotifications";
+import { threadPopoutsSupported } from "~/threadPopoutStore";
+import { useNotificationMode } from "./useNotificationMode";
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
 
-/** Features still settling in. */
 export function LabsSettingsPanel() {
-  const gt = useGT();
+  const subsection = useSettingsSubsection();
   return (
-    <SettingsPageContainer>
-      <SettingsSection id="beta" title={gt("Beta")}>
+    <SettingsPageContainer banner={<LabsNotice />}>
+      <SettingsSection {...subsection("beta")}>
         <BoringSidebarRow />
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
         <LinkedEnvironmentsRow />
+=======
+        <ThreadGroupsRow />
+        <ThreadGroupTintRow />
+        <BroadcastModeRow />
+        {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
+        <FoldBackgroundUpdatesRow />
+        {/* Clerk is only mounted when this build has T3 Connect. */}
+        {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
-        <PromptSuggestionsRow />
-        <SimlockHostsRow />
+        <BackgroundCompactionRow />
         <FastWorktreeCheckoutRow />
-        <AgentFeedbackRow />
+        {isElectron && !isMacPlatform(navigator.platform) ? <KeepRunningInTrayRow /> : null}
+        <DeleteOldToolCallsRow />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+function LabsNotice() {
+  const gt = useGT();
+  const hydrationStatus = useClientSettingsHydrationStatus();
+  const dismissed = useClientSettings((settings) => settings.labsWarningAccepted);
+  if (hydrationStatus === "pending" || dismissed) return null;
+  return (
+    <Alert variant="warning" controlAlignment="first-line">
+      <TriangleAlertIcon />
+      <AlertTitle>
+        <T>These are EXPERIMENTAL features.</T>
+      </AlertTitle>
+      <AlertDescription>
+        <T>Things here can break, change and disappear at any point</T>
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          aria-label={gt`Dismiss`}
+          onClick={() => void updateClientSettings({ labsWarningAccepted: true })}
+          size="icon-xs"
+          variant="ghost-muted"
+        >
+          <XIcon />
+        </Button>
+      </AlertAction>
+    </Alert>
   );
 }
 
@@ -54,14 +120,12 @@ function BoringSidebarRow() {
     <SettingsRow
       {...searchableSetting("boring-sidebar")}
       devicePreference
-      description={gt(
-        "Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.",
-      )}
+      description={gt`Group sidebar threads into project folders. Pinned threads stay on top, and Snoozed and Settled stay below the folders.`}
       control={
         <Switch
           checked={settings.boringSidebarEnabled}
           onCheckedChange={(checked) => updateSettings({ boringSidebarEnabled: Boolean(checked) })}
-          aria-label={gt("Boring sidebar (group by project)")}
+          aria-label={gt`Boring sidebar (group by project)`}
         />
       }
     >
@@ -71,6 +135,52 @@ function BoringSidebarRow() {
         </div>
       ) : null}
     </SettingsRow>
+  );
+}
+
+function ThreadGroupsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("thread-groups")}
+      settingKeys={["threadGroupsEnabled"]}
+      description={gt`In the sidebar, choose Add to group… or Move to group… (under Organize if shown). Forks and agent-started threads join automatically. Subagents stay separate.`}
+      control={
+        <ScopedSwitch
+          settingKeys={["threadGroupsEnabled"]}
+          checked={settings.threadGroupsEnabled}
+          onCheckedChange={(checked) => updateSettings({ threadGroupsEnabled: Boolean(checked) })}
+          aria-label={gt`Thread groups`}
+        />
+      }
+    />
+  );
+}
+
+function ThreadGroupTintRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-group-tint")}
+      devicePreference
+      description={gt`Tint a thread group and its threads with the group's icon color.`}
+      control={
+        <Switch
+          checked={settings.sidebarThreadGroupTint}
+          onCheckedChange={(checked) =>
+            updateSettings({ sidebarThreadGroupTint: Boolean(checked) })
+          }
+          aria-label={gt`Group color background`}
+        />
+      }
+    />
   );
 }
 
@@ -84,27 +194,159 @@ function BoringSidebarMultilineRow() {
       {...searchableSetting("boring-sidebar-multiline")}
       devicePreference
       className="px-0 py-2 sm:px-0"
-      description={gt(
-        "Show folder threads on two lines: the title, then the branch, pull request, and agent.",
-      )}
+      description={gt`Show folder threads on two lines: the title, then the items you place on the sidebar thread card in Appearance.`}
       control={
         <Switch
           checked={settings.boringSidebarMultilineRows}
           onCheckedChange={(checked) =>
             updateSettings({ boringSidebarMultilineRows: Boolean(checked) })
           }
-          aria-label={gt("Two-line folder rows")}
+          aria-label={gt`Two-line folder rows`}
         />
       }
     />
   );
 }
 
-function LinkedEnvironmentsRow() {
+function BroadcastModeRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("broadcast-mode")}
+      devicePreference
+      description={gt`Hide detected emails, IP addresses and API keys on screen. Some details may still be visible. Sent and copied text stays unchanged.`}
+      control={
+        <Switch
+          checked={settings.broadcastMode}
+          onCheckedChange={(broadcastMode) => updateSettings({ broadcastMode })}
+          aria-label={searchableSetting("broadcast-mode").title}
+        />
+      }
+    />
+  );
+}
+
+function KeepRunningInTrayRow() {
+  const searchableSetting = useSearchableSetting();
+  const { mode, setMode, requesting, permissionMessage } = useNotificationMode();
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  return (
+    <SettingsRow
+      {...searchableSetting("keep-running-in-tray")}
+      devicePreference
+      description={
+        navigator.platform.toLowerCase().includes("linux")
+          ? gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon. If your desktop has no system tray, closing the window quits T3 Code.`
+          : gt`Closing the window keeps T3 Code running in the system tray, so agents and remote connections keep working. Open or quit it from the tray icon.`
+      }
+      status={permissionMessage}
+      control={
+        <>
+          {settings.keepRunningInTray && !hasDesktopNotifications(mode) ? (
+            <Button
+              size="xs"
+              variant="secondary"
+              disabled={requesting}
+              onClick={() =>
+                void setMode(
+                  hasNotificationSound(mode) ? "notifications-and-sound" : "notifications",
+                )
+              }
+            >
+              <T>Turn on notifications</T>
+            </Button>
+          ) : null}
+          <Switch
+            checked={settings.keepRunningInTray}
+            onCheckedChange={(checked) => updateSettings({ keepRunningInTray: Boolean(checked) })}
+            aria-label={gt`Keep running in tray`}
+          />
+        </>
+      }
+    />
+  );
+}
+
+function ThreadPopoutWindowsRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-popout-windows")}
+      devicePreference
+      description={gt`Open a thread in its own window, from its title or right-click menu.`}
+      control={
+        <Switch
+          checked={settings.threadPopoutWindowsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ threadPopoutWindowsEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Thread pop-out windows`}
+        />
+      }
+    />
+  );
+}
+
+function FoldBackgroundUpdatesRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("fold-background-updates")}
+      devicePreference
+      description={gt`Fold short subagent and pull request updates once a newer reply replaces them. Expand the work duration to see them again.`}
+      control={
+        <Switch
+          checked={settings.foldBackgroundUpdates}
+          onCheckedChange={(checked) => updateSettings({ foldBackgroundUpdates: Boolean(checked) })}
+          aria-label={gt`Fold background updates`}
+        />
+      }
+    />
+  );
+}
+
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
+function LinkedEnvironmentsRow() {
+=======
+/** Signed out of T3 Connect, the row offers to sign in instead of its switch. */
+function GuestLinksRowWithSignIn() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const { isSignedIn } = useAuth();
+  const { openAuthPrompt } = useT3ConnectAuthPrompt();
+  // `isSignedIn` is undefined until Clerk loads.
+  if (isSignedIn !== false) return <GuestLinksRow />;
+  return (
+    <SettingsRow
+      {...searchableSetting("guest-links")}
+      description={gt`Share a thread with a guest who watches it live in a browser and sends messages you approve. Sign in to T3 Connect to use guest links.`}
+      control={
+        <Button size="sm" variant="outline" onClick={openAuthPrompt}>
+          <T>Sign in</T>
+        </Button>
+      }
+    />
+  );
+}
+
+function GuestLinksRow() {
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
   return (
     <SettingsRow
       serverScoped
@@ -118,16 +360,50 @@ function LinkedEnvironmentsRow() {
             Connections
           </Link>
           . While off, nothing new starts over a link; running tasks finish.
+=======
+  const messages = useMessages();
+  const scope = useOptionalSettingsScope();
+  const primaryPolicy = usePrimaryManagedPolicy();
+  // Guests arrive through T3 Connect, so a policy that turns Connect off turns this off too.
+  const connectDenial = firstManagedDenial(
+    scope
+      ? scope.connectedEnvironments.map((environment) => environment.serverConfig?.managedPolicy)
+      : [primaryPolicy],
+    (policy) => managedCapabilityDenial(policy, "connect", messages),
+  );
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("guest-links")}
+      settingKeys={["guestSharingEnabled"]}
+      // Turning guest links off still works without T3 Connect.
+      managed={settings.guestSharingEnabled ? undefined : connectDenial}
+      description={
+        <T>
+          Share a thread with a guest who watches it live in a browser and sends messages you
+          approve. Needs T3 Connect: sign in and link this machine in{" "}
+          <Link to="/settings/access" className="underline underline-offset-2">
+            Sharing & access
+          </Link>
+          . Turning it off stops every guest link.
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
         </T>
       }
       control={
         <ScopedSwitch
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
           settingKeys={["linkedEnvironmentsEnabled"]}
           checked={settings.linkedEnvironmentsEnabled}
           onCheckedChange={(checked) =>
             updateSettings({ linkedEnvironmentsEnabled: Boolean(checked) })
           }
           aria-label={gt("Linked environments")}
+=======
+          settingKeys={["guestSharingEnabled"]}
+          checked={settings.guestSharingEnabled}
+          onCheckedChange={(checked) => updateSettings({ guestSharingEnabled: Boolean(checked) })}
+          aria-label={gt`Guest links`}
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
         />
       }
     />
@@ -144,15 +420,19 @@ function WorkflowsRow() {
       serverScoped
       {...searchableSetting("workflows-beta")}
       settingKeys={["workflowsEnabled"]}
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
       description={gt(
         "Run multi-step workflows from files in the workflows folder of this server's VibeCodinger home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.",
       )}
+=======
+      description={gt`Run multi-step workflows from files in the workflows folder of this server's T3 home. Open them from the command palette. While off, nothing in that folder runs; runs wait until it is on again.`}
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
       control={
         <ScopedSwitch
           settingKeys={["workflowsEnabled"]}
           checked={settings.workflowsEnabled}
           onCheckedChange={(checked) => updateSettings({ workflowsEnabled: Boolean(checked) })}
-          aria-label={gt("Workflows")}
+          aria-label={gt`Workflows`}
         />
       }
     />
@@ -161,7 +441,7 @@ function WorkflowsRow() {
 
 const NO_GROUPING: Intl.NumberFormatOptions = { useGrouping: false };
 
-export function WorkflowSkippedRunsRow() {
+function WorkflowSkippedRunsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -174,13 +454,11 @@ export function WorkflowSkippedRunsRow() {
       serverScoped
       {...searchableSetting("workflow-skipped-runs")}
       settingKeys={["workflowSkippedRunsKept"]}
-      description={gt(
-        "How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.",
-      )}
+      description={gt`How many skipped runs each workflow keeps in its history. Older skipped runs are deleted; runs that did something are always kept.`}
       resetAction={
         mixed || kept !== DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT ? (
           <SettingResetButton
-            ariaLabel={gt("Reset skipped runs kept to default")}
+            ariaLabel={gt`Reset skipped runs kept to default`}
             onClick={() =>
               updateSettings({ workflowSkippedRunsKept: DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT })
             }
@@ -202,8 +480,8 @@ export function WorkflowSkippedRunsRow() {
           >
             <NumberFieldGroup>
               <NumberFieldInput
-                aria-label={gt("Skipped runs kept")}
-                placeholder={mixed ? gt("Mixed") : undefined}
+                aria-label={gt`Skipped runs kept`}
+                placeholder={mixed ? gt`Mixed` : undefined}
                 onKeyDown={commitNumberFieldOnEnter}
               />
             </NumberFieldGroup>
@@ -214,33 +492,33 @@ export function WorkflowSkippedRunsRow() {
   );
 }
 
-function PromptSuggestionsRow() {
+function BackgroundCompactionRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  const m = useMessages();
   return (
     <SettingsRow
       serverScoped
-      {...searchableSetting("prompt-suggestions-beta")}
-      settingKeys={["promptSuggestionsEnabled"]}
-      description={gt(
-        "Show a predicted next message in the empty composer after a Claude or Codex turn. Tab uses it. Each is an extra cached request on your plan. Needs Codex 0.165+. Claude threads update on restart.",
-      )}
+      {...searchableSetting("background-compaction-beta")}
+      settingKeys={["backgroundCompactionEnabled"]}
+      description={m(backgroundCompactionDescription)}
       control={
         <ScopedSwitch
-          settingKeys={["promptSuggestionsEnabled"]}
-          checked={settings.promptSuggestionsEnabled}
+          settingKeys={["backgroundCompactionEnabled"]}
+          checked={settings.backgroundCompactionEnabled}
           onCheckedChange={(checked) =>
-            updateSettings({ promptSuggestionsEnabled: Boolean(checked) })
+            updateSettings({ backgroundCompactionEnabled: Boolean(checked) })
           }
-          aria-label={gt("Suggest next prompt")}
+          aria-label={gt`Background compaction`}
         />
       }
     />
   );
 }
 
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 function SimlockHostsRow() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
@@ -284,6 +562,9 @@ function SimlockHostsRow() {
 }
 
 /** Shows only when every machine in scope is a Mac, since only macOS servers honor it. */
+=======
+/** Shows only when every machine in scope honors it; older Windows and Linux servers do not. */
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
 function FastWorktreeCheckoutRow() {
   const searchableSetting = useSearchableSetting();
   const { scope, connectedEnvironments } = useSettingsScope();
@@ -305,21 +586,26 @@ function FastWorktreeCheckoutRow() {
       serverScoped
       {...searchableSetting("worktree-fast-checkout")}
       settingKeys={["fastWorktreeCheckout"]}
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
       description={gt(
         "On a Mac, clone new worktrees from a checkout cached in the VibeCodinger home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
       )}
+=======
+      description={gt`On Windows and Linux, prepares a new thread’s worktree while you type. If you don’t send, it’s deleted after five minutes. On a Mac, clones new worktrees from a cached checkout, which is deleted when you turn this off.`}
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
       control={
         <ScopedSwitch
           settingKeys={["fastWorktreeCheckout"]}
           checked={settings.fastWorktreeCheckout}
           onCheckedChange={(checked) => updateSettings({ fastWorktreeCheckout: Boolean(checked) })}
-          aria-label={gt("Fast worktree checkout")}
+          aria-label={gt`Fast worktree checkout`}
         />
       }
     />
   );
 }
 
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 /** Shows only when every machine in scope honors it; older servers drop the setting. */
 const AGENT_FEEDBACK_MODES = AgentFeedbackMode.literals;
 const AGENT_FEEDBACK_MODE_LABELS: Record<AgentFeedbackMode, string> = {
@@ -338,54 +624,37 @@ const AGENT_FEEDBACK_MODE_DESCRIPTIONS: Record<AgentFeedbackMode, string> = {
 };
 
 function AgentFeedbackRow() {
+=======
+function DeleteOldToolCallsRow() {
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
   const searchableSetting = useSearchableSetting();
   const { scope, connectedEnvironments } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
-  const m = useMessages();
-  const mixed = useScopedSettingsMixed(["agentFeedback"]);
   if (
     scope.kind === "project" ||
     scope.kind === "checkout" ||
     connectedEnvironments.length === 0 ||
     connectedEnvironments.some(
-      (environment) => environment.serverConfig?.environment.capabilities.agentFeedback !== true,
+      (environment) =>
+        environment.serverConfig?.environment.capabilities.deleteOldToolCalls !== true,
     )
   )
     return null;
   return (
     <SettingsRow
       serverScoped
-      {...searchableSetting("agent-feedback")}
-      settingKeys={["agentFeedback"]}
-      description={
-        mixed
-          ? gt("The selected machines use different agent feedback modes.")
-          : m(AGENT_FEEDBACK_MODE_DESCRIPTIONS[settings.agentFeedback.mode])
-      }
+      {...searchableSetting("delete-old-tool-calls")}
+      settingKeys={["deleteOldToolCalls"]}
+      description={gt`Permanently delete tool calls and reasoning after a subagent is idle for 2 days or another thread for 30 days, and long tool input and output from before a compaction after 2 days. Messages and answers stay. Runs only when the database is over 1 GiB.`}
       control={
-        <Select
-          value={mixed ? null : settings.agentFeedback.mode}
-          onValueChange={(mode) => {
-            if (mode !== null) updateSettings({ agentFeedback: { mode } });
-          }}
-        >
-          <SelectTrigger size="sm" className="w-full sm:w-40" aria-label={gt("Agent feedback")}>
-            <SelectValue>
-              {(mode: AgentFeedbackMode | null) =>
-                mode === null ? gt("Mixed") : m(AGENT_FEEDBACK_MODE_LABELS[mode])
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            {AGENT_FEEDBACK_MODES.map((mode) => (
-              <SelectItem key={mode} hideIndicator value={mode}>
-                {m(AGENT_FEEDBACK_MODE_LABELS[mode])}
-              </SelectItem>
-            ))}
-          </SelectPopup>
-        </Select>
+        <ScopedSwitch
+          settingKeys={["deleteOldToolCalls"]}
+          checked={settings.deleteOldToolCalls}
+          onCheckedChange={(checked) => updateSettings({ deleteOldToolCalls: Boolean(checked) })}
+          aria-label={gt`Delete old tool calls`}
+        />
       }
     />
   );

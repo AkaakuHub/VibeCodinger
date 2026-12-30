@@ -25,7 +25,7 @@ test(
       const { host } = await server.ready;
       const second = makeState(SECOND_HOME);
       const issued = await runPromise(second.cli(["auth", "session", "issue", "--token-only"]));
-      // @effect-diagnostics-next-line globalFetch:off -- Seeds the real peer link from the scenario's Node fixture.
+      // oxlint-disable-next-line effecttsgo/global-fetch -- Seeds the real peer link from the scenario's Node fixture.
       const pairing = await fetch(`${host}/api/auth/pairing-token`, {
         method: "POST",
         headers: {
@@ -38,11 +38,15 @@ test(
       const { credential } = decodeCredential(await pairing.json());
       await runPromise(
         Effect.gen(function* () {
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
           const primary = yield* rpcClient(APP_DATA_HOME, origin);
           const remote = yield* rpcClient(SECOND_HOME, host);
           for (const client of [primary, remote]) {
             yield* client["server.updateSettings"]({ patch: { linkedEnvironmentsEnabled: true } });
           }
+=======
+          const primary = yield* rpcClient(T3_HOME, origin);
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
           yield* primary["peerLinks.link"]({
             url: host,
             pairingCode: credential,

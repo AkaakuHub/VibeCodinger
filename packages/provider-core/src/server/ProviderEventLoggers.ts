@@ -1,4 +1,4 @@
-import type { ThreadId } from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
 

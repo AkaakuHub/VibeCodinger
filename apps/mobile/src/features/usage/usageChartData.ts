@@ -1,4 +1,4 @@
-import type { UsageProviderKind } from "@vibecodinger/contracts";
+import type { UsageProviderKind } from "@vibecodinger/contracts/usage";
 import type { DailyTotals } from "@vibecodinger/shared/usageMerge";
 
 import { PROVIDER_ORDER } from "./usageProviders";

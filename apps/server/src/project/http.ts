@@ -1,9 +1,15 @@
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 import {
   AuthOrchestrationReadScope,
   AuthOrchestrationOperateScope,
   EnvironmentHttpApi,
   requiredScopesForProjectMutation,
 } from "@vibecodinger/contracts";
+=======
+import { AuthOrchestrationReadScope } from "@vibecodinger/contracts/auth";
+import { EnvironmentHttpApi } from "@vibecodinger/contracts/environmentHttp";
+import { requiredScopesForProjectMutation } from "@vibecodinger/contracts/settings";
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
 import * as Effect from "effect/Effect";
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder";
 
@@ -22,12 +28,13 @@ import { mutateProjectWithClone } from "./ProjectMutation.ts";
 const failProjectMutation = Effect.fn("environment.projects.failMutation")(function* (
   cause: ProjectService.ProjectServiceError | ServerRuntimeStartup.ServerRuntimeStartupError,
 ) {
-  if (
-    cause._tag === "ProjectNotFoundError" ||
-    cause._tag === "ProjectConflictError" ||
-    cause._tag === "ProjectNotEmptyError" ||
-    cause._tag === "ProjectInvalidError"
-  ) {
+  if (cause._tag === "ProjectNotEmptyError") {
+    return yield* failEnvironmentInvalidRequest("project_not_empty");
+  }
+  if (cause._tag === "ProjectInvalidError") {
+    return yield* failEnvironmentInvalidRequest("invalid_command", cause.detail);
+  }
+  if (cause._tag === "ProjectNotFoundError" || cause._tag === "ProjectConflictError") {
     return yield* failEnvironmentInvalidRequest("invalid_command");
   }
   return yield* failEnvironmentInternal("project_mutation_failed", cause);
@@ -46,7 +53,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "snapshot",
         Effect.fn("environment.projects.snapshot")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           yield* requireEnvironmentScope(AuthOrchestrationReadScope);
           return yield* projects.snapshot.pipe(
             Effect.catch((cause) => failEnvironmentInternal("project_snapshot_failed", cause)),
@@ -56,7 +63,7 @@ export const layer = HttpApiBuilder.group(
       .handle(
         "mutate",
         Effect.fn("environment.projects.mutate")(function* (args) {
-          yield* annotateEnvironmentRequest(args.endpoint.name);
+          yield* annotateEnvironmentRequest(args.endpoint.identifier);
           for (const scope of requiredScopesForProjectMutation(args.payload)) {
             yield* requireEnvironmentScope(scope);
           }

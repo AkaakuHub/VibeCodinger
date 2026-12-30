@@ -1,14 +1,12 @@
-import type {
-  ComposerContextClipboardFragment,
-  ScopedThreadRef,
-  ThreadPullRequestLink,
-} from "@vibecodinger/contracts";
+import type { ComposerContextClipboardFragment } from "@vibecodinger/contracts/composerContextClipboard";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { ThreadPullRequestLink } from "@vibecodinger/contracts/threadPullRequest";
 import { threadContextRecord } from "@vibecodinger/shared/composerContextReferences";
 import { hostedThreadLink } from "@vibecodinger/shared/threadLinks";
 
 import { resolveThreadCurrentPullRequestLink } from "./threadPullRequests.ts";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mSource, msg } from "gt-i18n";
+import type { M } from "gt-i18n";
 
 export interface ThreadReferenceCopyTarget {
   readonly kind: "pull-request" | "thread";
@@ -31,7 +29,7 @@ export function threadChipCopyTarget(
   threadRef: ScopedThreadRef,
   title: string,
   hostedAppUrl?: string,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mSource,
 ): ThreadReferenceCopyTarget {
   const record = threadContextRecord(threadRef, title);
   return {
@@ -55,7 +53,7 @@ export function resolveThreadReferenceCopyTarget(
     readonly linkedPullRequestUrl?: string | null;
     readonly hostedAppUrl?: string;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mSource,
 ): ThreadReferenceCopyTarget | null {
   if (input.openPanelPullRequestUrl === null) return null;
   const pullRequestUrl =

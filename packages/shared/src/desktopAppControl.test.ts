@@ -4,11 +4,17 @@ import { resolveDesktopAppControlAddress } from "./desktopAppControl.ts";
 
 describe("resolveDesktopAppControlAddress", () => {
   it.each([
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
     ["linux", "/tmp", "/tmp/vibecodinger-1000", 107],
     ["linux", "/var/tmp/custom", "/var/tmp/custom/vibecodinger-1000", 107],
     ["linux", `/tmp/${"x".repeat(120)}`, "/tmp/vibecodinger-1000", 107],
     ["darwin", `/tmp/${"é".repeat(30)}`, "/tmp/vibecodinger-1000", 103],
     ["darwin", `/tmp/${"x".repeat(50)}`, `/tmp/${"x".repeat(50)}/vibecodinger-1000`, 103],
+=======
+    ["linux", "/tmp", "/tmp/t3code-1000", 107],
+    ["linux", `/tmp/${"x".repeat(120)}`, "/tmp/t3code-1000", 107],
+    ["darwin", `/tmp/${"x".repeat(56)}`, `/tmp/${"x".repeat(56)}/t3code-1000`, 103],
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472
   ] as const)("keeps %s sockets short under %s", (platform, tempDir, directory, maxBytes) => {
     const first = resolveDesktopAppControlAddress({
       stateDir: `/home/user/${"long/".repeat(40)}userdata`,

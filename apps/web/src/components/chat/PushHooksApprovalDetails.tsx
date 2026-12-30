@@ -1,5 +1,5 @@
 import { pushHooksApprovalRows } from "@vibecodinger/client-runtime/state/thread-requests";
-import type { ProviderApprovalPushHooks } from "@vibecodinger/contracts";
+import type { ProviderApprovalPushHooks } from "@vibecodinger/contracts/providerPolicy";
 import { useMessages } from "gt-react";
 
 /** The branch and hooks a push hooks approval names, under its question. */

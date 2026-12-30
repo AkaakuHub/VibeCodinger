@@ -1,4 +1,4 @@
-import type { DesktopBridge } from "@vibecodinger/contracts";
+import type { DesktopBridge } from "@vibecodinger/contracts/ipc";
 
 const SNAP_SHOT_FOCUS_EVENT = "vibecodinger:focus-composer";
 

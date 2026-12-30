@@ -1,44 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
-import { sourceControlInstallHintText } from "@vibecodinger/client-runtime/contract-labels";
-import { isSourceControlProviderOffered } from "@vibecodinger/client-runtime/operations/projects";
 import { squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
-import {
-  readHostCredentialSettings,
-  sourceControlClients,
-  type SourceControlDefinition,
-  type SourceControlHostCredentials,
-} from "@vibecodinger/client-runtime/source-control-clients";
-import type {
-  EnvironmentId,
-  SettingsSecretValue,
-  SourceControlProviderDiscoveryItem,
-} from "@vibecodinger/contracts";
-import * as Option from "effect/Option";
-import * as Schema from "effect/Schema";
-import { useNavigation } from "@react-navigation/native";
-import { msg, useGT, useMessages } from "gt-react-native";
-import { useState } from "react";
-import { Platform, View } from "react-native";
-import { tryOpenExternalUrl } from "../../../lib/openExternalUrl";
+import { type M, msg } from "gt-react-native";
 
-import { AppText as Text } from "../../../components/ui/AppText";
-import { Button } from "../../../components/ui/Button";
-import { SecretTextInput } from "../../../components/ui/SecretTextInput";
-import { m, type MessageResolver } from "../../../i18n/messages";
-import { useEnvironmentQuery } from "../../../state/query";
-import { serverEnvironment } from "../../../state/server";
-import { sourceControlEnvironment } from "../../../state/sourceControl";
-import { useAtomCommand } from "../../../state/use-atom-command";
-import { ConnectionFormField } from "../../connection/ConnectionFormField";
-import { SourceControlIcon } from "../../projects/SourceControlIcon";
-import type { SettingsTarget } from "../settings-environment-filter";
-import { SettingsProviderRow } from "./SettingsProviderRow";
-import { SettingsSection } from "./SettingsSection";
-
-const saveFailure = (result: Parameters<typeof squashAtomCommandFailure>[0]) => {
+export const saveFailure = (result: Parameters<typeof squashAtomCommandFailure>[0], m: M) => {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error ? error.message : m(msg("The settings could not be saved."));
 };
+<<<<<<< 93ff8754f21bb1e2d638ec8ccc1f2c8fe3ce54b6
 
 const hasToken = (token: SettingsSecretValue | undefined) =>
   typeof token === "string" ? token.length > 0 : token !== undefined;
@@ -470,3 +437,5 @@ export function SourceControlHostFieldsForm(props: {
     </View>
   );
 }
+=======
+>>>>>>> 95849f8e75e776197dc760a16f614c43a1c45472

@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@vibecodinger/contracts";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import type { ChildThreadApproval } from "@vibecodinger/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
@@ -29,6 +30,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
         </T>
       </AppText>
       <PendingApprovalCard
+        environmentId={entry.thread.environmentId}
         canOperateThread={canRespond}
         approval={entry.approval}
         respondingApprovalId={responding ? entry.approval.requestId : null}
@@ -43,9 +45,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             const failure = squashAtomCommandFailure(result);
             setError(
-              failure instanceof Error
-                ? failure.message
-                : gt("Failed to submit approval decision."),
+              failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
             );
           }
           setResponding(false);
