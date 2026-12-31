@@ -25,7 +25,11 @@ test(
     await write("actual");
     const thread = await vc.thread({ project, title: "First commit", messages: ["first"] });
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
     await vc.open(thread);
+=======
+    await t3.open(thread, { threadDetailsItems: { gitActions: true } });
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
     await screen.getByRole("button", "Git action options").tap();
     await screen.getByRole("menuitem", "Commit").tap();
     const row = screen.getByRole("button", "Open new.txt in editor");

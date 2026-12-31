@@ -2,13 +2,9 @@ import {
   presentThreadShell,
   type EnvironmentThreadShell,
 } from "@vibecodinger/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@vibecodinger/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@vibecodinger/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 const DEFAULT_TIMESTAMP = "2026-01-01T00:00:00.000Z";

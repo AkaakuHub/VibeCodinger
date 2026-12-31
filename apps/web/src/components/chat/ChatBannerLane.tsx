@@ -1,10 +1,7 @@
-import type {
-  EnvironmentId,
-  OrchestrationV2ProviderFailureClass,
-  ProviderInstanceId,
-  ServerProvider,
-  ThreadId,
-} from "@vibecodinger/contracts";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2ProviderFailureClass } from "@vibecodinger/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 import type { Dispatch, SetStateAction } from "react";
 import {
   dismissProviderStatusBannerForSession,

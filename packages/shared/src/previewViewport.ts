@@ -1,9 +1,9 @@
-import type {
-  PreviewAutomationResizeInput,
-  PreviewViewportPresetId,
-  PreviewViewportSetting,
-} from "@vibecodinger/contracts";
-import { PREVIEW_VIEWPORT_PRESET_IDS } from "@vibecodinger/contracts";
+import {
+  type PreviewViewportPresetId,
+  type PreviewViewportSetting,
+  PREVIEW_VIEWPORT_PRESET_IDS,
+} from "@vibecodinger/contracts/preview";
+import type { PreviewAutomationResizeInput } from "@vibecodinger/contracts/previewAutomation";
 
 export interface PreviewViewportPreset {
   readonly id: PreviewViewportPresetId;

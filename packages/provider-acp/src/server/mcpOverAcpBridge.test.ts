@@ -1,11 +1,8 @@
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
-import * as Exit from "effect/Exit";
-import * as Scope from "effect/Scope";
-import * as TestClock from "effect/testing/TestClock";
 
-import { makeAcpMcpOverAcpBridge } from "./mcpOverAcpBridge.ts";
+import { makeAcpMcpOverAcpBridge, toAcpRequestError } from "./mcpOverAcpBridge.ts";
 
 describe("AcpMcpOverAcpBridge", () => {
   it.effect("forwards authenticated MCP requests and closes the negotiated session", () =>
@@ -21,9 +18,11 @@ describe("AcpMcpOverAcpBridge", () => {
         readonly body: unknown;
       }> = [];
       let deletes = 0;
+      let initializes = 0;
       const bridge = yield* makeAcpMcpOverAcpBridge({
         endpoint: "http://127.0.0.1:1/mcp",
         authorization: "Bearer bridge-test",
+        toolExposure: "deferred-proxy",
         allocateConnectionId: Effect.succeed("connection-1"),
         fetchImplementation: async (_url, init) => {
           const method = init?.method ?? "GET";
@@ -39,6 +38,7 @@ describe("AcpMcpOverAcpBridge", () => {
           if (body === null || typeof body !== "object") return new Response(null, { status: 202 });
           const request = body as { readonly id?: unknown; readonly method?: unknown };
           if (request.method === "initialize") {
+            initializes += 1;
             initializeStarted.resolve();
             await initializeResponse.promise;
           }
@@ -51,11 +51,18 @@ describe("AcpMcpOverAcpBridge", () => {
               id: request.id,
               result:
                 request.method === "initialize"
-                  ? { protocolVersion: "2025-06-18", capabilities: {}, serverInfo: {} }
+                  ? {
+                      protocolVersion: initializes === 1 ? "2025-06-18" : "2025-03-26",
+                      capabilities: {},
+                      serverInfo: {},
+                    }
                   : { tools: [] },
             }),
             {
-              headers: { "content-type": "application/json", "mcp-session-id": "session-42" },
+              headers: {
+                "content-type": "application/json",
+                "mcp-session-id": `session-${41 + initializes}`,
+              },
             },
           );
         },
@@ -82,6 +89,8 @@ describe("AcpMcpOverAcpBridge", () => {
         connectionId: connected.connectionId,
         method: "notifications/initialized",
       });
+      // Re-initializing on the same connection starts a new MCP session.
+      yield* bridge.message({ connectionId: connected.connectionId, method: "initialize" });
       // Calls during a close are refused; a rejected close restores the connection for a retry.
       const rejected = yield* bridge
         .disconnect({ connectionId: connected.connectionId })
@@ -99,8 +108,15 @@ describe("AcpMcpOverAcpBridge", () => {
       expect(requests[0]?.headers.get("authorization")).toBe("Bearer bridge-test");
       expect(requests[1]?.headers.get("mcp-session-id")).toBe("session-42");
       expect(requests[1]?.headers.get("mcp-protocol-version")).toBe("2025-06-18");
+      expect(requests[1]?.headers.get("t3-tool-exposure")).toBe("deferred-proxy");
+      const reinitialize = requests.filter(
+        (request) => (request.body as { method?: unknown } | null)?.method === "initialize",
+      )[1];
+      expect(reinitialize?.headers.has("mcp-session-id")).toBe(false);
+      expect(reinitialize?.headers.has("mcp-protocol-version")).toBe(false);
       expect(requests.at(-1)?.method).toBe("DELETE");
-      expect(requests.at(-1)?.headers.get("mcp-session-id")).toBe("session-42");
+      expect(requests.at(-1)?.headers.get("mcp-session-id")).toBe("session-43");
+      expect(requests.at(-1)?.headers.get("mcp-protocol-version")).toBe("2025-03-26");
     }),
   );
 
@@ -168,6 +184,7 @@ describe("AcpMcpOverAcpBridge", () => {
     }),
   );
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
   it.effect("closes all MCP sessions within one disconnect timeout during runtime cleanup", () =>
     Effect.gen(function* () {
       const deleteStarted = Promise.withResolvers<void>();
@@ -228,14 +245,50 @@ describe("AcpMcpOverAcpBridge", () => {
   );
 
   it.effect("rejects unknown servers, connections, and oversized messages", () =>
+=======
+  it.effect("preserves JSON-RPC error codes, messages, and data through ACP serialization", () =>
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
     Effect.gen(function* () {
       const bridge = yield* makeAcpMcpOverAcpBridge({
         endpoint: "http://127.0.0.1:1/mcp",
         authorization: "Bearer bridge-test",
         allocateConnectionId: Effect.succeed("connection-1"),
-        fetchImplementation: () => Promise.resolve(new Response(null, { status: 202 })),
+        fetchImplementation: async (_url, init) => {
+          const request = JSON.parse(String(init?.body)) as { id?: unknown; method?: string };
+          if (request.method === "unknown/method") {
+            return Response.json(
+              {
+                jsonrpc: "2.0",
+                id: request.id,
+                error: {
+                  code: -32601,
+                  message: "Method not found: unknown/method",
+                  data: { retry: false },
+                },
+              },
+              { status: 404 },
+            );
+          }
+          if (request.method === "bad/params") {
+            return Response.json(
+              {
+                jsonrpc: "2.0",
+                id: request.id,
+                error: {
+                  code: -32602,
+                  message: "Invalid params",
+                  data: { field: "name" },
+                },
+              },
+              { status: 200 },
+            );
+          }
+          return Response.json({ error: "invalid_mcp_credential" }, { status: 401 });
+        },
       });
+      const { connectionId } = yield* bridge.connect({ serverId: "t3-code" });
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
       expect(yield* bridge.connect({ serverId: "other" }).pipe(Effect.flip)).toMatchObject({
         _tag: "AcpMcpOverAcpError",
       });
@@ -250,8 +303,33 @@ describe("AcpMcpOverAcpBridge", () => {
           method: "tools/call",
           params: { payload: "x".repeat(8 * 1024 * 1024) },
         })
+=======
+      const rpcFailure = yield* bridge
+        .message({ connectionId, method: "unknown/method" })
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
         .pipe(Effect.flip);
-      expect(failure.message).toContain("exceeds 8 MiB");
+      expect(toAcpRequestError(rpcFailure).toProtocolError()).toEqual({
+        code: -32601,
+        message: "Method not found: unknown/method",
+        data: { retry: false },
+      });
+
+      const okRpcFailure = yield* bridge
+        .message({ connectionId, method: "bad/params" })
+        .pipe(Effect.flip);
+      expect(toAcpRequestError(okRpcFailure).toProtocolError()).toEqual({
+        code: -32602,
+        message: "Invalid params",
+        data: { field: "name" },
+      });
+
+      const httpFailure = yield* bridge
+        .message({ connectionId, method: "tools/list" })
+        .pipe(Effect.flip);
+      expect(toAcpRequestError(httpFailure).toProtocolError()).toEqual({
+        code: -32603,
+        message: "T3 Code MCP endpoint responded with HTTP 401.",
+      });
     }),
   );
 });

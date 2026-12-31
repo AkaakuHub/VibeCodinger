@@ -1,4 +1,6 @@
+import type { ThemeDefinition } from "@vibecodinger/shared/themePalettes";
 import {
+  flattenThemeColor,
   getMobileThemeColors,
   getMobileThemeVariables,
   themeColorToNativeColor,
@@ -97,19 +99,34 @@ function getPierreTerminalTheme(scheme: TerminalAppearanceScheme): TerminalTheme
 export function getMobileTerminalTheme(
   themeId: MobileThemeId,
   scheme: TerminalAppearanceScheme,
+  customThemes?: ReadonlyArray<ThemeDefinition>,
 ): TerminalTheme {
   const base = getPierreTerminalTheme(scheme);
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
   const paletteId = themeId === "material-you" ? "vibe-codinger" : themeId;
   const palette = getMobileThemeColors(paletteId, scheme);
   const colors = getMobileThemeVariables(paletteId, scheme);
   const background = themeColorToNativeColor(palette.terminalBackground);
+=======
+  const paletteId = themeId === "material-you" ? "t3-code" : themeId;
+  const palette = getMobileThemeColors(paletteId, scheme, customThemes);
+  const colors = getMobileThemeVariables(paletteId, scheme, customThemes);
+  // The native terminals only read opaque hex, and an added theme can have translucent colors.
+  const background = flattenThemeColor(
+    themeColorToNativeColor(palette.terminalBackground),
+    themeColorToNativeColor(palette.canvas),
+  );
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
   return {
     ...base,
     background,
-    foreground: themeColorToNativeColor(palette.terminalForeground),
+    foreground: flattenThemeColor(themeColorToNativeColor(palette.terminalForeground), background),
     mutedForeground: colors["--color-foreground-muted"],
     border: colors["--color-border"],
-    cursorForeground: themeColorToNativeColor(palette.terminalCursor),
+    cursorForeground: flattenThemeColor(
+      themeColorToNativeColor(palette.terminalCursor),
+      background,
+    ),
     cursorBackground: background,
   };
 }

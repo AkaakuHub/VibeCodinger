@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-import { DEFAULT_TERMINAL_ID, ThreadId } from "@vibecodinger/contracts";
+import { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import { DEFAULT_TERMINAL_ID } from "@vibecodinger/contracts/terminal";
 import { expect } from "e2e";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

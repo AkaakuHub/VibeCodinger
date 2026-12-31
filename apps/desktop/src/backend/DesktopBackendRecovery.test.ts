@@ -1,7 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - Drive actual subprocesses and their file permissions.
+// oxlint-disable effecttsgo/node-builtin-import -- Drive actual subprocesses and their file permissions.
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
-import * as NodeFS from "node:fs";
 import * as NodeEvents from "node:events";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
@@ -12,6 +10,7 @@ import * as NodeProcess from "node:process";
 import { assert, describe, expect, it } from "@effect/vitest";
 
 import { make } from "./DesktopBackendRecovery.ts";
+import { recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
 import { loadMacProcessAuditToken } from "./MacProcessAuditToken.ts";
 
@@ -22,6 +21,7 @@ const loadNative = () =>
 
 const childCode = `
   import { createServer } from "node:net";
+  process.send("up");
   process.once("message", () => {
     const listener = createServer();
     listener.listen(0, "127.0.0.1", () => process.send(listener.address().port));
@@ -46,7 +46,9 @@ const launcherCode = `
     stdio: ["ignore", "ignore", "inherit", "ipc"],
     detached: true,
   });
-  await once(backend, "spawn");
+  // Vite+ file tracking runs children through its loader, which shows as the
+  // executable for a moment after "spawn"; the backend's first message comes from node.
+  await once(backend, "message");
   const record = await recovery.track(backend.pid);
   if (!record) throw new Error("Backend fixture was not recorded");
   const listening = once(backend, "message");
@@ -103,6 +105,7 @@ async function checkPortIsFree(port: number) {
 describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "linux")(
   "desktop backend recovery",
   () => {
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
     it.runIf(NodeProcess.platform === "darwin")(
       "cleans up a truncated record only after the writer releases it",
       async () => {
@@ -152,6 +155,22 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
         assert.deepEqual(errors, []);
       },
     );
+=======
+    it("skips the recovery worker only for a missing or empty owner-only directory", async () => {
+      await using appData = await NodeFSP.mkdtempDisposable(
+        NodePath.join(NodeOS.tmpdir(), "t3-backend-records-"),
+      );
+      const records = recoveryDirectory(appData.path);
+      assert.isTrue(await records.hasNoPendingRecords());
+      await NodeFSP.mkdir(records.path, { mode: 0o700 });
+      assert.isTrue(await records.hasNoPendingRecords());
+      await NodeFSP.chmod(records.path, 0o755);
+      assert.isFalse(await records.hasNoPendingRecords());
+      await NodeFSP.chmod(records.path, 0o700);
+      await NodeFSP.writeFile(NodePath.join(records.path, "pending.partial"), "");
+      assert.isFalse(await records.hasNoPendingRecords());
+    });
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 
     it("releases a frozen orphan's port and leaves a backend with a live launcher running", async () => {
       await using cleanup = new AsyncDisposableStack();
@@ -210,6 +229,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
       await checkPortIsFree(orphan.port);
       assert.equal(native.read(live.pid), live.token);
     });
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 
     it.runIf(NodeProcess.platform === "linux")(
       "recovers an AppImage orphan after a relaunch mounts the app at a new path",
@@ -257,5 +277,7 @@ describe.runIf(NodeProcess.platform === "darwin" || NodeProcess.platform === "li
         assert.isUndefined(native.read(orphan.pid));
       },
     );
+=======
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
   },
 );

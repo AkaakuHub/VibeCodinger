@@ -2,14 +2,14 @@ import * as MacPermissions from "./permissions/MacPermissions.ts";
 import { handleStdioError } from "./app/stdioErrors.ts";
 
 for (const stream of [process.stdout, process.stderr]) {
-  stream.on("error", handleStdioError);
+  stream.on("error", (error) => handleStdioError(error, stream.fd));
 }
 
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-// @effect-diagnostics-next-line nodeBuiltinImport:off - Version output must flush before Electron exits, without acquiring the runtime.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Version output must flush before Electron exits, without acquiring the runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -21,11 +21,13 @@ import * as Electron from "electron";
 
 import * as NetService from "@vibecodinger/shared/Net";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
+import { WindowsPathRegistry, makeWindowsPathReader } from "@vibecodinger/shared/shell";
 
 import * as DesktopIpc from "./ipc/DesktopIpc.ts";
 import * as ElectronApp from "./electron/ElectronApp.ts";
 import * as ElectronDialog from "./electron/ElectronDialog.ts";
 import * as ElectronMenu from "./electron/ElectronMenu.ts";
+import * as ElectronNotification from "./electron/ElectronNotification.ts";
 import * as ElectronPowerMonitor from "./electron/ElectronPowerMonitor.ts";
 import * as ElectronProtocol from "./electron/ElectronProtocol.ts";
 import * as ElectronSafeStorage from "./electron/ElectronSafeStorage.ts";
@@ -36,13 +38,22 @@ import * as ElectronWindow from "./electron/ElectronWindow.ts";
 import * as DesktopApp from "./app/DesktopApp.ts";
 import * as DesktopAppActivation from "./app/DesktopAppActivation.ts";
 import * as DesktopWebLinks from "./app/DesktopWebLinks.ts";
+import * as DesktopThreadNotifications from "./app/DesktopThreadNotifications.ts";
 import * as DesktopAppIdentity from "./app/DesktopAppIdentity.ts";
 import * as DesktopConnectionCatalogStore from "./app/DesktopConnectionCatalogStore.ts";
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import * as DesktopLaunchLinks from "./app/DesktopLaunchLinks.ts";
+=======
+import * as DesktopClerk from "./app/DesktopClerk.ts";
+import * as DesktopCustomFrontend from "./app/DesktopCustomFrontend.ts";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as DesktopCliCommand from "./app/DesktopCliCommand.ts";
 import * as DesktopApplicationMenu from "./window/DesktopApplicationMenu.ts";
 import * as DesktopAssets from "./app/DesktopAssets.ts";
+import * as DesktopClockFormat from "./app/DesktopClockFormat.ts";
+import * as DesktopNetworkCost from "./app/DesktopNetworkCost.ts";
 import * as DesktopPrimaryPaste from "./app/DesktopPrimaryPaste.ts";
+import * as DesktopAlwaysOn from "./backend/DesktopAlwaysOn.ts";
 import * as DesktopBackendConfiguration from "./backend/DesktopBackendConfiguration.ts";
 import * as DesktopBackendPool from "./backend/DesktopBackendPool.ts";
 import * as DesktopLocalEnvironmentAuth from "./backend/DesktopLocalEnvironmentAuth.ts";
@@ -64,6 +75,11 @@ import * as DesktopShellEnvironment from "./shell/DesktopShellEnvironment.ts";
 import * as DesktopSshEnvironment from "./ssh/DesktopSshEnvironment.ts";
 import * as DesktopSshPasswordPrompts from "./ssh/DesktopSshPasswordPrompts.ts";
 import * as DesktopState from "./app/DesktopState.ts";
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
+=======
+import * as DesktopLegacyLocalStorage from "./app/DesktopLegacyLocalStorage.ts";
+import * as DesktopLowPowerMode from "./telemetry/DesktopLowPowerMode.ts";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as DesktopTelemetryPublisher from "./telemetry/DesktopTelemetryPublisher.ts";
 import * as DesktopRendererHistory from "./telemetry/DesktopRendererHistory.ts";
 import * as DesktopUpdatePolicy from "./updates/DesktopUpdatePolicy.ts";
@@ -76,6 +92,7 @@ import * as DesktopBrowserHost from "./preview/DesktopBrowserHost.ts";
 import * as LoopbackTunnel from "./preview/LoopbackTunnel.ts";
 import * as PreviewManager from "./preview/Manager.ts";
 import * as PreviewPasskeys from "./preview/Passkeys.ts";
+import * as DesktopTray from "./window/DesktopTray.ts";
 import * as DesktopWindow from "./window/DesktopWindow.ts";
 import * as DesktopWslBackend from "./wsl/DesktopWslBackend.ts";
 import * as DesktopWslEnvironment from "./wsl/DesktopWslEnvironment.ts";
@@ -133,6 +150,7 @@ const layerElectron = Layer.mergeAll(
   ElectronApp.layer,
   ElectronDialog.layer,
   ElectronMenu.layer,
+  ElectronNotification.layer,
   ElectronPowerMonitor.layer,
   ElectronProtocol.layer,
   ElectronSafeStorage.layer,
@@ -153,6 +171,7 @@ const layerDesktopFoundation = Layer.mergeAll(
   DesktopConnectionCatalogStore.layer.pipe(Layer.provideMerge(DesktopSavedEnvironments.layer)),
   DesktopAssets.layer,
   DesktopPrimaryPaste.layer,
+  DesktopClockFormat.layer,
   DesktopObservability.layer,
   DesktopRendererHistory.layer,
   AppleSpeech.layer,
@@ -190,13 +209,40 @@ const layerDesktopAppActivation = DesktopAppActivation.layer.pipe(
   Layer.provide(layerDesktopWindow),
 );
 
+const layerDesktopTray = DesktopTray.layer.pipe(
+  Layer.provideMerge(layerDesktopWindow),
+  Layer.provideMerge(layerDesktopFoundation),
+);
+
+const layerDesktopShellEnvironment = DesktopShellEnvironment.layer.pipe(
+  Layer.provide(
+    Layer.succeed(
+      WindowsPathRegistry,
+      makeWindowsPathReader(() => import("koffi")),
+    ),
+  ),
+);
+
+const layerDesktopWslEnvironment = DesktopWslEnvironment.layer.pipe(
+  Layer.provide(
+    Layer.succeed(
+      DesktopWslEnvironment.WslServiceRegistry,
+      DesktopWslEnvironment.makeWslServiceRegistryReader(() => import("koffi")),
+    ),
+  ),
+);
+
 const layerDesktopBackend = DesktopBackendPool.layer.pipe(
+  // The same layer as the application's, so both share one quit state.
+  Layer.provide(DesktopLifecycle.layer),
   Layer.provideMerge(DesktopAppIdentity.layer),
   Layer.provideMerge(DesktopBackendConfiguration.layer),
-  Layer.provideMerge(DesktopWslEnvironment.layer),
+  Layer.provideMerge(layerDesktopWslEnvironment),
   Layer.provideMerge(DesktopWslServerTree.layer),
-  Layer.provideMerge(DesktopTelemetryPublisher.layer),
-  Layer.provideMerge(DesktopShellEnvironment.layer),
+  Layer.provideMerge(
+    DesktopTelemetryPublisher.layer.pipe(Layer.provide(DesktopLowPowerMode.layer)),
+  ),
+  Layer.provideMerge(layerDesktopShellEnvironment),
   Layer.provideMerge(layerDesktopWindow),
 );
 
@@ -212,14 +258,26 @@ const layerDesktopApplication = Layer.mergeAll(
   DesktopLifecycle.layer,
   layerDesktopAppActivation,
   DesktopWebLinks.layer,
+  DesktopThreadNotifications.layer,
   DesktopApplicationMenu.layer,
   DesktopLinuxUrlHandler.layer,
-  DesktopCliCommand.layer,
+  DesktopCliCommand.layer.pipe(
+    Layer.provide(
+      Layer.succeed(
+        DesktopCliCommand.WindowsUserPathStore,
+        DesktopCliCommand.makeWindowsUserPathStore(() => import("koffi")),
+      ),
+    ),
+  ),
 ).pipe(
+  Layer.provideMerge(DesktopCustomFrontend.layer),
   Layer.provideMerge(layerDesktopSnapShot),
+  Layer.provideMerge(layerDesktopTray),
   Layer.provideMerge(
     DesktopUpdates.layer.pipe(
       Layer.provide(DesktopUpdatePolicy.layer),
+      Layer.provide(DesktopNetworkCost.layer),
+      Layer.provide(DesktopAlwaysOn.layer),
       // The same layer as the foundation's, so the policy is still read once.
       Layer.provide(DesktopManagedPolicy.layer),
     ),
@@ -246,10 +304,19 @@ const layerDesktopApplicationRuntime = layerDesktopApplication.pipe(
   Layer.provideMerge(layerElectron),
 );
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 const layerDesktopRuntime = layerDesktopLaunchLinks.pipe(
   Layer.flatMap((launchLinksContext) =>
     layerDesktopApplicationRuntime.pipe(
       Layer.provideMerge(Layer.succeedContext(launchLinksContext)),
+=======
+// Pre-ready setup and Clerk must not yield before Clerk registers its scheme.
+const layerDesktopRuntime = layerDesktopClerk.pipe(
+  Layer.flatMap((clerkContext) =>
+    layerDesktopApplicationRuntime.pipe(
+      Layer.provideMerge(Layer.succeedContext(clerkContext)),
+      Layer.provide(DesktopPreReadyPlatform.layerWaylandOutputWatch),
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
     ),
   ),
   Layer.provideMerge(DesktopPreReadyPlatform.layer),

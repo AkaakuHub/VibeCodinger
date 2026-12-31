@@ -1,12 +1,12 @@
+import { TextGenerationError } from "@vibecodinger/contracts/git";
 import {
   DEFAULT_TEXT_GENERATION_REASONING_EFFORT,
   MUSE_DEFAULT_MODEL,
-  type ModelSelection,
-  type ServerProviderModel,
-  TextGenerationError,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/model";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { ServerProviderModel } from "@vibecodinger/contracts/server";
 import type { MuseSettings } from "../settings.ts";
-import { sanitizeBranchFragment, sanitizeFeatureBranchName } from "@vibecodinger/shared/git";
+import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@vibecodinger/shared/git";
 import { getModelSelectionStringOptionValue } from "@vibecodinger/shared/model";
 import { extractJsonObject } from "@vibecodinger/shared/schemaJson";
 import * as Effect from "effect/Effect";
@@ -26,6 +26,7 @@ import type { ProviderTextGeneration } from "@vibecodinger/provider-core/server/
 import {
   generatedThreadTitle,
   investigationUnsupported,
+  timeoutResponse,
   TranscriptionPostProcessingOutput,
 } from "@vibecodinger/provider-core/server/textGenerationOperations";
 import {
@@ -370,8 +371,10 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
       operation: "generateBranchName",
       ...buildBranchNamePrompt(input),
       modelSelection: input.modelSelection,
-    });
-    return { branch: sanitizeBranchFragment(generated.branch) };
+    }).pipe(
+      timeoutResponse({ operation: "generateBranchName", responseTimeout: input.responseTimeout }),
+    );
+    return { branch: formatGeneratedBranchName(generated.branch) };
   });
   const generateThreadTitle: ProviderTextGeneration["generateThreadTitle"] = Effect.fn(
     "MuseTextGeneration.generateThreadTitle",
@@ -381,7 +384,10 @@ export const makeMuseTextGeneration = Effect.fn("makeMuseTextGeneration")(functi
       ...buildThreadTitlePrompt(input),
       modelSelection: input.modelSelection,
     });
-    return { title: yield* generatedThreadTitle(generated.title) };
+    return {
+      title: yield* generatedThreadTitle(generated.title),
+      ...("declined" in generated && generated.declined ? { declined: true } : {}),
+    };
   });
   const generateTranscriptionPostProcessing: ProviderTextGeneration["generateTranscriptionPostProcessing"] =
     Effect.fn("MuseTextGeneration.generateTranscriptionPostProcessing")(function* (input) {

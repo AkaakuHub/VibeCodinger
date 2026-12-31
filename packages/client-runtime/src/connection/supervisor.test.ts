@@ -1,3 +1,4 @@
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   AuthStandardClientScopes,
   EnvironmentId,
@@ -6,700 +7,71 @@ import {
 } from "@vibecodinger/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
+=======
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import { expect, it } from "@effect/vitest";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Logger from "effect/Logger";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
-import * as Random from "effect/Random";
-import * as Ref from "effect/Ref";
-import * as References from "effect/References";
-import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
 
-import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
-import * as ConnectionCredentialStore from "./credentialStore.ts";
-import * as TokenStore from "../authorization/tokenStore.ts";
-import * as ClientCapabilities from "../platform/capabilities.ts";
-import * as ManagedRelay from "../relay/managedRelay.ts";
-import * as RpcHttp from "../rpc/http.ts";
 import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
-import { fetchEnvironmentSessionState } from "../state/session.ts";
-import type { ConnectionCatalogEntry, ConnectionRoute } from "./catalog.ts";
+import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
 import * as Connectivity from "./connectivity.ts";
 import * as ConnectionDriver from "./driver.ts";
-import { BearerConnectionProfile } from "./catalog.ts";
-import {
-  BearerConnectionTarget,
-  ConnectionBlockedError,
-  ConnectionTransientError,
-  PrimaryConnectionTarget,
-  RelayConnectionTarget,
-  SshConnectionTarget,
-  type ConnectionAttemptError,
-  type ConnectionTarget,
-  type NetworkStatus,
-  type PreparedConnection,
-  type SupervisorConnectionState,
-} from "./model.ts";
-import * as RpcSession from "../rpc/session.ts";
-import { presentConnectionState } from "./presentation.ts";
+import { BearerConnectionTarget, RelayConnectionTarget } from "./model.ts";
+import { connectionRouteId } from "./routes.ts";
 import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
-import { connectionRouteId, entryWithRoutes, isLearned, mergeLearnedRoutes } from "./routes.ts";
 
-const TARGET = new PrimaryConnectionTarget({
-  environmentId: EnvironmentId.make("environment-1"),
-  label: "Test environment",
-  httpBaseUrl: "https://environment.example.test",
-  wsBaseUrl: "wss://environment.example.test",
+const environmentId = EnvironmentId.make("environment-1");
+const RELAY = new RelayConnectionTarget({ environmentId, label: "Host" });
+const LEARNED = new BearerConnectionTarget({
+  environmentId,
+  label: "Host",
+  connectionId: "learned:environment-1:https://old.example.test",
 });
-
-const RELAY_TARGET = new RelayConnectionTarget({
-  environmentId: TARGET.environmentId,
-  label: TARGET.label,
-});
-
-const TARGET_ENTRY: ConnectionCatalogEntry = {
-  target: TARGET,
-  profile: Option.none(),
-  enabled: true,
-};
-
 const RELAY_ENTRY: ConnectionCatalogEntry = {
-  target: RELAY_TARGET,
+  target: RELAY,
   profile: Option.none(),
   enabled: true,
 };
-
-const PREPARED_CONNECTION: PreparedConnection = {
-  environmentId: TARGET.environmentId,
-  label: TARGET.label,
-  httpBaseUrl: TARGET.httpBaseUrl,
-  socketUrl: "wss://environment.example.test/ws",
-  httpAuthorization: null,
-  target: TARGET,
-};
-
-const TEST_RPC_CLIENT = {} as WsRpcProtocolClient;
-
-const LAN_TARGET = new BearerConnectionTarget({
-  environmentId: TARGET.environmentId,
-  label: TARGET.label,
-  connectionId: "bearer:lan",
-});
-const LAN_ROUTE = {
-  target: LAN_TARGET,
+const LEARNED_THEN_RELAY_ENTRY: ConnectionCatalogEntry = {
+  target: LEARNED,
   profile: Option.some(
     new BearerConnectionProfile({
-      connectionId: LAN_TARGET.connectionId,
-      environmentId: TARGET.environmentId,
-      label: TARGET.label,
-      httpBaseUrl: "http://192.168.1.10:3773/",
-      wsBaseUrl: "ws://192.168.1.10:3773/",
+      connectionId: LEARNED.connectionId,
+      environmentId,
+      label: "Host",
+      httpBaseUrl: "https://old.example.test/",
+      wsBaseUrl: "wss://old.example.test/",
+      learned: true,
+      authorization: "t3-connect",
     }),
   ),
-} satisfies ConnectionRoute;
-const LAN_THEN_RELAY_ENTRY: ConnectionCatalogEntry = {
-  target: LAN_ROUTE.target,
-  profile: LAN_ROUTE.profile,
-  alternateRoutes: [{ target: RELAY_TARGET, profile: Option.none() }],
+  alternateRoutes: [{ target: RELAY, profile: Option.none() }],
   enabled: true,
 };
 
-const SSH_ENTRY: ConnectionCatalogEntry = {
-  target: new SshConnectionTarget({
-    environmentId: TARGET.environmentId,
-    label: TARGET.label,
-    connectionId: "ssh-connection",
-  }),
-  profile: Option.none(),
-  enabled: true,
-};
+it.effect("a resume does not adopt a route withdrawn while its replacement connected", () =>
+  Effect.gen(function* () {
+    const wakeups = yield* Queue.unbounded<ConnectionWakeups.ConnectionWakeup>();
+    const probed = yield* Deferred.make<void>();
+    const replacementDialing = yield* Deferred.make<void>();
+    const finishReplacement = yield* Deferred.make<void>();
+    let dials = 0;
 
-const LAN_ENTRY: ConnectionCatalogEntry = {
-  target: LAN_ROUTE.target,
-  profile: LAN_ROUTE.profile,
-  enabled: true,
-};
-
-const PROBE_CAPABLE_CONFIG = {
-  environment: { capabilities: { connectionProbe: true } },
-} as ServerConfig;
-
-function preparedFor(target: ConnectionTarget): PreparedConnection {
-  return { ...PREPARED_CONNECTION, target };
-}
-
-function transient(message = "Connection failed.") {
-  return new ConnectionTransientError({
-    reason: "transport",
-    detail: message,
-  });
-}
-
-function blocked(message = "Authentication required.") {
-  return new ConnectionBlockedError({
-    reason: "authentication",
-    detail: message,
-  });
-}
-
-function hostRefusal() {
-  return new ConnectionBlockedError({
-    reason: "authentication",
-    detail: "The environment credential is invalid.",
-    hop: "server",
-  });
-}
-
-function awaitState(
-  state: SubscriptionRef.SubscriptionRef<SupervisorConnectionState>,
-  predicate: (value: SupervisorConnectionState) => boolean,
-) {
-  return SubscriptionRef.changes(state).pipe(
-    Stream.filter(predicate),
-    Stream.runHead,
-    Effect.map(Option.getOrThrow),
-  );
-}
-
-function recordLogs(logs: Array<unknown>, annotations?: Array<unknown>) {
-  return Logger.layer(
-    [
-      Logger.make(({ message, fiber }) => {
-        logs.push(message);
-        annotations?.push(fiber.getRef(References.CurrentLogAnnotations));
-      }),
-    ],
-    { mergeWithExisting: false },
-  );
-}
-
-const makeHarness = Effect.fn("TestConnectionHarness.make")(function* (options?: {
-  readonly networkStatus?: NetworkStatus;
-  readonly prepare?: (
-    attempt: number,
-    target: ConnectionTarget,
-  ) => Effect.Effect<PreparedConnection, ConnectionAttemptError>;
-  readonly ready?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
-  readonly release?: (attempt: number) => Effect.Effect<void>;
-  readonly probe?: (attempt: number) => Effect.Effect<void, ConnectionAttemptError>;
-  readonly configEvents?: Stream.Stream<ServerConfigStreamEvent> | undefined;
-  readonly initialConfig?: (attempt: number) => Effect.Effect<ServerConfig, ConnectionAttemptError>;
-  readonly checkRoute?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RouteCheck>;
-  readonly checkHost?: (prepared: PreparedConnection) => Effect.Effect<ConnectionDriver.RouteCheck>;
-  readonly preflight?: (route: ConnectionRoute) => Effect.Effect<ConnectionDriver.RoutePreflight>;
-  readonly inboundFrames?: Effect.Effect<number>;
-}) {
-  const networkStatus = yield* SubscriptionRef.make<NetworkStatus>(
-    options?.networkStatus ?? "online",
-  );
-  const prepareCount = yield* Ref.make(0);
-  const sessionCount = yield* Ref.make(0);
-  const releaseCount = yield* Ref.make(0);
-  const wakeups = yield* SubscriptionRef.make<{
-    readonly sequence: number;
-    readonly reason: ConnectionWakeups.ConnectionWakeup;
-  }>({
-    sequence: 0,
-    reason: "application-active",
-  });
-  const closedSessions = yield* Ref.make<
-    ReadonlyArray<Deferred.Deferred<never, ConnectionTransientError>>
-  >([]);
-
-  const connectivity = Connectivity.Connectivity.of({
-    status: SubscriptionRef.get(networkStatus),
-    changes: SubscriptionRef.changes(networkStatus),
-  });
-
-  const prepare = Effect.fn("TestConnectionDriver.prepare")(function* (target: ConnectionTarget) {
-    const attempt = yield* Ref.updateAndGet(prepareCount, (count) => count + 1);
-    if (options?.prepare) {
-      return yield* options.prepare(attempt, target);
-    }
-    return PREPARED_CONNECTION;
-  });
-
-  const checkRoute = (route: ConnectionRoute) =>
-    options?.checkRoute?.(route) ?? Effect.succeed<ConnectionDriver.RouteCheck>("unchecked");
-
-  const connectRoute = Effect.fn("TestConnectionDriver.connectRoute")(function* (
-    target: ConnectionTarget,
-    reportProgress: (progress: ConnectionDriver.ConnectionDriverProgress) => Effect.Effect<void>,
-  ) {
-    yield* reportProgress({ stage: "preparing" });
-    const prepared = yield* prepare(target);
-    yield* reportProgress({ stage: "opening", prepared });
-
-    const attempt = yield* Ref.updateAndGet(sessionCount, (count) => count + 1);
-    const closed = yield* Deferred.make<never, ConnectionTransientError>();
-    yield* Ref.update(closedSessions, (sessions) => [...sessions, closed]);
-
-    const session = yield* Effect.acquireRelease(
-      Effect.succeed({
-        client: TEST_RPC_CLIENT,
-        initialConfig:
-          options?.initialConfig?.(attempt) ??
-          Effect.die(new Error("Initial config is not used by supervisor tests.")),
-        subscribeServerConfig: () =>
-          options?.configEvents ??
-          Stream.fromEffect(
-            (options?.initialConfig?.(attempt) ?? Effect.never).pipe(Effect.orDie),
-          ).pipe(
-            Stream.map((config) => ({ version: 1 as const, type: "snapshot" as const, config })),
-          ),
-        ready: options?.ready?.(attempt) ?? Effect.void,
-        probe: options?.probe?.(attempt) ?? Effect.void,
-        inboundFrames: options?.inboundFrames ?? Effect.succeed(0),
-        closed: Deferred.await(closed),
-      } satisfies RpcSession.RpcSession),
-      () =>
-        Ref.update(releaseCount, (count) => count + 1).pipe(
-          Effect.andThen(options?.release?.(attempt) ?? Effect.void),
-        ),
-    );
-
-    yield* reportProgress({ stage: "synchronizing", prepared });
-    yield* session.ready;
-    return { prepared, session } satisfies ConnectionDriver.RouteConnection;
-  });
-
-  const connect = Effect.fn("TestConnectionDriver.connect")(function* (
-    entry: ConnectionCatalogEntry,
-    reportProgress: (progress: ConnectionDriver.ConnectionDriverProgress) => Effect.Effect<void>,
-  ) {
-    yield* reportProgress({ stage: "preparing" });
-    return yield* ConnectionDriver.connectOverRoutes(entry, checkRoute, (route) =>
-      connectRoute(route.target, reportProgress),
-    );
-  });
-
-  const layerDependencies = Layer.mergeAll(
-    Layer.succeed(Random.Random, {
-      nextDoubleUnsafe: () => 1 - Number.EPSILON,
-      nextIntUnsafe: () => 0,
-    }),
-    Layer.succeed(Connectivity.Connectivity, connectivity),
-    Layer.succeed(
-      ConnectionWakeups.ConnectionWakeups,
-      ConnectionWakeups.ConnectionWakeups.of({
-        changes: SubscriptionRef.changes(wakeups).pipe(
-          Stream.drop(1),
-          Stream.map((event) => event.reason),
-        ),
-      }),
-    ),
-    Layer.succeed(
-      ConnectionDriver.ConnectionDriver,
-      ConnectionDriver.ConnectionDriver.of({
-        connect,
-        preflight: (_entry, route) =>
-          options?.preflight?.(route) ??
-          checkRoute(route).pipe(
-            Effect.map((check): ConnectionDriver.RoutePreflight =>
-              check === "answered" ? "ready" : check,
-            ),
-          ),
-        checkHost: (prepared) =>
-          options?.checkHost?.(prepared) ??
-          Effect.succeed<ConnectionDriver.RouteCheck>("unchecked"),
-      }),
-    ),
-  );
-
-  return {
-    dependencies: layerDependencies,
-    prepareCount,
-    sessionCount,
-    releaseCount,
-    setNetworkStatus: (status: NetworkStatus) => SubscriptionRef.set(networkStatus, status),
-    wake: (reason: ConnectionWakeups.ConnectionWakeup) =>
-      SubscriptionRef.update(wakeups, (event) => ({
-        sequence: event.sequence + 1,
-        reason,
-      })),
-    closeLatestSession: Effect.fn("TestConnectionHarness.closeLatestSession")(function* (
-      exit: Exit.Exit<never, ConnectionTransientError> = Exit.fail(transient("Session closed.")),
-    ) {
-      const sessions = yield* Ref.get(closedSessions);
-      const latest = sessions.at(-1);
-      if (latest) {
-        yield* Deferred.done(latest, exit);
-      }
-    }),
-  };
-});
-
-describe("EnvironmentSupervisor", () => {
-  it.effect("does not attempt a connection until it is desired", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY).pipe(
-        Effect.provide(harness.dependencies),
-      );
-
-      expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("available");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(0);
-    }),
-  );
-
-  it.effect("does not let the initial connect signal cancel the first attempt", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY).pipe(
-        Effect.provide(harness.dependencies),
-      );
-
-      yield* supervisor.connect;
-      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-
-      expect(yield* Ref.get(harness.sessionCount)).toBe(1);
-      expect(yield* Ref.get(harness.releaseCount)).toBe(0);
-    }),
-  );
-
-  it.effect("waits while offline and connects immediately when the network returns", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({ networkStatus: "offline" });
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      yield* awaitState(supervisor.state, (state) => state.phase === "offline");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(0);
-
-      yield* harness.setNetworkStatus("online");
-      const ready = yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-
-      expect(ready).toMatchObject({
-        desired: true,
-        network: "online",
-        phase: "connected",
-        attempt: 1,
-        generation: 1,
-        lastFailure: null,
-      });
-      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
-    }),
-  );
-
-  it.effect("explicit retry connects while the network still reports offline", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        networkStatus: "offline",
-        prepare: () => Effect.sleep("1 second").pipe(Effect.as(PREPARED_CONNECTION)),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      yield* awaitState(supervisor.state, (state) => state.phase === "offline");
-      // The loop wakes on the earlier signal and takes the retry's flag while
-      // RetryRequested is still queued, so that signal must not cancel the attempt.
-      yield* supervisor.connect;
-      yield* supervisor.retryNow;
-      yield* TestClock.adjust("1 second");
-      const settled = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" || state.phase === "offline",
-      );
-
-      expect(settled.phase).toBe("connected");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
-      expect(yield* Ref.get(harness.releaseCount)).toBe(0);
-    }),
-  );
-
-  it.effect.each([
-    { label: "cancels connection setup", retry: false, phase: "offline", sessions: 0 },
-    { label: "does not cancel an explicit retry", retry: true, phase: "connected", sessions: 1 },
-  ])("an offline report during setup $label", ({ retry, phase, sessions }) =>
-    Effect.gen(function* () {
-      const firstAttemptStarted = yield* Deferred.make<void>();
-      const harness = yield* makeHarness({
-        prepare: () =>
-          Deferred.succeed(firstAttemptStarted, undefined).pipe(
-            Effect.andThen(Effect.sleep("1 second")),
-            Effect.as(PREPARED_CONNECTION),
-          ),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      yield* Deferred.await(firstAttemptStarted);
-      if (retry) {
-        yield* supervisor.retryNow;
-      }
-      yield* harness.setNetworkStatus("offline");
-      yield* TestClock.adjust("1 second");
-      const settled = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" || state.phase === "offline",
-      );
-
-      expect(settled.phase).toBe(phase);
-      expect(yield* Ref.get(harness.sessionCount)).toBe(sessions);
-    }),
-  );
-
-  it.effect("connects to the primary environment while the device reports offline", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({ networkStatus: "offline" });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      const settled = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" || state.phase === "offline",
-      );
-
-      expect(settled).toMatchObject({
-        phase: "connected",
-        network: "unknown",
-        attempt: 1,
-        lastFailure: null,
-      });
-      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
-    }),
-  );
-
-  it.effect(
-    "keeps a primary attempt through an offline report and restarts it when the network returns",
-    () =>
-      Effect.gen(function* () {
-        const started = yield* Deferred.make<void>();
-        const harness = yield* makeHarness({
-          prepare: (attempt) =>
-            attempt === 1
-              ? Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never))
-              : Effect.succeed(PREPARED_CONNECTION),
-        });
-        const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-          initiallyDesired: true,
-        }).pipe(Effect.provide(harness.dependencies));
-
-        yield* Deferred.await(started);
-        yield* harness.setNetworkStatus("offline");
-        yield* TestClock.adjust("1 second");
-        expect(yield* Ref.get(harness.prepareCount)).toBe(1);
-
-        yield* harness.setNetworkStatus("online");
-        yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-        expect(yield* Ref.get(harness.prepareCount)).toBe(2);
-      }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect("keeps the latest failure visible throughout the next connection attempt", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        prepare: (attempt) =>
-          attempt === 1 ? Effect.fail(transient("Relay connection timed out.")) : Effect.never,
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "backoff" && state.attempt === 1,
-      );
-      yield* TestClock.adjust("3 seconds");
-
-      const retrying = yield* awaitState(
-        supervisor.state,
-        (state) =>
-          state.phase === "connecting" && state.stage === "preparing" && state.attempt === 2,
-      );
-      expect(retrying).toMatchObject({
-        phase: "connecting",
-        stage: "preparing",
-        attempt: 2,
-        lastFailure: {
-          _tag: "ConnectionTransientError",
-          reason: "transport",
-          message: "Relay connection timed out.",
-        },
-      });
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect("checks back on a pending approval every few seconds instead of backing off", () =>
-    Effect.gen(function* () {
-      const pending = new ConnectionTransientError({
-        reason: "approval-pending",
-        detail: "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-      });
-      const harness = yield* makeHarness({
-        prepare: (attempt) =>
-          Effect.fail(attempt <= 8 ? pending : transient("Relay connection timed out.")),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      for (let attempt = 1; attempt <= 8; attempt++) {
-        const waiting = yield* awaitState(
-          supervisor.state,
-          (state) => state.phase === "backoff" && state.attempt === attempt,
-        );
-        expect((waiting.retryAt ?? 0) - (yield* Clock.currentTimeMillis)).toBe(4_000);
-        yield* TestClock.adjust("4 seconds");
-      }
-      // The waits do not count toward backoff, so an outage right after starts at the bottom.
-      const failed = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "backoff" && state.attempt === 9,
-      );
-      expect((failed.retryAt ?? 0) - (yield* Clock.currentTimeMillis)).toBeLessThanOrEqual(2_000);
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect("backs off a device nobody approved once its request has expired", () =>
-    Effect.gen(function* () {
-      const pending = new ConnectionTransientError({
-        reason: "approval-pending",
-        detail: "Approve this device on Mac mini. It shows code K7QM-2XFD.",
-      });
-      const harness = yield* makeHarness({ prepare: () => Effect.fail(pending) });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-
-      const delays: number[] = [];
-      for (let attempt = 1; attempt <= 156; attempt++) {
-        const waiting = yield* awaitState(
-          supervisor.state,
-          (state) => state.phase === "backoff" && state.attempt === attempt,
-        );
-        const delay = (waiting.retryAt ?? 0) - (yield* Clock.currentTimeMillis);
-        delays.push(delay);
-        yield* TestClock.adjust(delay);
-      }
-      // Ten minutes of 4 s checks, then backoff that never polls faster than that.
-      expect(delays.slice(0, 150).every((delay) => delay === 4_000)).toBe(true);
-      expect(delays.slice(150).every((delay) => delay >= 4_000)).toBe(true);
-      expect(delays.at(-1)).toBeGreaterThanOrEqual(32_000);
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect("converts unexpected driver defects into retryable failures", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        prepare: (attempt) =>
-          attempt === 1
-            ? Effect.die(new Error("Native transport defect."))
-            : Effect.succeed(PREPARED_CONNECTION),
-      });
-      const logs: unknown[] = [];
-      const annotations: unknown[] = [];
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(Layer.merge(harness.dependencies, recordLogs(logs, annotations))));
-
-      const failed = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "backoff" && state.attempt === 1,
-      );
-      expect(failed).toMatchObject({
-        lastFailure: {
-          _tag: "ConnectionTransientError",
-          reason: "transport",
-          message: "Test environment connection failed unexpectedly.",
-        },
-      });
-      expect(logs).toEqual([["Connection attempt failed with an unexpected defect."]]);
-      expect(annotations).toMatchObject([
-        { "environment.id": RELAY_TARGET.environmentId, errorName: "Error" },
-      ]);
-
-      yield* TestClock.adjust("3 seconds");
-      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(2);
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect.each([
-    {
-      label: "the attempt's network-status read dies",
-      firstPrepare: Effect.never,
-      statusDefect: true,
-      log: "Connection attempt failed with an unexpected defect.",
-    },
-    {
-      label: "an attempt interrupts itself",
-      firstPrepare: Effect.interrupt,
-      statusDefect: false,
-      log: "Connection attempt failed with an unexpected interruption.",
-    },
-  ])("retries after $label", ({ firstPrepare, statusDefect, log }) =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({
-        prepare: (attempt) => (attempt === 1 ? firstPrepare : Effect.succeed(PREPARED_CONNECTION)),
-      });
-      const statusReads = yield* Ref.make(0);
-      const logs: unknown[] = [];
-      const annotations: Array<Record<string, unknown>> = [];
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(
-        Effect.provideService(
-          Connectivity.Connectivity,
-          Connectivity.Connectivity.of({
-            // The supervisor reads once at startup; the second read belongs to the first attempt.
-            status: Ref.updateAndGet(statusReads, (count) => count + 1).pipe(
-              Effect.flatMap((count) =>
-                statusDefect && count === 2
-                  ? Effect.die(new Error("Platform connectivity defect."))
-                  : Effect.succeed("online" as const),
-              ),
-            ),
-            changes: Stream.never,
-          }),
-        ),
-        Effect.provide(Layer.merge(harness.dependencies, recordLogs(logs, annotations))),
-      );
-
-      const failed = yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "backoff" && state.attempt === 1,
-      );
-      expect(failed).toMatchObject({
-        generation: 0,
-        lastFailure: { _tag: "ConnectionTransientError", reason: "transport" },
-      });
-      expect(logs).toEqual([[log]]);
-      expect(Object.hasOwn(annotations[0]!, "errorType")).toBe(statusDefect);
-
-      yield* TestClock.adjust("999 millis");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(1);
-      yield* TestClock.adjust("2 seconds");
-      yield* awaitState(supervisor.state, (state) => state.phase === "connected");
-      expect(yield* Ref.get(harness.prepareCount)).toBe(2);
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-
-  it.effect.each([
-    {
-      label: "is interrupted",
-      closed: Exit.interrupt(),
-      releaseDefect: false,
-      log: "Connection attempt failed with an unexpected interruption.",
-    },
-    {
-      label: "fails while interrupted",
-      closed: Exit.failCause(
-        Cause.combine(Cause.fail(transient("Session closed.")), Cause.interrupt()),
+    const dependencies = Layer.mergeAll(
+      Layer.succeed(
+        Connectivity.Connectivity,
+        Connectivity.Connectivity.of({ status: Effect.succeed("online"), changes: Stream.never }),
       ),
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
       releaseDefect: false,
       log: null,
     },
@@ -2849,178 +2221,143 @@ describe("EnvironmentSupervisor routes", () => {
         const supervisor = yield* EnvironmentSupervisor.make(relayEntry, {
           initiallyDesired: true,
           learnRoutes: ({ activeRoute, reported }) =>
+=======
+      Layer.succeed(
+        ConnectionWakeups.ConnectionWakeups,
+        ConnectionWakeups.ConnectionWakeups.of({ changes: Stream.fromQueue(wakeups) }),
+      ),
+      Layer.succeed(
+        ConnectionDriver.ConnectionDriver,
+        ConnectionDriver.ConnectionDriver.of({
+          connect: () =>
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
             Effect.gen(function* () {
-              yield* Deferred.succeed(discoveryStarted, undefined);
-              const entry = yield* Ref.get(current);
-              const routes = mergeLearnedRoutes({
-                entry,
-                activeRoute,
-                reported,
-                allowInsecure: true,
-              });
-              if (routes === null) return Option.none();
-              const next = entryWithRoutes(entry, routes);
-              yield* Ref.set(current, next);
-              yield* Ref.update(learned, (all) => [
-                ...all,
-                ...routes.filter(isLearned).map((route) => connectionRouteId(route.target)),
-              ]);
-              return Option.some(next);
+              dials += 1;
+              const dial = dials;
+              // The relay stops answering, so the resume's replacement falls back to the other route.
+              const target = dial === 2 ? LEARNED : RELAY;
+              if (dial === 2) {
+                yield* Deferred.succeed(replacementDialing, undefined);
+                yield* Deferred.await(finishReplacement);
+              }
+              return {
+                prepared: {
+                  environmentId,
+                  label: "Host",
+                  httpBaseUrl: "https://host.example.test",
+                  socketUrl: "wss://host.example.test/ws",
+                  httpAuthorization: null,
+                  target,
+                },
+                session: {
+                  client: {} as WsRpcProtocolClient,
+                  initialConfig: Effect.never,
+                  subscribeServerConfig: () => Stream.never,
+                  ready: Effect.void,
+                  probe: Deferred.succeed(probed, undefined).pipe(Effect.andThen(Effect.never)),
+                  socketOpened: Effect.void,
+                  inboundFrames: Effect.succeed(0),
+                  awaitingReply: Effect.succeed(false),
+                  closed: Effect.never,
+                },
+                refusedRouteIds: [],
+              };
             }),
-        }).pipe(Effect.provide(harness.dependencies));
+          preflight: () => Effect.succeed("silent"),
+          checkHost: () => Effect.succeed("unchecked"),
+        }),
+      ),
+    );
 
-        if (discovery === "omitted") {
-          yield* Deferred.await(initialProcessed);
-          expect(yield* Ref.get(current)).toEqual(relayEntry);
-          expect(yield* Ref.get(learned)).toEqual([]);
-        } else {
-          yield* Deferred.await(discoveryStarted);
-        }
-        yield* Deferred.succeed(finishDiscovery, undefined);
-        if (discovery === "withdrawn-upgrade") {
-          yield* Deferred.await(discoveryProcessed);
-          yield* TestClock.adjust("60 seconds");
-          expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(2);
-          return;
-        }
-        if (discovery === "withdrawn" || discovery === "omitted") {
-          yield* Deferred.await(discoveryProcessed);
-          expect(yield* Ref.get(learned)).toContain(
-            `learned:${TARGET.environmentId}:https://fixture.tail1234.ts.net`,
-          );
-          expect((yield* SubscriptionRef.get(supervisor.state)).generation).toBe(1);
-          return;
-        }
-        yield* awaitState(
-          supervisor.state,
-          (state) => state.phase === "connected" && state.generation === 2,
-        );
-        expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-          "BearerConnectionTarget",
-        );
-        expect(yield* Ref.get(learned)).toEqual([
-          `learned:${TARGET.environmentId}:${discovery !== "initial" ? "https://fixture.tail1234.ts.net" : "http://192.168.1.10:3773"}`,
-        ]);
-      }),
-  );
-});
-
-describe("EnvironmentSupervisor background fibers", () => {
-  it.effect("hears the network return after its connectivity stream died", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness();
-      const status = yield* SubscriptionRef.make<NetworkStatus>("offline");
-      const subscriptions = yield* Ref.make(0);
-      const dying = Connectivity.Connectivity.of({
-        status: SubscriptionRef.get(status),
-        changes: Stream.unwrap(
-          Ref.updateAndGet(subscriptions, (count) => count + 1).pipe(
-            Effect.map((count) =>
-              count === 1
-                ? Stream.die(new Error("platform connectivity stream died"))
-                : SubscriptionRef.changes(status),
-            ),
-          ),
-        ),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(
-        Effect.provideService(Connectivity.Connectivity, dying),
-        Effect.provide(harness.dependencies),
+    const supervisor = yield* EnvironmentSupervisor.make(LEARNED_THEN_RELAY_ENTRY, {
+      initiallyDesired: true,
+      initialPreferredRouteId: Option.some(connectionRouteId(RELAY)),
+    }).pipe(Effect.provide(dependencies));
+    const connected = (generation: number) =>
+      SubscriptionRef.changes(supervisor.state).pipe(
+        Stream.filter((state) => state.phase === "connected" && state.generation === generation),
+        Stream.runHead,
       );
-      yield* TestClock.adjust("10 minutes");
-      expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("offline");
 
-      yield* SubscriptionRef.set(status, "online");
-      yield* TestClock.adjust("10 minutes");
-      expect((yield* SubscriptionRef.get(supervisor.state)).phase).toBe("connected");
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
+    yield* connected(1);
+    yield* Queue.offer(wakeups, "application-active-probe");
+    yield* Deferred.await(probed);
+    yield* TestClock.adjust("150 millis");
+    yield* Deferred.await(replacementDialing);
 
-  it.effect("replaces a stalled session on return to the app after its wakeup stream died", () =>
-    Effect.gen(function* () {
-      const harness = yield* makeHarness({ probe: () => Effect.never });
-      const returns = yield* SubscriptionRef.make(0);
-      const subscriptions = yield* Ref.make(0);
-      const dying = ConnectionWakeups.ConnectionWakeups.of({
-        changes: Stream.unwrap(
-          Ref.updateAndGet(subscriptions, (count) => count + 1).pipe(
-            Effect.map((count) =>
-              count === 1
-                ? Stream.die(new Error("platform wakeup stream died"))
-                : SubscriptionRef.changes(returns).pipe(
-                    Stream.drop(1),
-                    Stream.map(() => "application-active" as const),
-                  ),
-            ),
-          ),
-        ),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(TARGET_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(
-        Effect.provideService(ConnectionWakeups.ConnectionWakeups, dying),
-        Effect.provide(harness.dependencies),
-      );
-      yield* TestClock.adjust("10 minutes");
-      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
-        phase: "connected",
-        generation: 1,
-      });
+    yield* supervisor.updateEntry!(RELAY_ENTRY);
+    yield* Deferred.succeed(finishReplacement, undefined);
+    yield* connected(2);
 
-      // The user returns to the app; the session's probe never answers.
-      yield* SubscriptionRef.update(returns, (count) => count + 1);
-      yield* TestClock.adjust("15 seconds");
-      yield* TestClock.adjust("15 seconds");
-      yield* TestClock.adjust("10 minutes");
-      expect(yield* SubscriptionRef.get(supervisor.state)).toMatchObject({
-        phase: "connected",
-        generation: 2,
-      });
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
+    const active = Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared));
+    expect(connectionRouteId(active.target)).toBe(connectionRouteId(RELAY));
+  }),
+);
 
-  it.effect("still moves to a better route after one route check crashed", () =>
-    Effect.gen(function* () {
-      const lanReachable = yield* Ref.make(false);
-      const preflights = yield* Ref.make(0);
-      const harness = yield* makeHarness({
-        checkRoute: (route) =>
-          route.target._tag === "BearerConnectionTarget"
-            ? Ref.get(lanReachable).pipe(
-                Effect.map((reachable) => (reachable ? "answered" : "silent")),
-              )
-            : Effect.succeed("unchecked"),
-        preflight: () =>
-          Ref.updateAndGet(preflights, (count) => count + 1).pipe(
-            Effect.flatMap((count) =>
-              count === 1
-                ? Effect.die(new Error("route check threw"))
-                : Ref.get(lanReachable).pipe(
-                    Effect.map((reachable) => (reachable ? "ready" : "silent")),
-                  ),
-            ),
-          ),
-        prepare: (_attempt, target) => Effect.succeed(preparedFor(target)),
-      });
-      const supervisor = yield* EnvironmentSupervisor.make(LAN_THEN_RELAY_ENTRY, {
-        initiallyDesired: true,
-      }).pipe(Effect.provide(harness.dependencies));
-      yield* awaitState(
-        supervisor.state,
-        (state) => state.phase === "connected" && state.generation === 1,
-      );
-      yield* TestClock.adjust("60 seconds");
-      expect(yield* Ref.get(preflights)).toBeGreaterThanOrEqual(1);
+it.effect("a direct route that stalls during setup is not blamed on T3 Connect", () =>
+  Effect.gen(function* () {
+    const synchronizing = yield* Deferred.make<void>();
+    const dependencies = Layer.mergeAll(
+      Layer.succeed(
+        Connectivity.Connectivity,
+        Connectivity.Connectivity.of({ status: Effect.succeed("online"), changes: Stream.never }),
+      ),
+      Layer.succeed(
+        ConnectionWakeups.ConnectionWakeups,
+        ConnectionWakeups.ConnectionWakeups.of({ changes: Stream.never }),
+      ),
+      Layer.succeed(
+        ConnectionDriver.ConnectionDriver,
+        ConnectionDriver.ConnectionDriver.of({
+          connect: (_entry, reportProgress) =>
+            Effect.gen(function* () {
+              const prepared = {
+                environmentId,
+                label: "Host",
+                httpBaseUrl: "https://old.example.test",
+                socketUrl: "wss://old.example.test/ws",
+                httpAuthorization: null,
+                target: LEARNED,
+              };
+              yield* reportProgress({ stage: "preparing", target: LEARNED });
+              yield* reportProgress({ stage: "opening", prepared });
+              yield* reportProgress({
+                stage: "synchronizing",
+                prepared,
+                session: {
+                  client: {} as WsRpcProtocolClient,
+                  initialConfig: Effect.never,
+                  subscribeServerConfig: () => Stream.never,
+                  ready: Effect.never,
+                  probe: Effect.never,
+                  socketOpened: Effect.void,
+                  inboundFrames: Effect.succeed(0),
+                  awaitingReply: Effect.succeed(false),
+                  closed: Effect.never,
+                },
+              });
+              yield* Deferred.succeed(synchronizing, undefined);
+              return yield* Effect.never;
+            }),
+          preflight: () => Effect.succeed("silent"),
+          checkHost: () => Effect.succeed("unchecked"),
+        }),
+      ),
+    );
 
-      yield* Ref.set(lanReachable, true);
-      for (let minute = 0; minute < 60; minute += 1) {
-        yield* TestClock.adjust("60 seconds");
-      }
-      expect(Option.getOrThrow(yield* SubscriptionRef.get(supervisor.prepared)).target._tag).toBe(
-        "BearerConnectionTarget",
-      );
-    }).pipe(Effect.provide(TestClock.layer())),
-  );
-});
+    const supervisor = yield* EnvironmentSupervisor.make(LEARNED_THEN_RELAY_ENTRY, {
+      initiallyDesired: true,
+    }).pipe(Effect.provide(dependencies));
+
+    yield* Deferred.await(synchronizing);
+    yield* TestClock.adjust("3 minutes");
+    const failed = yield* SubscriptionRef.changes(supervisor.state).pipe(
+      Stream.filter((state) => state.lastFailure !== null),
+      Stream.runHead,
+    );
+
+    expect(Option.getOrThrow(failed).lastFailure?.message).toBe(
+      "Host did not respond during connection setup.",
+    );
+  }),
+);

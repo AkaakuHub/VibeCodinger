@@ -1,7 +1,9 @@
 import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
-import { pipe } from "effect/Function";
+import * as Exit from "effect/Exit";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
@@ -136,8 +138,15 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     });
     yield* secureStorage.setItem(key, created);
     return created;
-  }, deviceIdLock.withPermits(1));
-  const loadOrCreateAgentAwarenessDeviceId = loadOrCreateRandomId(AGENT_AWARENESS_DEVICE_ID_KEY);
+  });
+  const loadOrCreateAgentAwarenessDeviceId = loadOrCreateRandomId(
+    AGENT_AWARENESS_DEVICE_ID_KEY,
+  ).pipe(deviceIdLock.withPermits(1));
+  // Every connect needs it and it never changes, so it is read once. A failed read is tried again.
+  const loadOrCreateAnalyticsDeviceId = yield* Effect.cachedWithTTL(
+    loadOrCreateRandomId(ANALYTICS_DEVICE_ID_KEY),
+    (exit) => (Exit.isSuccess(exit) ? Duration.infinity : Duration.zero),
+  );
 
   const loadAgentAwarenessDeviceId = secureStorage
     .getItem(AGENT_AWARENESS_DEVICE_ID_KEY)
@@ -169,7 +178,7 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     readonly threads?: ReadonlyArray<RecentThreadShortcut>;
   }>(RECENT_THREAD_SHORTCUTS_KEY).pipe(
     Effect.map((parsed) =>
-      pipe(
+      Function.pipe(
         parsed?.threads ?? [],
         Arr.filter(
           (thread) =>
@@ -185,6 +194,10 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
 
   return MobileStorage.of({
     loadOrCreateAgentAwarenessDeviceId,
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
+=======
+    loadOrCreateAnalyticsDeviceId,
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
     loadAgentAwarenessDeviceId,
     loadAgentAwarenessRegistrationRecord,
     saveAgentAwarenessRegistrationRecord: Effect.fn(

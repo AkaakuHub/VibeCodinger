@@ -14,7 +14,12 @@ import { APP_DIR, APP_DATA_HOME } from "../e2e.config.ts";
 import { ScenarioError } from "./shell.ts";
 import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 export const SECOND_HOME = `${APP_DATA_HOME}-second-environment`;
+=======
+/** Inside the first home, so its Git repositories go when the app stops. */
+export const SECOND_HOME = `${T3_HOME}/second-environment`;
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 
 /** A second server on its own VibeCodinger home, running until interrupted. `--dev-url` admits the web
  * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */

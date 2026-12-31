@@ -1,12 +1,10 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeEvents from "node:events";
-import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-import * as NodePath from "node:path";
-import * as NodeVM from "node:vm";
 
-import { assert, describe, it } from "vite-plus/test";
+import { assert, it } from "vite-plus/test";
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   makeDevelopmentEnvironmentScript,
   makeDevelopmentLauncherScript,
@@ -249,6 +247,10 @@ it("dev supervisor stops Electron and exits once its parent process goes away", 
   );
   assert.lengthOf(exitCodes, 1, "supervisor did not exit after its parent process went away");
 });
+=======
+import { devAppPattern } from "./dev-app-cleanup.ts";
+import { makeDevelopmentEnvironmentScript } from "./electron-launcher.mjs";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 
 it
   // oxlint-disable-next-line vibecodinger/no-global-process-runtime -- Native pgrep is unavailable on Windows.
@@ -257,8 +259,13 @@ it
     "/tmp/t3-feature.one/apps/desktop",
     "/tmp/t3-feature.one [two](three)+?^${four}|back\\slash*/apps/desktop",
   ])("dev cleanup matches only the literal root argument: %s", async (desktopDir) => {
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
   const pattern = await startupCleanupPattern(desktopDir);
   const flag = `--vibecodinger-dev-root=${desktopDir}`;
+=======
+  const pattern = devAppPattern(desktopDir);
+  const flag = `--t3code-dev-root=${desktopDir}`;
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
   const argvCases = [
     [flag],
     [flag, "main.cjs"],
@@ -305,4 +312,15 @@ it
       }),
     );
   }
+});
+
+it("dev environment script carries the desktop user data override into link cold starts", () => {
+  const script = makeDevelopmentEnvironmentScript({
+    VITE_DEV_SERVER_URL: "http://127.0.0.1:5733",
+    T3CODE_DESKTOP_USER_DATA_DIR: "/tmp/side-by-side-profile",
+  });
+  assert.include(
+    script,
+    `if [ -z "\${T3CODE_DESKTOP_USER_DATA_DIR:-}" ]; then export T3CODE_DESKTOP_USER_DATA_DIR='/tmp/side-by-side-profile'; fi`,
+  );
 });

@@ -1,4 +1,5 @@
-import { NonNegativeInt, ThreadId, type VcsError } from "@vibecodinger/contracts";
+import { NonNegativeInt, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { VcsError } from "@vibecodinger/contracts/vcs";
 import * as Schema from "effect/Schema";
 
 import type { ProjectionRepositoryError } from "../persistence/Errors.ts";
@@ -28,6 +29,7 @@ export class CheckpointThreadNotFoundError extends Schema.TaggedError<Checkpoint
   {
     operation: CheckpointDiffOperation,
     threadId: ThreadId,
+    cause: Schema.optional(Schema.Defect()),
   },
 ) {
   override get message(): string {

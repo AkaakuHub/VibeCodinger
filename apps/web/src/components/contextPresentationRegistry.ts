@@ -1,4 +1,7 @@
-import { COMPOSER_CONTEXT_KINDS, type KnownComposerContextKind } from "@vibecodinger/contracts";
+import {
+  COMPOSER_CONTEXT_KINDS,
+  type KnownComposerContextKind,
+} from "@vibecodinger/contracts/composerContext";
 
 export interface ContextPresentationCapability {
   details: "none" | "tooltip" | "popover";

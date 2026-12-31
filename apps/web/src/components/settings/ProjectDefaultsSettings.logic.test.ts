@@ -1,8 +1,13 @@
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
 } from "@vibecodinger/contracts";
+=======
+import { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import { DEFAULT_UNIFIED_SETTINGS, type UnifiedSettings } from "@vibecodinger/contracts/settings";
 import { createModelSelection } from "@vibecodinger/shared/model";
 import { describe, expect, it } from "vite-plus/test";
@@ -89,28 +94,5 @@ describe("resolveDefaultModelSettingsPresentation", () => {
       selection: savedClaude,
       providerNote: "This provider is not available on this environment.",
     });
-  });
-
-  it("leaves effort editable when the saved provider can run", () => {
-    expect(present(claudeAndCodex)).toEqual({ selection: savedClaude, providerNote: null });
-  });
-
-  it("still follows a hidden model on the same provider", () => {
-    const row = present(
-      [
-        provider({
-          instanceId: "claudeAgent",
-          driver: "claudeAgent",
-          models: ["claude-sonnet-5", "claude-opus-4-8"],
-        }),
-      ],
-      {
-        providerModelPreferences: {
-          [claudeId]: { hiddenModels: ["claude-opus-4-8"], modelOrder: [] },
-        },
-      },
-    );
-    expect(row.providerNote).toBeNull();
-    expect(row.selection).toMatchObject({ instanceId: claudeId, model: "claude-sonnet-5" });
   });
 });

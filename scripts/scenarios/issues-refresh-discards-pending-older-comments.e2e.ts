@@ -4,7 +4,11 @@ import type {
   IssueCommentsPage,
   IssueDetail,
   IssueRef,
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/issue";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import { expect } from "e2e";
 
 import { test, WEB } from "./vc.ts";

@@ -2,9 +2,9 @@ import {
   isSecretReference,
   secretReferencesInSettings,
   SettingsSecretUnresolvedError,
-  type SettingsSecretValue,
   withSettingsSecrets,
-} from "@vibecodinger/contracts";
+  type SettingsSecretValue,
+} from "@vibecodinger/contracts/settingsSecretValue";
 import type * as SecretResolver from "@vibecodinger/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";

@@ -1,4 +1,4 @@
-import type { SnapShotAccessibilityNode, SnapShotSource } from "@vibecodinger/contracts";
+import type { SnapShotAccessibilityNode, SnapShotSource } from "@vibecodinger/contracts/chatAttachment";
 
 export function resizeSnapShotSource(
   source: SnapShotSource,

@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@vibecodinger/contracts";
+import { VcsDriverKind, type VcsDriverKind as VcsDriverKindType } from "@vibecodinger/contracts/vcs";
 import { fromLenientJson } from "@vibecodinger/shared/schemaJson";
 
 const ProjectVcsConfig = Schema.Struct({
@@ -70,6 +70,7 @@ export const make = Effect.gen(function* () {
   const path = yield* Path.Path;
 
   const findConfigPath = Effect.fn("VcsProjectConfig.findConfigPath")(function* (cwd: string) {
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
     let current = cwd;
     while (true) {
       const candidate = path.join(current, ".vibecodinger", "vcs.json");
@@ -96,7 +97,30 @@ export const make = Effect.gen(function* () {
         return Option.none();
       }
       current = parent;
+=======
+    const folders = [cwd];
+    for (let parent = path.dirname(cwd); parent !== folders.at(-1); parent = path.dirname(parent)) {
+      folders.push(parent);
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
     }
+    const candidates = folders.map((folder) => path.join(folder, ".t3code", "vcs.json"));
+    // Every checkpoint and status asks this, so a deep folder must not wait once per level.
+    const found = yield* Effect.forEach(
+      candidates,
+      (configPath) =>
+        fileSystem.exists(configPath).pipe(
+          Effect.mapError(
+            (cause) => new VcsProjectConfigError({ operation: "inspect", cwd, configPath, cause }),
+          ),
+          Effect.catchTags({
+            VcsProjectConfigError: (error) =>
+              logVcsProjectConfigError(error).pipe(Effect.as(false)),
+          }),
+        ),
+      { concurrency: "unbounded" },
+    );
+    // The nearest one wins.
+    return Option.fromNullishOr(candidates[found.indexOf(true)]);
   });
 
   const readConfiguredKind = Effect.fn("VcsProjectConfig.readConfiguredKind")(function* (

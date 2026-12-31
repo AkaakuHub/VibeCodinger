@@ -1,4 +1,4 @@
-import { UsageProviderKind } from "@vibecodinger/contracts";
+import { UsageProviderKind } from "@vibecodinger/contracts/usage";
 import * as Schema from "effect/Schema";
 
 import { getLocalStorageItem, setLocalStorageItem } from "../../hooks/useLocalStorage";

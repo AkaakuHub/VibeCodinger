@@ -11,7 +11,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { signWithJsign } from "./windows-jsign.ts";
 
@@ -40,6 +41,10 @@ function stubJsign(replies: ReadonlyArray<Reply>) {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(1),
         exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(reply.exitCode)),
+        exitStatus: Effect.succeed({
+          _tag: "Exited",
+          code: ChildProcessSpawner.ExitCode(reply.exitCode),
+        }),
         isRunning: Effect.succeed(false),
         kill: () => Effect.void,
         unref: Effect.succeed(Effect.void),
@@ -66,7 +71,7 @@ const runSign = Effect.fn("test.runSign")(function* (replies: ReadonlyArray<Repl
   const stub = stubJsign(replies);
   const sleeps: Array<number> = [];
   const clock = yield* Clock.Clock;
-  const exit = yield* signWithJsign(file).pipe(
+  const exit = yield* signWithJsign([file]).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, stub.spawner),
     // Records the backoff instead of waiting it out.
     Effect.provideService(Clock.Clock, {
@@ -142,6 +147,7 @@ it.layer(NodeServices.layer)("signWithJsign", (it) => {
       }
     }),
   );
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 
   it.effect("gives up after three retries and leaves the input unsigned", () =>
     Effect.gen(function* () {
@@ -153,4 +159,6 @@ it.layer(NodeServices.layer)("signWithJsign", (it) => {
       assert.deepStrictEqual(result.entries, ["vibecodinger.exe"]);
     }),
   );
+=======
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 });

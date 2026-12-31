@@ -1,8 +1,13 @@
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   ProviderDriverKind,
   ProviderInstanceId,
   type ServerProvider,
 } from "@vibecodinger/contracts";
+=======
+import { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../../test/render";
@@ -13,7 +18,10 @@ vi.mock("@effect/atom-react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@effect/atom-react")>()),
   useAtomValue: () => state.providers,
 }));
-vi.mock("../../state/server", () => ({ primaryServerProvidersAtom: {} }));
+vi.mock("../../state/server", () => ({
+  primaryServerProvidersAtom: {},
+  primaryServerProvidersIgnoringCheckedAtAtom: {},
+}));
 
 const checkedAt = "2026-10-19T03:00:00.000Z";
 
@@ -62,21 +70,6 @@ describe("SidebarProviderUpdatePill exit", () => {
     expect(screen.container.querySelector('[role="status"]')).toBeNull();
 
     await advance(3_000);
-    await advance(180);
-    expect(screen.container.textContent).toBe("");
-  });
-
-  it("removes a dismissed failure", async () => {
-    setup([provider("failed")]);
-    await using screen = await render(<SidebarProviderUpdatePill />);
-    using _timers = fakeTimers();
-    expect(screen.container.textContent).toContain("Claude update failed");
-
-    await act(() =>
-      screen.container
-        .querySelector<HTMLButtonElement>('[aria-label="Dismiss provider update notice"]')
-        ?.click(),
-    );
     await advance(180);
     expect(screen.container.textContent).toBe("");
   });

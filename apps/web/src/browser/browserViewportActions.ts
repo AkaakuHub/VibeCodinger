@@ -1,14 +1,20 @@
 import { thrownErrorMessage } from "@vibecodinger/client-runtime/errors";
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import type { PreviewViewportSetting, ScopedThreadRef } from "@vibecodinger/contracts";
+=======
+import { runAtomCommand, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
+import type { PreviewViewportSetting } from "@vibecodinger/contracts/preview";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as Schema from "effect/Schema";
-import { msg } from "gt-react";
+import { getMessages, msg } from "gt-react";
 
 import { toastManager } from "~/components/ui/toast";
-import { m } from "~/i18n/messages";
+
 import { updatePreviewServerSnapshot } from "~/previewStateStore";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { previewEnvironment } from "~/state/preview";
@@ -74,6 +80,7 @@ async function resizeBrowserViewport(
   target: BrowserViewportTarget,
   viewport: PreviewViewportSetting,
 ): Promise<void> {
+  const m = await getMessages();
   const result = await runAtomCommand(
     appAtomRegistry,
     previewEnvironment.resize,

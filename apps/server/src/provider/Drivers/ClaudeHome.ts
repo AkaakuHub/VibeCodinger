@@ -1,13 +1,20 @@
-import type { ClaudeSettings, ProviderInstanceEnvironment } from "@vibecodinger/contracts";
+import type { ProviderInstanceEnvironment } from "@vibecodinger/contracts/providerInstance";
+import type { ClaudeSettings } from "@vibecodinger/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
-import { mergeProviderInstanceEnvironment } from "@vibecodinger/provider-core/server/instanceEnvironment";
+import {
+  mergeProviderInstanceEnvironment,
+  withVendorCliInstallPath,
+} from "@vibecodinger/provider-core/server/instanceEnvironment";
 import { expandHomePath } from "@vibecodinger/provider-core/server/pathExpansion";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
+import { fromLenientJson } from "@vibecodinger/shared/schemaJson";
 
+import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
 
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
@@ -68,16 +75,30 @@ const CLAUDE_HOST_SESSION_VARIABLES = [
  * Claude Code reads its entrypoint from the process env, not its settings `env`, so VibeCodinger applies that override itself.
  */
 export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnvironment")(function* (
-  config: Pick<ClaudeSettings, "homePath">,
+  config: Pick<ClaudeSettings, "homePath" | "enabled">,
   instanceEnvironment: ProviderInstanceEnvironment | undefined,
   hostEnvironment: NodeJS.ProcessEnv,
 ) {
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
   const baseEnvironment = { ...hostEnvironment };
+=======
+  const baseEnvironment: NodeJS.ProcessEnv = {
+    ...hostEnvironment,
+    CLAUDE_CODE_ENTRYPOINT: "t3-code",
+    // Undocumented. Without it Claude Code does not declare MCP Apps support to MCP servers, and
+    // servers that check for it leave out their app-only tools.
+    CLAUDE_CODE_MCP_APPS_HOST: "1",
+  };
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
   for (const name of CLAUDE_HOST_SESSION_VARIABLES) delete baseEnvironment[name];
   // The desktop runs the server as Node through Electron. Commands Claude runs inherit its env, so
   // an Electron app they start (VibeCodinger itself, VS Code) would run as Node and exit.
   delete baseEnvironment.ELECTRON_RUN_AS_NODE;
-  const environment = yield* mergeProviderInstanceEnvironment(instanceEnvironment, baseEnvironment);
+  const environment = yield* withVendorCliInstallPath(
+    yield* mergeProviderInstanceEnvironment(instanceEnvironment, baseEnvironment),
+  );
+  // A turned-off Claude never runs, so its settings stay unread.
+  if (!config.enabled) return environment;
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, environment))
     .CLAUDE_CODE_ENTRYPOINT;
   return settingsEntrypoint
@@ -106,7 +127,7 @@ const mainCheckoutRoot = Effect.fnUntraced(function* (checkout: string) {
   const path = yield* Path.Path;
   return yield* fileSystem.readFileString(path.join(checkout, ".git")).pipe(
     Effect.flatMap((pointer) => {
-      const gitDir = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1]?.trim();
+      const gitDir = parseGitfileTarget(pointer);
       if (gitDir === undefined) return Effect.succeed(checkout);
       const worktreeGitDir = path.resolve(checkout, gitDir);
       return fileSystem.readFileString(path.join(worktreeGitDir, "commondir")).pipe(
@@ -121,8 +142,7 @@ const mainCheckoutRoot = Effect.fnUntraced(function* (checkout: string) {
 });
 
 // Claude Code keeps .claude/settings.local.json at the repository root, or in cwd outside a
-// repository, on Windows, or when the root is home. Its owner check is skipped, so callers must
-// stay safe when Claude Code ignores the root file.
+// repository, on Windows, or when the root is home or its ownership cannot be verified.
 export const claudeLocalSettingsDirectory = Effect.fn("claudeLocalSettingsDirectory")(function* (
   cwd: string,
 ) {
@@ -135,10 +155,76 @@ export const claudeLocalSettingsDirectory = Effect.fn("claudeLocalSettingsDirect
       .pipe(Effect.orElseSucceed(() => false));
     if (isCheckout) {
       const root = yield* mainCheckoutRoot(directory);
-      return root === (yield* HostProcess.HomeDirectory) ? cwd : root;
+      const uid = yield* HostProcess.UserId;
+      if (root === cwd || root === (yield* HostProcess.HomeDirectory) || uid === undefined)
+        return cwd;
+      // Claude checks the directory itself and the two entries within it. Only .claude is optional.
+      const local = path.join(root, ".claude");
+      for (const entry of [root, path.join(root, ".git"), local]) {
+        const stat = entry === root ? fileSystem.stat(entry) : fileSystem.lstat(entry);
+        const owned = yield* stat.pipe(
+          Effect.match({
+            onFailure: (error) => entry === local && error.reason._tag === "NotFound",
+            onSuccess: (info) => Option.contains(info.uid, uid),
+          }),
+        );
+        if (!owned) return cwd;
+      }
+      return root;
     }
     if (path.dirname(directory) === directory) return cwd;
   }
+});
+
+export const decodeClaudeEnvSettings = Schema.decodeUnknownOption(
+  fromLenientJson(
+    Schema.StructWithRest(
+      Schema.Struct({ env: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) }),
+      [Schema.Record(Schema.String, Schema.Unknown)],
+    ),
+  ),
+);
+
+// Highest precedence first, including the main checkout's local settings for linked worktrees.
+export const claudeProjectSettingsPaths = Effect.fn("claudeProjectSettingsPaths")(function* (
+  cwd: string | null,
+  fileSystem: FileSystem.FileSystem,
+  path: Path.Path,
+  sources?: readonly string[],
+) {
+  if (cwd === null) return [];
+  const project =
+    sources === undefined || sources.includes("project")
+      ? [path.join(cwd, ".claude", "settings.json")]
+      : [];
+  if (sources !== undefined && !sources.includes("local")) return project;
+  const local = yield* claudeLocalSettingsDirectory(cwd).pipe(
+    Effect.provideService(FileSystem.FileSystem, fileSystem),
+    Effect.provideService(Path.Path, path),
+  );
+  return [
+    path.join(local, ".claude", "settings.local.json"),
+    ...(local === cwd ? [] : [path.join(cwd, ".claude", "settings.local.json")]),
+    ...project,
+  ];
+});
+
+// Only identify the credential. Project env must never be applied to machine-wide probes.
+export const readClaudeProjectOAuthToken = Effect.fn("readClaudeProjectOAuthToken")(function* (
+  cwd: string | null,
+  fileSystem: FileSystem.FileSystem,
+  path: Path.Path,
+  sources: readonly string[],
+) {
+  for (const file of yield* claudeProjectSettingsPaths(cwd, fileSystem, path, sources)) {
+    const raw = yield* fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => undefined));
+    if (raw === undefined) continue;
+    const settings = decodeClaudeEnvSettings(raw);
+    const token =
+      settings._tag === "Some" ? settings.value.env?.CLAUDE_CODE_OAUTH_TOKEN : undefined;
+    if (typeof token === "string") return token;
+  }
+  return undefined;
 });
 
 export const makeClaudeContinuationGroupKey = Effect.fn("makeClaudeContinuationGroupKey")(
@@ -177,5 +263,5 @@ export const claudeSignedOutMessage = (input: {
     input.configDir !== undefined
       ? ` from ${quotePath(input.cwd)}, with CLAUDE_CONFIG_DIR set to ${quotePath(input.configDir)}`
       : "";
-  return `Claude could not authenticate. For subscription login, run \`claude auth login\` on this environment's machine${configuration}, then start a new thread. For API-key authentication, check this instance's configured credentials.`;
+  return `Claude could not authenticate. Sign in to Claude Code in this provider's settings, or run \`claude auth login\` on this environment's machine${configuration}, then start a new thread. For API-key authentication, check this instance's configured credentials.`;
 };

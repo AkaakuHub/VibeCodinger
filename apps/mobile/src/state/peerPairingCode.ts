@@ -1,9 +1,15 @@
 import { createPeerPairingCodeCommand } from "@vibecodinger/client-runtime/state/peerPairingCode";
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import type { AuthMcpClientAccess, EnvironmentId } from "@vibecodinger/contracts";
+=======
+import { runAtomCommand, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import type { AuthMcpClientAccess } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as Result from "effect/Result";
 
 import { connectionAtomRuntime } from "../connection/runtime";

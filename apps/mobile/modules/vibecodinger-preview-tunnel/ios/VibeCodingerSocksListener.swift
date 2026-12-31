@@ -10,8 +10,14 @@ final class VibeCodingerSocksListener {
   private let queue = DispatchQueue(label: "com.t3tools.preview-tunnel")
   private let requestAccess: AccessRequest
   private var listener: NWListener?
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065:apps/mobile/modules/vibecodinger-preview-tunnel/ios/VibeCodingerSocksListener.swift
   private var connections: [ObjectIdentifier: VibeCodingerSocksConnection] = [:]
   private var failure: VibeCodingerTunnelFailure?
+=======
+  private var afterCancellation: (() -> Void)?
+  private var connections: [ObjectIdentifier: T3SocksConnection] = [:]
+  private var failure: T3TunnelFailure?
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446:apps/mobile/modules/t3-preview-tunnel/ios/T3SocksListener.swift
 
   /// Why the latest tunnel failed, or nil once one opened. The page's error alone can't tell.
   var lastFailure: VibeCodingerTunnelFailure? { queue.sync { failure } }
@@ -29,6 +35,17 @@ final class VibeCodingerSocksListener {
     onReady: @escaping (UInt16) -> Void,
     onFailed: @escaping () -> Void = {}
   ) {
+    // Rebind only the listening socket. Existing previews keep their accepted connections.
+    // The old listener owns its port until cancellation completes.
+    if let listener, listener.state == .ready {
+      afterCancellation = { [weak self] in
+        self?.start(port: port, onReady: onReady, onFailed: onFailed)
+      }
+      listener.cancel()
+      return
+    }
+    listener?.cancel()
+    listener = nil
     let parameters = NWParameters.tcp
     parameters.allowLocalEndpointReuse = true
     parameters.requiredLocalEndpoint = .hostPort(
@@ -36,11 +53,20 @@ final class VibeCodingerSocksListener {
     )
     guard let listener = try? NWListener(using: parameters) else { return onFailed() }
     self.listener = listener
-    listener.stateUpdateHandler = { [weak listener] state in
-      switch state {
-      case .ready: if let port = listener?.port?.rawValue { onReady(port) }
-      case .failed: onFailed()
-      default: break
+    listener.stateUpdateHandler = { [weak self, weak listener] state in
+      DispatchQueue.main.async {
+        guard let self, let listener, self.listener === listener else { return }
+        if let restart = self.afterCancellation {
+          guard case .cancelled = state else { return }
+          self.afterCancellation = nil
+          self.listener = nil
+          return restart()
+        }
+        switch state {
+        case .ready: if let port = listener.port?.rawValue { onReady(port) }
+        case .failed: onFailed()
+        default: break
+        }
       }
     }
     listener.newConnectionHandler = { [weak self] connection in
@@ -59,14 +85,6 @@ final class VibeCodingerSocksListener {
       socks.start()
     }
     listener.start(queue: queue)
-  }
-
-  func stop() {
-    queue.async { [self] in
-      listener?.cancel()
-      for socks in connections.values { socks.close() }
-      connections.removeAll()
-    }
   }
 }
 

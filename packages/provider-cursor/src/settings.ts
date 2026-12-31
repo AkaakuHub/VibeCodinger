@@ -1,8 +1,14 @@
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import {
   CustomModelSetting,
   makeProviderSettingsSchema,
   TrimmedString,
 } from "@vibecodinger/contracts";
+=======
+import { TrimmedString } from "@vibecodinger/contracts/baseSchemas";
+import { CustomModelSetting } from "@vibecodinger/contracts/model";
+import { makeProviderSettingsSchema } from "@vibecodinger/contracts/settings";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

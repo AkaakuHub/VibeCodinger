@@ -16,7 +16,7 @@ import type {
   IssueReaction,
   IssueReactionContent,
   IssueState,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/issue";
 import { decodeJsonResult } from "@vibecodinger/shared/schemaJson";
 import type { TrackerIssueSummary } from "@vibecodinger/source-control-core/server/IssueTracker";
 

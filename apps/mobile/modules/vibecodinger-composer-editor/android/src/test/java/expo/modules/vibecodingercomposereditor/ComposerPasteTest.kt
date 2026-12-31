@@ -9,7 +9,9 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ProviderInfo
+import android.graphics.Typeface
 import android.net.Uri
+import android.text.Spanned
 import android.view.DragEvent
 import android.view.View
 import android.view.KeyEvent
@@ -89,6 +91,35 @@ class ComposerPasteTest {
     assertEquals("", T3ComposerClipboard.read(context)["fragment"])
     clipboard.setPrimaryClip(ClipData.newPlainText("other app", copiedText))
     assertEquals("", T3ComposerClipboard.read(context)["fragment"])
+  }
+
+  @Test
+  fun keyboardSwipeDeletesTheWholeCitationAndOnlyTheRequestedText() {
+    val citation = "[Assistant quote](t3-citation://v1/turn?text=hello)"
+    val draft = "keep $citation words after"
+    editor.setText(draft)
+    val chip = T3ContextChip(T3ContextChip.Content("hello"), 16f, Typeface.DEFAULT, 0, 320f, 1f)
+    editor.text.setSpan(
+      ComposerChipSpan(chip),
+      draft.indexOf(citation),
+      draft.indexOf(" words"),
+      Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+    )
+    val caret = draft.indexOf(" after")
+    editor.setSelection(caret)
+    val connection = editor.onCreateInputConnection(EditorInfo())!!
+
+    editor.readOnly = true
+    assertTrue(connection.deleteSurroundingText("hello) words".length, 0))
+    assertEquals(draft, editor.text.toString())
+    assertEquals(caret, editor.selectionStart)
+    assertEquals(caret, editor.selectionEnd)
+
+    editor.readOnly = false
+    assertTrue(connection.deleteSurroundingText("hello) words".length, 0))
+
+    assertEquals("keep  after", editor.text.toString())
+    assertEquals("keep ".length, editor.selectionStart)
   }
 
   @Test
@@ -306,6 +337,79 @@ class ComposerPasteTest {
   }
 
   @Test
+  fun attachContextClipboardPreservesExistingRichHtml() {
+    val copied = "Bold [short](t3-context://v1/file/file_1)"
+    val canonical = "Bold [index.ts](t3-context://v1/file/file_1)"
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "EnrichedMarkdown",
+        copied,
+        "<html><body><b>Bold</b> <a href=\"t3-context://v1/file/file_1\">short</a></body></html>"
+      )
+    )
+
+    T3ComposerClipboard.attach(context, canonical, fragment, copied)
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    assertEquals(canonical, item?.text?.toString())
+    val html = item?.htmlText.orEmpty()
+    assertTrue(html.startsWith("<html data-t3-context-fragment=\""))
+    assertTrue(html.contains("<b>Bold</b>"))
+  }
+
+  @Test
+  fun attachContextClipboardAddsMetadataWhenBodyMentionsFragmentAttribute() {
+    val copied = "Check data-t3-context-fragment=foo and [index.ts](t3-context://v1/file/file_1)"
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "EnrichedMarkdown",
+        copied,
+        "<html><body><p>Check data-t3-context-fragment=foo and index.ts</p></body></html>"
+      )
+    )
+
+    T3ComposerClipboard.attach(context, copied, fragment, copied)
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    val html = item?.htmlText.orEmpty()
+    assertTrue(html.startsWith("<html data-t3-context-fragment=\""))
+    assertTrue(html.contains("Check data-t3-context-fragment=foo"))
+
+    clipboard.setPrimaryClip(
+      ClipData.newHtmlText(
+        "Bridge",
+        copied,
+        "<p>Check data-t3-context-fragment=foo and index.ts</p>"
+      )
+    )
+    assertTrue(T3ComposerClipboard.read(context)["fragment"].orEmpty().contains("file_1"))
+  }
+
+  @Test
+  fun attachContextClipboardSkipsWhenClipboardAlreadyChanged() {
+    val fragment =
+      """{"version":1,"source":{"environmentId":"env-1"},""" +
+        """"records":[{"contextId":"file_1","kind":"file","label":"index.ts"}]}"""
+    clipboard.setPrimaryClip(ClipData.newPlainText("Other", "newer copy"))
+
+    T3ComposerClipboard.attach(
+      context,
+      "Bold [index.ts](t3-context://v1/file/file_1)",
+      fragment
+    )
+
+    val item = clipboard.primaryClip?.getItemAt(0)
+    assertEquals("newer copy", item?.text?.toString())
+    assertNull(item?.htmlText)
+  }
+
+  @Test
   fun autofillCannotWriteIntoTheDraft() {
     assertEquals(
       "Autofill services such as SMS verification codes must not target the composer",
@@ -429,10 +533,12 @@ class ComposerPasteTest {
 
   private class DropImageProvider : ContentProvider() {
     override fun onCreate() = true
+
     override fun getType(uri: Uri): String {
       if (uri.lastPathSegment == "denied.png") throw SecurityException("No image read grant")
       return if (uri.lastPathSegment?.endsWith(".jpg") == true) "image/jpeg" else "image/png"
     }
+
     override fun query(
       uri: Uri,
       projection: Array<out String>?,
@@ -440,8 +546,11 @@ class ComposerPasteTest {
       selectionArgs: Array<out String>?,
       sortOrder: String?
     ): Cursor? = null
+
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+
     override fun update(
       uri: Uri,
       values: ContentValues?,

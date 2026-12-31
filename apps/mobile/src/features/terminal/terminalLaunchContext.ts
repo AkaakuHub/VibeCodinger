@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { useState } from "react";
 
 interface TerminalLocationLike {

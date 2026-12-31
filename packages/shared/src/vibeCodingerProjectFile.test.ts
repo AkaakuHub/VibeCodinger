@@ -1,10 +1,14 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065:packages/shared/src/vibeCodingerProjectFile.test.ts
 import {
   parseVibeCodingerProjectFile,
   VibeCodingerProjectFileFromJson,
 } from "./vibeCodingerProjectFile.ts";
+=======
+import { T3ProjectFileFromJson } from "./t3ProjectFile.ts";
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446:packages/shared/src/t3ProjectFile.test.ts
 
 const decodeJson = Schema.decodeUnknownSync(VibeCodingerProjectFileFromJson);
 
@@ -22,6 +26,7 @@ describe("VibeCodingerProjectFileFromJson", () => {
     expect(decoded.scripts?.[0]).toEqual({ name: "Dev", command: "pnpm dev", stopOnSettle: true });
   });
 });
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065:packages/shared/src/vibeCodingerProjectFile.test.ts
 
 describe("parseVibeCodingerProjectFile", () => {
   it("reads project defaults from JSONC with a URL in a block comment", () => {
@@ -33,3 +38,5 @@ describe("parseVibeCodingerProjectFile", () => {
     ).toEqual({ defaultThreadEnvMode: "worktree" });
   });
 });
+=======
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446:packages/shared/src/t3ProjectFile.test.ts

@@ -1,4 +1,4 @@
-import { DesktopCliCommandStateSchema } from "@vibecodinger/contracts";
+import { DesktopCliCommandStateSchema } from "@vibecodinger/contracts/ipc";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

@@ -1,3 +1,4 @@
+<<<<<<< 969ac064d81582e012a94a10faf7c7e74cd1d065
 import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
 
 const SHOWCASE_LOCAL_ENVIRONMENT_DISPLAY_URLS: Readonly<Record<string, string>> = {
@@ -26,3 +27,52 @@ export function resolveShowcaseEnvironmentUpdateDisplayUrl(input: {
     ? input.actualDisplayUrl
     : input.submittedDisplayUrl;
 }
+=======
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+
+import type { RelayEnvironmentView } from "../connection/useConnectionController";
+import type { ConnectedEnvironmentSummary } from "../../state/remote-runtime-types";
+
+const pocketPiId = EnvironmentId.make("showcase-pocket-pi");
+const pocketPiEndpoint = {
+  httpBaseUrl: "https://pocket-pi.t3.sh",
+  wsBaseUrl: "wss://pocket-pi.t3.sh",
+  providerKind: "t3_relay" as const,
+};
+
+export const SHOWCASE_CONNECTED_CLOUD_ENVIRONMENTS: ReadonlyArray<ConnectedEnvironmentSummary> = [
+  {
+    environmentId: EnvironmentId.make("showcase-studio-gpu"),
+    // oxlint-disable-next-line vibecodinger/no-untranslated-copy -- showcase fixture data
+    environmentLabel: "Studio GPU Pod",
+    displayUrl: "https://studio-gpu.t3.sh",
+    isRelayManaged: true,
+    isEnabled: true,
+    isPinned: false,
+    connectionState: "connected",
+    connectionError: null,
+    connectionErrorTraceId: null,
+  },
+];
+
+export const SHOWCASE_AVAILABLE_CLOUD_ENVIRONMENTS: ReadonlyArray<RelayEnvironmentView> = [
+  {
+    environment: {
+      environmentId: pocketPiId,
+      // oxlint-disable-next-line vibecodinger/no-untranslated-copy -- showcase fixture data
+      label: "Pocket Pi",
+      endpoint: pocketPiEndpoint,
+      linkedAt: "2026-07-16T08:00:00.000Z",
+    },
+    availability: "online",
+    status: {
+      environmentId: pocketPiId,
+      endpoint: pocketPiEndpoint,
+      status: "online",
+      checkedAt: "2026-07-16T08:41:00.000Z",
+    },
+    error: null,
+    traceId: null,
+  },
+];
+>>>>>>> edf1664e3915d0278b07286584b31cc83f0ae446
