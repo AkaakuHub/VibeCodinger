@@ -10,6 +10,10 @@ The Words tarball comes from the [`fork/t3-words` branch](https://github.com/pin
 - `texDelimiters`: with `math`, `\(…\)` and `\[…\]` are math, as T3's llm-math reads them.
 - `autolinkBoundaries`: end ASCII bare URLs before CJK/Arabic punctuation and keep trailing `_`/`~` when not closing emphasis.
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 To replace it, commit the change on `fork/t3-words`, bump `packages/words/package.json` to the next `0.2.2-t3.N` and update `t3-fork.json`'s `source`, then run `moon run words:build` (or `node scripts/build.ts && tsdown`) and `npm pack` in `packages/words`. Name the archive with the first eight characters of the source commit, such as `pierre-words-0.2.2-vendor.4-7c04b7f1.tgz`, update the path in `apps/web/package.json`, and run `vp i`.
+=======
+To change it, follow [Changing a fork](../../mobile/deps/README.md#changing-a-fork): the pull request goes to `fork/t3-words` and bumps `packages/words/package.json` to the next `0.2.2-t3.N`. Then update the path in `apps/web/package.json`.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 Change it through the fork, never with a pnpm patch: the next tarball would drop the patch without a trace.

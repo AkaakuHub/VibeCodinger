@@ -1,6 +1,7 @@
 /// <reference types="vite-plus/client" />
 
-import type { DesktopBridge, ThreadId } from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { DesktopBridge } from "@vibecodinger/contracts/ipc";
 
 interface ImportMetaEnv {
   readonly VITE_HTTP_URL: string;
@@ -11,7 +12,15 @@ interface ImportMetaEnv {
   readonly VITE_CLERK_PUBLISHABLE_KEY: string;
   readonly VITE_CLERK_JWT_TEMPLATE: string;
   readonly VITE_CLERK_CLI_OAUTH_CLIENT_ID: string;
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   readonly VIBECODINGER_DESKTOP_UPDATE_REPOSITORY: string;
+=======
+  readonly VITE_T3CODE_RELAY_URL: string;
+  readonly VITE_RELAY_OTLP_TRACES_URL: string;
+  readonly VITE_RELAY_OTLP_TRACES_DATASET: string;
+  readonly VITE_RELAY_OTLP_TRACES_TOKEN: string;
+  readonly T3CODE_DESKTOP_UPDATE_REPOSITORY: string;
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   readonly APP_VERSION: string;
 }
 

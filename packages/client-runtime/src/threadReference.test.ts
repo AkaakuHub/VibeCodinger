@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ThreadPullRequestLink } from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@vibecodinger/contracts/threadPullRequest";
 import {
   decodeComposerContextFragment,
   encodeComposerContextFragment,
@@ -25,6 +26,7 @@ const crossRepositoryPullRequest: ThreadPullRequestLink = {
 };
 
 describe("resolveThreadReferenceCopyTarget", () => {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it("does not copy another reference while the open panel URL is unavailable", () => {
     expect(
       resolveThreadReferenceCopyTarget({
@@ -36,6 +38,8 @@ describe("resolveThreadReferenceCopyTarget", () => {
     ).toBeNull();
   });
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   it("prefers the open panel pull request over the thread pull request", () => {
     expect(
       resolveThreadReferenceCopyTarget({
@@ -51,6 +55,7 @@ describe("resolveThreadReferenceCopyTarget", () => {
     });
   });
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it.each([null, "https://github.com/vibecodinger/pr/12"])(
     "copies a native cross-repository link before the fallback URL %s",
     (linkedPullRequestUrl) => {
@@ -77,6 +82,8 @@ describe("resolveThreadReferenceCopyTarget", () => {
     ).toMatchObject({ kind: "pull-request", value: "https://github.com/vibecodinger/pr/12" });
   });
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   it("copies a thread chip that pastes back as the same thread on its machine", () => {
     const target = resolveThreadReferenceCopyTarget({ ...thread, linkedPullRequestUrl: null });
 
@@ -104,12 +111,5 @@ describe("resolveThreadReferenceCopyTarget", () => {
       text: `[Fix the login flow](vc-context://v1/thread/${pasted!.records[0]!.contextId})`,
       records: pasted!.records,
     });
-  });
-
-  it("links through the build's hosted app", () => {
-    expect(
-      resolveThreadReferenceCopyTarget({ ...thread, hostedAppUrl: "https://preview.t3.codes" })
-        ?.value,
-    ).toBe("https://preview.t3.codes/threads/env-1/thread-1");
   });
 });

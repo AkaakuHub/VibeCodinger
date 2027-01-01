@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
-import type { ScopedThreadRef } from "@vibecodinger/contracts";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import { useNavigate } from "@tanstack/react-router";
 
 import { type LinkedThreadSurface, linkedThreadRouteParams } from "../linkedThreadSurface";

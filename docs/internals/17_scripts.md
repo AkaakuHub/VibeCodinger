@@ -1,7 +1,11 @@
 # Scripts
 
-Repository and package scripts are written in TypeScript with Effect and `effect/cli`, executed directly by the pinned Node runtime (`#!/usr/bin/env node`). Do not route around Effect with plain Node glue scripts.
+Follow [build-npm-launcher.ts](../../scripts/build-npm-launcher.ts).
+Use TypeScript on pinned Node, `effect/cli` for arguments and Effect platform services
+through `NodeServices` for files, processes and config. Scope resources and export testable
+[Effect functions](02_effect-services.md). Guard `NodeRuntime.runMain` with `if (import.meta.main)`.
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 ## Rules
 
 - **CLI parsing with `effect/cli`.** Define commands, flags, and positional args with `Command.make`, `Flag`, and `Argument` (validating values with `Flag.withSchema`). Do not hand-roll `process.argv` parsers or add third-party CLI parsers.
@@ -23,3 +27,7 @@ Repository and package scripts are written in TypeScript with Effect and `effect
 ## Exceptions
 
 Thin bootstrap shims that run before dependencies exist (such as `scripts/install.sh` / `scripts/install.ps1` and the zero-dependency `scripts/npm-launcher/vibecodinger.mjs`) and e2e test files under `scripts/scenarios/` (which run under the `e2e` runner) do not use `effect/cli`.
+=======
+Exceptions include dependency-free bootstrap shims, workflow helpers in `.github/scripts/*.cjs`
+and scenarios run by `e2e`.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b

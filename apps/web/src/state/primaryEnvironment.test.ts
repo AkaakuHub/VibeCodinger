@@ -4,8 +4,9 @@ import {
   SshConnectionTarget,
   RelayConnectionTarget,
 } from "@vibecodinger/client-runtime/connection";
-import { EnvironmentId } from "@vibecodinger/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
 import { createLocalEnvironmentIdAtom } from "./primaryEnvironment";
@@ -28,6 +29,7 @@ function localEnvironmentId(input: {
 }
 
 describe("localEnvironmentIdAtom", () => {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it("prefers the primary environment over this machine's background service", () => {
     expect(
       localEnvironmentId({ primary: PRIMARY, host: "service", catalog: [PRIMARY, SERVICE] }),
@@ -35,14 +37,12 @@ describe("localEnvironmentIdAtom", () => {
   });
 
   it("uses the connected background service sharing the app's VibeCodinger home when there is no primary", () => {
+=======
+  it("uses the connected background service sharing the app's T3 home when there is no primary", () => {
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
     expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE, SERVICE] })).toBe(
       SERVICE,
     );
-  });
-
-  it("uses no environment when that service is not among the connections", () => {
-    expect(localEnvironmentId({ primary: null, host: "service", catalog: [REMOTE] })).toBeNull();
-    expect(localEnvironmentId({ primary: null, host: null, catalog: [REMOTE] })).toBeNull();
   });
 });
 

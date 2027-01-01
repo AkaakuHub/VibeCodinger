@@ -1,10 +1,19 @@
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04:apps/web/src/hooks/useVibeCodingerProjectFileScripts.ts
   VIBECODINGER_PROJECT_FILE_NAME,
   type EnvironmentId,
   type VibeCodingerProjectFile,
   type VibeCodingerProjectFileScript,
 } from "@vibecodinger/contracts";
 import { parseVibeCodingerProjectFile } from "@vibecodinger/shared/vibeCodingerProjectFile";
+=======
+  T3_PROJECT_FILE_NAME,
+  type T3ProjectFile,
+  type T3ProjectFileScript,
+} from "@vibecodinger/contracts/t3ProjectFile";
+import { parseT3ProjectFile } from "@vibecodinger/shared/t3ProjectFile";
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b:apps/web/src/hooks/useT3ProjectFileScripts.ts
 
 import { useProjectFileQuery } from "~/components/files/projectFilesQueryState";
 

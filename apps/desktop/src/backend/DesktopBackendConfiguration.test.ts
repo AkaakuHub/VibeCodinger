@@ -16,7 +16,7 @@ import * as ManagedRuntime from "effect/ManagedRuntime";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
@@ -56,6 +56,7 @@ const layerServerExposure = Layer.succeed(DesktopServerExposure.DesktopServerExp
   configureFromSettings: () => Effect.die("unexpected configureFromSettings"),
   setMode: () => Effect.die("unexpected setMode"),
   setTailscaleServeEnabled: () => Effect.die("unexpected setTailscaleServeEnabled"),
+  disableRetiredTailscaleServe: Effect.void,
   getAdvertisedEndpoints: Effect.succeed([]),
 } satisfies DesktopServerExposure.DesktopServerExposure["Service"]);
 
@@ -273,14 +274,13 @@ describe("DesktopBackendConfiguration", () => {
     ),
   );
 
-  it.effect("resolvePrimary starts from server.asar without materializing the WSL tree", () =>
+  it.effect("resolvePrimary keeps the app's Windows health detector out of the backend", () =>
     Effect.gen(function* () {
       const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
       const baseDir = yield* fileSystem.makeTempDirectoryScoped({
         prefix: "vibecodinger-desktop-backend-config-test-",
       });
-      const resourcesPath = path.join(baseDir, "resources");
+      const hostEnv = { __COMPAT_LAYER: "DetectorsAppHealth" };
 
       const config = yield* Effect.gen(function* () {
         const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
@@ -291,31 +291,19 @@ describe("DesktopBackendConfiguration", () => {
             Layer.provideMerge(layerServerExposure),
             Layer.provideMerge(DesktopAppSettings.layerTest()),
             Layer.provideMerge(DesktopWslEnvironment.layerTest()),
-            Layer.provideMerge(
-              Layer.succeed(
-                DesktopWslServerTree.DesktopWslServerTree,
-                DesktopWslServerTree.DesktopWslServerTree.of({
-                  ensure: Effect.die("Windows primary must not extract the WSL server tree"),
-                  cleanupLegacy: Effect.die("Windows primary must not clean the WSL server tree"),
-                }),
-              ),
-            ),
-            Layer.provideMerge(
-              layerEnvironment(baseDir, {
-                appPath: `${resourcesPath}/app.asar`,
-                platform: "win32",
-                resourcesPath,
-              }),
-            ),
+            Layer.provideMerge(DesktopWslServerTree.layerTest()),
+            Layer.provideMerge(layerEnvironment(baseDir, { platform: "win32" })),
           ),
         ),
+        Effect.provideService(HostProcess.Environment, hostEnv),
+        Effect.provideService(HostProcess.Platform, "win32"),
       );
 
-      assert.equal(
-        config.entryPath,
-        path.join(resourcesPath, "server.asar/apps/server/dist/bin.mjs"),
-      );
-      assert.equal(config.env.ELECTRON_RUN_AS_NODE, "1");
+      const backendEnv: Record<string, string | undefined> = {
+        ...(config.extendEnv ? hostEnv : {}),
+        ...config.env,
+      };
+      assert.isUndefined(backendEnv.__COMPAT_LAYER);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
@@ -449,9 +437,17 @@ describe("DesktopBackendConfiguration", () => {
             "~",
             "--exec",
             "env",
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
             `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${resolvedPath}`,
             `VIBECODINGER_HOME=${appDataHome}`,
             `${linuxAppRoot}/vibecodinger`,
+=======
+            "-u",
+            "SHELL",
+            `PATH=${resolvedPath}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin`,
+            `T3CODE_HOME=${t3Home}`,
+            `${linuxAppRoot}/t3`,
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
             "--bootstrap-fd",
             "0",
           ]);
@@ -508,6 +504,9 @@ describe("DesktopBackendConfiguration", () => {
 
   it.effect("resolveWsl falls back to the mounted runtime when archive staging fails", () => {
     const observedNodePtyRoots: string[] = [];
+    const nodePath = "/home/test/.nvm/versions/node/v24.0.0/bin/node";
+    const resolvedPath =
+      "/home/test/.local/bin:/home/test/.nvm/versions/node/v24.0.0/bin:/usr/bin:/bin";
     return withPackagedWslHarness(
       {
         archiveHash: "b".repeat(64),
@@ -517,9 +516,15 @@ describe("DesktopBackendConfiguration", () => {
             observedNodePtyRoots.push(root);
             return {
               ok: true,
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
               nodePath: "/usr/bin/node",
               resolvedPath: "/usr/bin:/bin",
               appDataHome: null,
+=======
+              nodePath,
+              resolvedPath,
+              t3Home: null,
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
             };
           },
         }),
@@ -531,7 +536,11 @@ describe("DesktopBackendConfiguration", () => {
 
           assert.deepEqual(observedNodePtyRoots, [mountedAppRoot]);
           assert.equal(config.entryPath, mountedEntryPath);
-          assert.include(config.args, "/usr/bin/node");
+          assert.include(
+            config.args,
+            `PATH=${resolvedPath}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/sbin`,
+          );
+          assert.include(config.args, nodePath);
           assert.include(config.args, `${mountedAppRoot}/apps/server/dist/bin.mjs`);
           assert.isUndefined(config.wslRuntimeId);
           assert.isTrue(Option.isNone(config.preflightFailure));
@@ -539,22 +548,30 @@ describe("DesktopBackendConfiguration", () => {
     );
   });
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it.effect("resolveWsl does not stage a runtime when the login-shell probe fails", () => {
     const archiveHash = "c".repeat(64);
     const stagedAppRoot = `/home/test/.vibecodinger/wsl-runtime/sha256-${archiveHash}`;
     let probeCount = 0;
     const observedNodePtyRoots: string[] = [];
+=======
+  it.effect("resolveWsl runs no wsl.exe once WSL is uninstalled while Desktop is open", () => {
+    const wslLaunches: Array<string> = [];
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
     return withPackagedWslHarness(
       {
-        archiveHash,
+        archiveHash: "c".repeat(64),
         wsl: () => ({
-          prepareRuntime: () => {
-            throw new Error("a failed probe must not stage the runtime");
+          recheckAvailability: () => false,
+          windowsToWslPath: () => {
+            wslLaunches.push("wslpath");
+            return Option.some("/mnt/c/app");
           },
-          probeRuntime: () => {
-            probeCount += 1;
-            return { ok: false, reason: "WSL login-shell PATH could not be resolved" };
+          getDistroIp: () => {
+            wslLaunches.push("hostname -I");
+            return Option.some("172.27.0.99");
           },
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
           ensureNodePty: (_distro, root) => {
             observedNodePtyRoots.push(root);
             return {
@@ -596,21 +613,21 @@ describe("DesktopBackendConfiguration", () => {
             reason: "WSL backend preflight timed out while probing for Node.js.",
             fatal: false,
           }),
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
         }),
       },
       () =>
         Effect.gen(function* () {
           const configuration = yield* DesktopBackendConfiguration.DesktopBackendConfiguration;
-          const config = yield* configuration.resolveWsl({ port: 5000, distro: "Ubuntu" });
-          const failure = Option.getOrThrow(config.preflightFailure);
-
-          assert.isFalse(failure.fatal);
-          assert.equal(failure.retryLimit, 12);
-          assert.include(failure.reason, "timed out");
+          const config = yield* configuration.resolveWsl({ port: 5000, distro: null });
+          assert.isTrue(Option.isSome(config.preflightFailure));
+          assert.deepEqual(wslLaunches, []);
         }),
     );
   });
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it.effect(
     "resolveWsl preserves inherited PATH with quote-sensitive values as separate args",
     () =>
@@ -683,6 +700,8 @@ describe("DesktopBackendConfiguration", () => {
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   it.effect("resolvePrimary and resolveWsl share one token under concurrent resolution", () =>
     withHarness(
       Effect.gen(function* () {
@@ -825,6 +844,7 @@ describe("DesktopBackendConfiguration", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it.effect(
     "resolvePrimary falls back to the Windows primary when wsl-only but WSL is unavailable",
     () =>
@@ -990,12 +1010,20 @@ describe("DesktopBackendConfiguration", () => {
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   it("resolvePrimaryLabel is runSync-safe against the real WSL availability probe", async () => {
     // oxlint-disable-next-line vibecodinger/no-manual-effect-runtime-in-tests -- This test intentionally replicates the sync IPC handler's runSync path to catch a regression to async-only resolution; it.effect would mask it.
     const runtime = ManagedRuntime.make(
       layerBackendConfiguration().pipe(
         Layer.provideMerge(layerServerExposure),
-        Layer.provideMerge(DesktopAppSettings.layerTest()),
+        Layer.provideMerge(
+          DesktopAppSettings.layerTest({
+            ...DesktopAppSettings.DEFAULT_DESKTOP_SETTINGS,
+            wslOnly: true,
+            wslBackendEnabled: true,
+          }),
+        ),
         Layer.provideMerge(DesktopWslServerTree.layerTest()),
         Layer.provideMerge(DesktopWslEnvironment.layer),
         Layer.provideMerge(DesktopManagedPolicy.layerTest()),
@@ -1007,7 +1035,15 @@ describe("DesktopBackendConfiguration", () => {
             ),
           ),
         ),
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
         Layer.provideMerge(layerEnvironment("/tmp/vc-wsl-isavailable", { platform: "win32" })),
+=======
+        Layer.provideMerge(layerEnvironment("/tmp/t3-wsl-isavailable", { platform: "win32" })),
+        // A WINDIR with no wsl.exe keeps the probe off the host's real System32 on Windows.
+        Layer.provideMerge(
+          Layer.succeed(HostProcess.Environment, { WINDIR: "/tmp/t3-wsl-isavailable/Windows" }),
+        ),
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     );
@@ -1017,7 +1053,7 @@ describe("DesktopBackendConfiguration", () => {
       );
       // oxlint-disable-next-line vibecodinger/no-manual-effect-runtime-in-tests -- Same reason: this is the synchronous resolution the IPC handler performs.
       const label = Effect.runSync(configuration.resolvePrimaryLabel);
-      assert.equal(typeof label, "string");
+      assert.equal(label, "Windows");
     } finally {
       await runtime.dispose();
     }

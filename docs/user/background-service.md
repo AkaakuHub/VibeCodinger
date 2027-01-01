@@ -1,8 +1,11 @@
 # Running VibeCodinger in the background
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 On Linux, macOS, and Windows, VibeCodinger can run as a service for your user so you
 do not need to keep a terminal open.
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 ## Manage the service
 
 Install the `vibecodinger` CLI first ([Install VibeCodinger](./install.md#command-line)), then
@@ -42,10 +45,20 @@ downloaded versions after showing you the list and asking once. Your projects,
 threads, and settings under `~/.vibecodinger/userdata` are kept, along with `service.env`
 under VibeCodinger home. Pass `--yes` from a script.
 
+## Use the desktop app on the same computer
+
+Only one server can use a T3 home at a time. If the service is already running when you open the desktop app, choose **Turn off and open**. This turns off **Settings → Environments → Local environment** and leaves the service running.
+
+If your projects don't appear, sign in to T3 Connect, or run `t3 pair` and add the link in **Settings → Environments**. To go back to the app's own server, run `t3 service uninstall`, then turn **Local environment** back on.
+
 ## Local network access
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 A new service answers only on this machine. To connect other devices on the
 tailnet, set up [direct TLS over Tailscale](./remote-access.md#direct-tls-over-tailscale).
+=======
+See [remote pairing](./remote-access.md#pair-over-a-lan-or-private-network). Linux VMs automatically expose only Tailscale for direct access. Use `t3 up --lan` to enable LAN or `t3 up --no-lan` to stop. On untrusted networks set `T3CODE_HOST=127.0.0.1` in `service.env` to keep traffic inside Connect. It overrides `T3CODE_LAN`.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 ## Configure the service environment
 
@@ -71,8 +84,9 @@ A missing file is ignored; other read failures stop service startup.
 If the file contains credentials, restrict access to that file with `chmod 600`
 (for the default VibeCodinger home, `chmod 600 ~/.vibecodinger/service.env`).
 
-## Platform support
+If an agent is missing, set **Settings → Providers → Command** to its absolute path on the host. After restarting, check `t3 service status` and refresh the provider.
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 Linux needs systemd user services. Setup enables lingering so VibeCodinger starts at
 boot and keeps running after logout. If this needs administrator permission,
 setup prints a recovery command before changing the service.
@@ -103,6 +117,12 @@ also offers to protect them, so you can still reach the machine. Memory
 protection takes effect at once. The server's protection from the kernel's
 out-of-memory killer takes effect after `vibecodinger service restart`. `vibecodinger service status` reports whether
 the protection is in place, and `vibecodinger service protect --undo` removes it.
+=======
+## Keep running after logout
+
+- Linux needs systemd user services and lingering. For memory pressure run `t3 service protect` as your user, review the changes before granting sudo, then restart the service. Reverse with `t3 service protect --undo`.
+- On macOS and Windows stay logged in and lock the screen. On macOS, if protected folders fail, grant Full Disk Access to the `t3` path in `~/Library/LaunchAgents/com.t3tools.t3code.service.plist`.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 ## Troubleshooting
 
@@ -148,12 +168,18 @@ Downloads, it may need Full Disk Access for the `vibecodinger` executable listed
 
 ## Reclaim database space
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 VibeCodinger removes internal history older than a day on its own while it runs;
 your conversations are kept. Databases created before this shrank automatically
 still hold the freed space on disk until a one-time offline repair returns it
 and turns on automatic shrinking. Settings > Maintenance (web and desktop) or
 Settings > Maintenance (mobile) suggests the repair when at least 1 GiB can be
 reclaimed.
+=======
+**Settings → Labs → Delete old tool calls** permanently removes older tool details and reasoning above 1 GiB, including inactive subagent output after two days and ordinary thread output after 30. Compaction can shorten older calls after two days. Messages remain. Turn this off on each host to stop deletion. Lost details stay lost and long outputs can still be truncated.
+
+Space returns gradually. **Settings → Maintenance → Reclaim** forces compaction and **stops running agents**. Older databases need this once before they shrink automatically.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 When the desktop app or the background service runs VibeCodinger on that machine,
 select **Reclaim** in Settings on web or desktop. VibeCodinger checks for free disk

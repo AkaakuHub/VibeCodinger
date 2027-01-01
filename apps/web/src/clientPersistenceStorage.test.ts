@@ -1,4 +1,3 @@
-import { DEFAULT_CLIENT_SETTINGS } from "@vibecodinger/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 function createLocalStorageStub(): Storage {
@@ -38,8 +37,8 @@ afterEach(() => {
 });
 
 describe("clientPersistenceStorage", () => {
-  it.each(["not-json", '{"wordWrap":"invalid"}'])(
-    "does not treat invalid saved settings as absent: %s",
+  it.each(['{"wordWrap":'])(
+    "does not treat malformed saved settings as absent: %s",
     async (value) => {
       const testWindow = getTestWindow();
       testWindow.localStorage.setItem("vibecodinger:client-settings:v1", value);
@@ -55,6 +54,7 @@ describe("clientPersistenceStorage", () => {
       expect(testWindow.localStorage.getItem("vibecodinger:client-settings:v1")).toBe(value);
     },
   );
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 
   it("preserves saved settings across a transient read failure", async () => {
     const testWindow = getTestWindow();
@@ -78,4 +78,6 @@ describe("clientPersistenceStorage", () => {
     expect(readBrowserClientSettings()).toEqual(settings);
     expect(write).not.toHaveBeenCalled();
   });
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 });

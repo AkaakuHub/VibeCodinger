@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
-import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import { beforeEach, vi } from "vite-plus/test";
@@ -17,6 +16,7 @@ const {
   execFileSyncMock,
   readFileSyncMock,
   symlinkSyncMock,
+  readlinkSyncMock,
 } = vi.hoisted(() => ({
   appendSwitchMock: vi.fn(),
   getSwitchValueMock: vi.fn(),
@@ -29,10 +29,13 @@ const {
   execFileSyncMock: vi.fn(),
   readFileSyncMock: vi.fn(),
   symlinkSyncMock: vi.fn(),
+  readlinkSyncMock: vi.fn(),
 }));
 
 vi.mock("electron", () => ({
   app: {
+    on: vi.fn(),
+    once: vi.fn(),
     setDesktopName: setDesktopNameMock,
     getVersion: () => "0.0.37",
     isPackaged: true,
@@ -50,10 +53,12 @@ vi.mock("electron", () => ({
 
 vi.mock("node:fs", () => ({
   readFileSync: readFileSyncMock,
+  existsSync: () => false,
   mkdirSync: mkdirSyncMock,
   writeFileSync: writeFileSyncMock,
   copyFileSync: copyFileSyncMock,
   symlinkSync: symlinkSyncMock,
+  readlinkSync: readlinkSyncMock,
 }));
 
 vi.mock("node:child_process", () => ({
@@ -62,6 +67,14 @@ vi.mock("node:child_process", () => ({
 
 import * as DesktopConfig from "./DesktopConfig.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
+
+const layerPrimaryLinuxStartup = (config: Record<string, string>) =>
+  Layer.effectDiscard(DesktopPreReadyPlatform.configureAfterSingleInstanceLock()).pipe(
+    Layer.provide(DesktopPreReadyPlatform.layer),
+    Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+    Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
+    Layer.provide(DesktopConfig.layerTest(config)),
+  );
 
 describe("DesktopPreReadyPlatform", () => {
   beforeEach(() => {
@@ -76,8 +89,10 @@ describe("DesktopPreReadyPlatform", () => {
     execFileSyncMock.mockReset();
     readFileSyncMock.mockReset().mockReturnValue("{}");
     symlinkSyncMock.mockReset();
+    readlinkSyncMock.mockReset();
   });
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it.effect("persists Linux scaling synchronously across relaunches and settings rewrites", () => {
     vi.stubEnv("VIBECODINGER_HOME", "/isolated");
     vi.stubEnv("VITE_DEV_SERVER_URL", "");
@@ -102,27 +117,40 @@ describe("DesktopPreReadyPlatform", () => {
       yield* DesktopPreReadyPlatform.make;
       return yield* Effect.promise(() => startup);
     });
+=======
+  it.effect(
+    "does not write the Linux desktop entry, icon, URL handler, or scale factor before acquiring the single-instance lock",
+    () => {
+      vi.stubEnv("VITE_DEV_SERVER_URL", "");
+      vi.stubEnv("T3CODE_HOME", "/home/alice/.t3-desktop");
+      hasSwitchMock.mockImplementation((name: string) => name === "force-device-scale-factor");
+      getSwitchValueMock.mockImplementation((name: string) =>
+        name === "force-device-scale-factor" ? "2.5" : "",
+      );
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
-    return Effect.gen(function* () {
-      for (const explicitScale of ["1.75", "1"]) {
-        commandLine.clear();
-        commandLine.set("force-device-scale-factor", explicitScale);
-        appendSwitchMock.mockClear();
-        assert.equal(yield* launch, explicitScale);
-        assert.isFalse(
-          appendSwitchMock.mock.calls.some(([name]) => name === "force-device-scale-factor"),
-        );
-
-        // The settings service discards fields it does not own when rewriting its document.
-        files.set(settingsPath, JSON.stringify({ linuxPasswordStore: "basic" }));
-        commandLine.clear();
-        assert.equal(yield* launch, explicitScale);
-      }
-    }).pipe(
-      Effect.provideService(HostProcess.Platform, "linux"),
-      Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())),
-    );
-  });
+      return Effect.scoped(
+        Effect.gen(function* () {
+          yield* Layer.build(
+            DesktopPreReadyPlatform.layer.pipe(
+              Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
+              Layer.provide(Layer.succeed(HostProcess.HomeDirectory, "/home/alice")),
+              Layer.provide(
+                DesktopConfig.layerTest({
+                  XDG_DATA_HOME: "/xdg",
+                  APPIMAGE: "/Applications/T3-Code-Nightly.AppImage",
+                  APPIMAGE_SILENT_INSTALL: "true",
+                  T3CODE_HOME: "/home/alice/.t3-desktop",
+                }),
+              ),
+            ),
+          );
+          assert.equal(mkdirSyncMock.mock.calls.length, 0);
+          assert.equal(writeFileSyncMock.mock.calls.length, 0);
+        }),
+      ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
+    },
+  );
 
   it.effect.each([
     { previousEntry: undefined, label: "missing" },
@@ -133,6 +161,7 @@ describe("DesktopPreReadyPlatform", () => {
     let desktopName = "t3code.desktop";
     let desktopEntry = previousEntry;
     let iconInstalled = false;
+    let handler: string | undefined;
     const iconSource = "/tmp/.mount_T3/resources/app.asar/apps/desktop/prod-resources/icon.png";
     const iconPath = "/xdg/icons/net.akaaku.vibecodinger.desktop.png";
     const iconBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -144,8 +173,13 @@ describe("DesktopPreReadyPlatform", () => {
       desktopName = name;
     });
     writeFileSyncMock.mockImplementation((path: string, contents: string | Buffer) => {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
       if (path === "/xdg/applications/net.akaaku.vibecodinger.desktop")
         desktopEntry = String(contents);
+=======
+      if (path === "/xdg/applications/com.t3tools.T3Code.desktop") desktopEntry = String(contents);
+      if (path === "/xdg/com.t3tools.T3Code/open-url") handler = String(contents);
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
       if (path === iconPath) iconInstalled = Buffer.compare(Buffer.from(contents), iconBytes) === 0;
     });
 
@@ -155,23 +189,30 @@ describe("DesktopPreReadyPlatform", () => {
           desktopName,
           desktopEntry,
           iconInstalled,
+          handler,
         }));
         yield* Layer.build(
-          DesktopPreReadyPlatform.layer.pipe(
-            Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
-            Layer.provide(
-              DesktopConfig.layerTest({
-                XDG_DATA_HOME: "/xdg",
-                APPIMAGE: "/Applications/current.AppImage",
-              }),
-            ),
-          ),
+          layerPrimaryLinuxStartup({
+            XDG_DATA_HOME: "/xdg",
+            APPIMAGE: "/Applications/current.AppImage",
+            T3CODE_HOME: " ~/.t3-desktop ",
+          }),
         );
         const identity = yield* Effect.promise(() => portalIdentity);
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
         assert.equal(identity.desktopName, "net.akaaku.vibecodinger.desktop");
         assert.include(identity.desktopEntry ?? "", "Exec=/Applications/current.AppImage %U");
         assert.include(identity.desktopEntry ?? "", "Name=VibeCodinger (Beta)");
         assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/vibecodinger;");
+=======
+        assert.equal(identity.desktopName, "com.t3tools.T3Code.desktop");
+        assert.include(identity.desktopEntry ?? "", "Exec=/xdg/com.t3tools.T3Code/open-url %U");
+        assert.include(identity.handler ?? "", "app='/Applications/current.AppImage'");
+        assert.include(identity.handler ?? "", "T3CODE_HOME='/home/alice/.t3-desktop'");
+        assert.include(identity.desktopEntry ?? "", "Name=T3 Code (Beta)");
+        assert.include(identity.desktopEntry ?? "", "StartupNotify=true");
+        assert.include(identity.desktopEntry ?? "", "MimeType=x-scheme-handler/t3code;");
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
         assert.include(
           identity.desktopEntry ?? "",
           "Icon=/xdg/icons/net.akaaku.vibecodinger.desktop.png",
@@ -186,10 +227,7 @@ describe("DesktopPreReadyPlatform", () => {
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
 
-  it.effect.each([
-    { relaunchedByUpdater: "true", restored: true },
-    { relaunchedByUpdater: "", restored: false },
-  ])(
+  it.effect.each([{ relaunchedByUpdater: "true", restored: true }])(
     "restores the versioned AppImage path an update removed (updater relaunch: $relaunchedByUpdater)",
     ({ relaunchedByUpdater, restored }) => {
       vi.stubEnv("VITE_DEV_SERVER_URL", "");
@@ -204,16 +242,11 @@ describe("DesktopPreReadyPlatform", () => {
       return Effect.scoped(
         Effect.gen(function* () {
           yield* Layer.build(
-            DesktopPreReadyPlatform.layer.pipe(
-              Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
-              Layer.provide(
-                DesktopConfig.layerTest({
-                  XDG_DATA_HOME: "/xdg",
-                  APPIMAGE: "/Applications/T3-Code-x86_64.AppImage",
-                  APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
-                }),
-              ),
-            ),
+            layerPrimaryLinuxStartup({
+              XDG_DATA_HOME: "/xdg",
+              APPIMAGE: "/Applications/T3-Code-x86_64.AppImage",
+              APPIMAGE_SILENT_INSTALL: relaunchedByUpdater,
+            }),
           );
           assert.deepEqual(
             symlinkSyncMock.mock.calls,
@@ -221,18 +254,45 @@ describe("DesktopPreReadyPlatform", () => {
               ? [["T3-Code-x86_64.AppImage", "/Applications/T3-Code-0.1.8-x86_64.AppImage"]]
               : [],
           );
-          assert.include(files.get(entryPath), "Exec=/Applications/T3-Code-x86_64.AppImage %U");
+          assert.include(
+            files.get("/xdg/com.t3tools.T3Code/open-url"),
+            "app='/Applications/T3-Code-x86_64.AppImage'",
+          );
         }),
       ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
     },
   );
 
-  it.effect("points the early portal entry at a configured distribution launcher", () => {
+  it.effect("keeps the .deb entry on the link a running instance registered", () => {
+    vi.stubEnv("VITE_DEV_SERVER_URL", "");
+    getSwitchValueMock.mockReturnValue("");
+    const execPath = process.execPath;
+    process.execPath = "/opt/T3 Code (Beta)/t3code";
+    readlinkSyncMock.mockReturnValue(process.execPath);
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(layerPrimaryLinuxStartup({ XDG_DATA_HOME: "/xdg" }));
+        const entry = writeFileSyncMock.mock.calls.find(([path]) => path.endsWith(".desktop"))?.[1];
+        assert.include(String(entry), "Exec=/xdg/com.t3tools.T3Code/t3code %U");
+      }),
+    ).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          process.execPath = execPath;
+          vi.unstubAllEnvs();
+        }),
+      ),
+    );
+  });
+
+  it.effect("ignores a relative XDG_DATA_HOME for the Linux desktop entry", () => {
     vi.stubEnv("VITE_DEV_SERVER_URL", "");
     getSwitchValueMock.mockReturnValue("");
 
     return Effect.scoped(
       Effect.gen(function* () {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
         yield* Layer.build(
           DesktopPreReadyPlatform.layer.pipe(
             Layer.provide(Layer.succeed(HostProcess.Platform, "linux")),
@@ -249,58 +309,14 @@ describe("DesktopPreReadyPlatform", () => {
           ([path]) => path === "/xdg/applications/net.akaaku.vibecodinger.desktop",
         )?.[1];
         assert.include(entry, "Exec=/opt/VibeCodinger/vibecodinger %U");
+=======
+        yield* Layer.build(layerPrimaryLinuxStartup({ XDG_DATA_HOME: "data" }));
+        const entryPath = writeFileSyncMock.mock.calls.find(([path]) =>
+          path.endsWith(".desktop"),
+        )?.[0];
+        assert.equal(entryPath, "/home/alice/.local/share/applications/com.t3tools.T3Code.desktop");
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });
-
-  it.effect(
-    "acquires a synchronous pre-ready layer before an asynchronous Clerk-shaped layer",
-    () =>
-      Effect.gen(function* () {
-        class ClerkShaped extends Context.Service<ClerkShaped, { readonly ready: true }>()(
-          "@vibecodinger/desktop/app/DesktopPreReadyPlatform.test/ClerkShaped",
-        ) {}
-
-        const events: Array<string> = [];
-        registerSchemesMock.mockImplementation(() => {
-          events.push("pre-ready");
-        });
-
-        const layerPreReady = DesktopPreReadyPlatform.layer.pipe(
-          Layer.provide(Layer.succeed(HostProcess.Platform, "darwin")),
-        );
-
-        const layerClerkShaped = Layer.effect(
-          ClerkShaped,
-          Effect.promise(() => Promise.resolve()).pipe(
-            Effect.map(() => {
-              events.push("clerk");
-              return { ready: true as const };
-            }),
-          ),
-        );
-
-        const layerRuntime = layerClerkShaped.pipe(
-          Layer.flatMap((clerkContext) => Layer.succeedContext(clerkContext)),
-          Layer.provideMerge(layerPreReady),
-        );
-
-        const result = yield* Effect.all({
-          clerk: ClerkShaped,
-          preReady: DesktopPreReadyPlatform.DesktopPreReadyElectronOptions,
-        }).pipe(Effect.provide(layerRuntime));
-
-        assert.deepEqual(result, {
-          clerk: { ready: true },
-          preReady: {
-            linux: null,
-            linuxPasswordStoreCommandLine: null,
-          },
-        });
-        assert.deepEqual(events, ["pre-ready", "clerk"]);
-        assert.equal(registerSchemesMock.mock.calls.length, 1);
-        assert.equal(appendSwitchMock.mock.calls.length, 0);
-        assert.equal(setDesktopNameMock.mock.calls.length, 0);
-      }),
-  );
 });

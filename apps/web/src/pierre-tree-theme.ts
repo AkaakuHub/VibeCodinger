@@ -1,5 +1,6 @@
 import type { CSSProperties, PointerEvent } from "react";
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 export const PIERRE_TREE_UNSAFE_CSS = `
   :host {
     --trees-bg-override: transparent;
@@ -18,6 +19,9 @@ export const PIERRE_TREE_UNSAFE_CSS = `
   }
   @keyframes vc-tree-spin { to { transform: rotate(360deg); } }
 `;
+=======
+export { default as PIERRE_TREE_UNSAFE_CSS } from "./pierre-tree-theme.css?inline";
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 export function pierreTreeStyle(colorScheme: "light" | "dark"): CSSProperties {
   return {

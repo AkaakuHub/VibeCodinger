@@ -1,12 +1,12 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
-  AGENT_FEEDBACK_INSTRUCTIONS,
   buildRuntimeInstructions,
   PULL_REQUEST_LINKING_INSTRUCTIONS,
 } from "./runtimeInstructions.ts";
 
 describe("buildRuntimeInstructions", () => {
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
   it("leaves PR linking to a session that already carries it, and keeps runtime identity", () => {
     const instructions = buildRuntimeInstructions({
       harness: "Antigravity",
@@ -77,6 +77,8 @@ describe("buildRuntimeInstructions", () => {
     }
   });
 
+=======
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   it("lists a multi-folder thread's folders and leaves single-folder text unchanged", () => {
     const base = { runtimeMode: "full-access", interactionMode: "default" } as const;
     const single = buildRuntimeInstructions({ harness: "Codex" });

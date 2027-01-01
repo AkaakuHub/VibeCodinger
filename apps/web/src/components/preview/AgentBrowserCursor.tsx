@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@vibecodinger/contracts";
+import type { DesktopPreviewPointerEvent } from "@vibecodinger/contracts/ipc";
 import { MousePointer2 } from "lucide-react";
 import { useEffect, useState } from "react";
 

@@ -1,8 +1,14 @@
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 import {
   type OrchestrationV2UserInputQuestion,
   TrimmedNonEmptyString,
 } from "@vibecodinger/contracts";
 import type { AcpAdapterV2Flavor } from "@vibecodinger/provider-acp/server/adapter";
+=======
+import { TrimmedNonEmptyString } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2UserInputQuestion } from "@vibecodinger/contracts/orchestrationV2";
+import type { AcpAdapterFlavor } from "@vibecodinger/provider-acp/server/adapter";
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
@@ -30,7 +36,7 @@ const isDroidCompanion = Schema.is(Schema.Struct({ type: Schema.Literal("string"
 // Droid pairs each choice with an optional *_other field. The client already
 // offers custom answers, so hide the companion and restore it in the response.
 export const extractDroidElicitationForm: NonNullable<
-  AcpAdapterV2Flavor["extractElicitationForm"]
+  AcpAdapterFlavor["extractElicitationForm"]
 > = (request) => {
   if (request.mode !== "form" || !isDroidForm(request.requestedSchema)) return undefined;
   const { properties, required } = request.requestedSchema;

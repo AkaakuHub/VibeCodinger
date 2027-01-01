@@ -8,8 +8,13 @@ export function GuestMessageName(props: { readonly name: string }) {
   const gt = useGT();
   return (
     <Text
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
       accessibilityLabel={gt("{name} (guest)", { name: props.name })}
       className="mb-1 pr-1 font-vc-medium text-2xs text-adaptive-fuchsia-600-300"
+=======
+      accessibilityLabel={gt`${{ name: props.name }} (guest)`}
+      className="mb-1 pr-1 font-t3-medium text-2xs text-adaptive-fuchsia-600-300"
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
       numberOfLines={1}
     >
       {props.name}

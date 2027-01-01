@@ -1,14 +1,14 @@
+import { translatableMessage } from "@vibecodinger/client-runtime/errors";
 import { msg } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { VoiceTranscriptionDestination } from "@vibecodinger/contracts/settings";
 import {
-  AuthOrchestrationOperateScope,
   type CloudSpeechModelId,
   type CloudSpeechProvider,
-  type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  type VoiceTranscriptionDestination,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/speech";
 import {
   getEnvironmentSpeechModels,
   getCloudSpeechKeys,
@@ -16,19 +16,26 @@ import {
   requireCloudSpeechKey,
   transcribeCloudPcm,
   getEnvironmentSpeechStatus,
+  prewarmEnvironmentSpeech,
   transcribeEnvironmentPcm,
   VoiceTranscriptionError,
+  voiceDestinationDisconnected,
 } from "@vibecodinger/client-runtime/voice-input";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import type * as HttpClient from "effect/http/HttpClient";
 import type { PreparedConnection } from "@vibecodinger/client-runtime/connection";
-import { effectiveSpeechLanguage } from "@vibecodinger/shared/speech";
+import { voiceM4aMode, effectiveSpeechLanguage } from "@vibecodinger/shared/speech";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { Atom, AsyncResult, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { requireOptionalNativeModule } from "expo";
+import { File } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { appAtomRegistry } from "../../state/atom-registry";
+import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import { environmentSession, sessionHasScope } from "../../state/session";
 import { connectionAtomRuntime } from "../../connection/runtime";
@@ -93,6 +100,15 @@ const native = requireOptionalNativeModule<{
 }>("VibeCodingerVoiceTranscription");
 export const hasEnvironmentVoiceCapture = typeof native?.decodeRecording === "function";
 
+export function decodeRecording(uri: string) {
+  if (!native?.decodeRecording)
+    throw new VoiceTranscriptionError({
+      code: "unavailable",
+      ...translatableMessage(msg("Update T3 Code to transcribe on an environment.")),
+    });
+  return native.decodeRecording(uri);
+}
+
 const voiceConnections = (capability: "voiceTranscription" | "cloudVoiceTranscription") =>
   Atom.family((id: EnvironmentId) =>
     Atom.make((get) => {
@@ -127,7 +143,7 @@ export function runSpeech<A, E>(
             if (signal?.aborted || !canSend())
               throw new VoiceTranscriptionError({
                 code: "cancelled",
-                message: m(msg("Your transcription choice changed.")),
+                ...translatableMessage(msg("Your transcription choice changed.")),
               });
             return expoFetch(url, { ...options, redirect: "error" });
           }),
@@ -138,6 +154,24 @@ export function runSpeech<A, E>(
     { signal },
   );
 }
+
+/** The granted environment's connection while it can load a local speech model. */
+export const voicePrewarmConnectionAtom = Atom.make((get) => {
+  const grant = get(voiceGrantAtom);
+  return grant?.destination.kind === "environment"
+    ? get(voiceConnectionAtom(grant.destination.environmentId))
+    : null;
+});
+
+/** Loads the granted environment's model while a composer's mic is on screen. */
+export function prewarmVoiceDestination(prepared: PreparedConnection, canStart: () => boolean) {
+  prewarmEnvironmentSpeech(
+    prepared,
+    (effect) => runSpeech(effect),
+    () => canStart() && appAtomRegistry.get(voicePrewarmConnectionAtom) === prepared,
+  );
+}
+
 function environmentTranscriber(
   prepared: PreparedConnection,
   canSend: () => boolean,
@@ -145,6 +179,8 @@ function environmentTranscriber(
 ) {
   const provider = cloud?.provider;
   const model = cloud?.provider === "openrouter" ? cloud.model : undefined;
+  const mode = voiceM4aMode(prepared.descriptor?.capabilities);
+  const useM4a = mode === "decode" || (mode === "passthrough" && provider !== undefined);
   return createEnvironmentTranscriber({
     canSend,
     prepare: async (signal) => {
@@ -158,7 +194,7 @@ function environmentTranscriber(
       if (status.state === "missing-model")
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(
+          ...translatableMessage(
             msg(
               "Install a transcription model for this environment in Settings → Voice, then try again.",
             ),
@@ -174,6 +210,7 @@ function environmentTranscriber(
           )
         : "auto";
     },
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
     decode: (uri) => {
       if (!native?.decodeRecording)
         throw new VoiceTranscriptionError({
@@ -182,6 +219,10 @@ function environmentTranscriber(
         });
       return native.decodeRecording(uri);
     },
+=======
+    readM4a: useM4a ? (uri) => new File(uri).bytes() : undefined,
+    decode: decodeRecording,
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
     upload: async (pcm, signal) =>
       (
         await runSpeech(
@@ -244,6 +285,21 @@ export const voiceSpeechModelsAtom = Atom.family((id: EnvironmentId) =>
 export const voiceSpeechBenchmarksAtom = Atom.family((id: EnvironmentId) =>
   speechAtom(id, (prepared) => getEnvironmentSpeechModels(prepared, true)),
 );
+
+/** Names the granted environment while it is out of reach, so the mic stays and can say so. */
+export const disconnectedVoiceDestinationAtom = Atom.make((get) => {
+  const preferences = get(mobilePreferencesAtom);
+  if (!AsyncResult.isSuccess(preferences) || preferences.value.dictationEnabled === false)
+    return null;
+  const grant = get(voiceGrantAtom);
+  if (!grant || !hasEnvironmentVoiceCapture) return null;
+  const environment = get(
+    environmentPresentations.presentationAtom(grant.destination.environmentId),
+  );
+  return environment && voiceDestinationDisconnected(environment.connection.phase)
+    ? environment.entry.target.label
+    : null;
+});
 
 // null selects on-device; a grant with no usable transcriber must never fall back.
 export const voiceRouteAtom = Atom.make((get) => {

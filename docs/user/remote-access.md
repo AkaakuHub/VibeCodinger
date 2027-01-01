@@ -1,5 +1,6 @@
 # Remote access
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 Connect a phone, browser, or another desktop app to VibeCodinger running on a different
 machine. That machine must stay running and reachable while you work.
 
@@ -16,16 +17,35 @@ server use HTTPS.
 
 Once VibeCodinger is listening, forward TCP from the tailnet to the TLS port. For
 example, to forward tailnet port 13443 to a VibeCodinger TLS listener on port 3774:
+=======
+On the host, [install and sign in to an agent](./install.md#providers) and keep the computer awake. Install the [mobile app](./install.md#mobile-app), use [app.t3.codes](https://app.t3.codes) or open T3 Code on another desktop.
+
+## T3 Connect
+
+1. On the host, sign in under **Settings → Sharing & access** and enable **T3 Connect**. On a server run `t3 up` as your normal user, choose T3 Connect and follow the printed sign-in link on any device. Verify with `t3 status`.
+2. Sign in to the same account on the other device. Check **Settings → Environments** for the host. If it fails, open [Details](./t3-connect-troubleshooting.md).
+3. Keep the desktop app open or install the [background service](./background-service.md) for unattended use. On Windows and Linux with a system tray, **Settings → Labs → Keep running in tray** lets you close the last window.
+
+### Add a machine without signing in on it
+
+Run `t3 connect --for you@example.com` on the new host. **Verify the address first. Its owner can take control of this machine.** In your signed-in account menu → **T3 Connect**, compare the code with the terminal before choosing **Add machine**. Use `t3 connect request status` or `t3 connect request cancel`. Repeat if expired.
+
+Rename a host in **Settings → Environments** or run `t3 environment name "Big Box"`.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 ```sh
 tailscale serve --bg --tcp=13443 tcp://127.0.0.1:3774
 ```
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 If port 13443 already has a Tailscale HTTPS mapping for this server, remove that
 mapping before replacing it. Use [TCP forwarding](https://tailscale.com/docs/reference/tailscale-cli/serve)
 and keep the regular HTTP port private. The Tailscale forwarder carries the
 encrypted connection through to VibeCodinger. Only the client and VibeCodinger terminate
 TLS. VibeCodinger still processes and stores conversation data on the host.
+=======
+By default any device signed into your account can connect. Enable **Require approval for new devices** in **Settings → Sharing & access**. Approve the code within ten minutes from an existing device or run `t3 auth connect-device approve <code>` on the host.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 Compatible clients additionally encrypt RPC frames using the M3 Code protocol.
 Pair from the HTTPS address to pin the host key in the client. The host requires
@@ -42,6 +62,7 @@ covers issuance and expiry.
 
 ## Pair over a LAN or private network
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 Use direct pairing when the other device can reach the host's network address.
 
 On a desktop host, open **Settings → Sharing & access**, enable **Network access**,
@@ -97,6 +118,19 @@ A pairing link for a saved machine is refused when it comes from an address
 that machine does not have yet; add that address with **Add route** instead.
 Pairing again over an address the machine already has still works. A new route
 is placed by speed, in that order, and you can reorder routes at any time.
+=======
+No account required. Only use plain HTTP on a trusted network. **Keep pairing links and codes private.**
+
+1. On desktop enable **Settings → Sharing & access → Network access**, restart and create a one-time pairing link. On a CLI host use `t3 up --lan` or `t3 serve --lan` in the foreground, then `t3 pair`.
+2. On the phone add an environment and choose **Scan QR code** or paste the link, then connect. On a computer open the pairing URL. For plain HTTP use the direct URL since [app.t3.codes](https://app.t3.codes) needs HTTPS.
+3. After 30 days of inactivity, pair again. For a lost link, [revoke it and any unknown sessions](#manage-or-revoke-access) before making another.
+
+### Reach one machine several ways
+
+Desktop and mobile prefer direct LAN or Tailscale routes when reachable. **Even with T3 Connect, an automatic LAN route can use unencrypted HTTP.** On untrusted networks, turn off desktop **Network access** or [bind the background service to loopback](./background-service.md#local-network-access).
+
+On a trusted network, allow T3 Code through Windows Firewall if prompted. In **Settings → Environments**, use **Add route** or reorder routes. A route discovered through Connect still depends on that login. Choose **Pair directly** while connected for independent authentication. Signing out or switching accounts removes Connect routes from this device.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 On a paired route without a pinned encryption key, VibeCodinger can learn the
 machine's current LAN and Tailscale addresses and add them as routes. When the
@@ -116,6 +150,7 @@ return to the app, and every minute, and moves back as soon as one works. A
 route whose machine refused this device's sign-in is marked **Sign-in
 refused**; pair that address again with **Add route** to use it.
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 On web and desktop, select the route count under the machine's name in
 **Settings → Environments** to see its routes. Drag a route to change the order,
 or remove it. On mobile, open the machine under **Settings → Environments** and
@@ -126,6 +161,10 @@ in the mobile route details, to see what your current connection can do on that
 environment. For a remote environment, this is in its route details. Permissions
 shown there apply only to the route marked **In use**; other routes are not
 checked.
+=======
+- **Desktop**: Enable **Settings → Sharing & access → Tailscale HTTPS**. In WSL-only mode, sign in to Tailscale on Windows and keep WSL localhost forwarding enabled.
+- **CLI**: Run `t3 serve --tailscale-serve` or `t3 pair --tailscale` (use `--tailscale-serve-port` if 443 is taken; remove with `tailscale serve --https=443 --set-path=/ off`).
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 ### Balance new threads across machines
 
@@ -186,6 +225,7 @@ If that port is already in use, choose another with
 
 ## Desktop-managed SSH
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 In the desktop app, open **Settings → Environments → Add environment**, choose
 **SSH**, and enter a host or SSH alias such as `user@example.com`. VibeCodinger starts
 or reuses a server there and opens the port forward for you. Projects, provider
@@ -348,11 +388,26 @@ environment of an already running VibeCodinger server.
 Claude Code, Codex, ChatGPT and other agents VibeCodinger did not start can drive
 threads on an environment through its MCP server. See
 [outside agents](./outside-agents.md) for setup.
+=======
+Choose **Settings → Environments → Add environment → SSH** and enter a host or SSH alias. For Duo or 2FA on macOS/Linux enable SSH `ControlMaster` and connect from a terminal first.
+
+- On Linux x64/arm64 or Apple silicon macOS, the host downloads its runtime using `curl` or `wget` and `tar`. Without internet, preinstall the exact `t3` version requested on the host's `PATH` or use a previously cached matching release. Check `ssh user@host 'sh -lc "t3 --version; command -v claude codex"'`.
+- Opening desktop on the host can replace the SSH server using the same T3 home and interrupt work. Revoke sessions under **Sharing & access**.
+
+## Browser on a remote environment
+
+On desktop use **Servers** or **Forwarded ports** in the command palette to forward a remote port to localhost. On mobile long-press a localhost link or choose **Open on this device**. Turning off **Settings → Sharing & access → Preview tunnel** on the host disables both. Streamed tabs still work.
+
+### Browser host setup
+
+The first streamed tab downloads about 120 MB of Chromium. On minimal Linux or Ubuntu 23.10+, run `sudo t3 browser setup` once to install libraries, fonts and the sandbox profile. Run T3 Code itself as a regular user.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 
 ## Link another environment
 
-Link two T3 Code machines (beta) so agents on one can launch, message, delegate to, and manage threads on the other.
+To let agents work across machines, open **Settings → Environments → Linked environments → Link** on the source. Select the target and access level. Links are one-way unless you choose **Also link … back**. They don't chain and expire after 30 idle days.
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 Linked environments is a beta. Turn it on for both machines in **Settings →
 Labs**; on mobile, **Settings → Labs** lists each connected machine. On a
 headless server, open its address in a browser and pair to reach its **Settings
@@ -503,11 +558,36 @@ management is available through `vibecodinger auth --help`.
 When the app connects to more than one environment, choose one at the top of the
 page. A desktop app with **Local environment** off can manage a background
 service on the same machine this way.
+=======
+The link and thread permissions both limit access. Below Full access, agents can modify only threads they start and skip project setup scripts. Prefer HTTPS or Tailscale. For a private LAN IP over plain HTTP, put the exact IP in `NO_PROXY` to keep credentials out of proxies. An encrypted link won't fall back to plain HTTP.
 
-## Desktop app as a remote only
+### Read a linked machine's threads
 
-Switch off **Settings → Environments → Local environment** in the desktop app to run with no local server, WSL backend, or incoming connections while continuing to drive remote hosts (if a local background service uses the same T3 home, **Open in** still works locally).
+Open a remote thread link to follow it read-only. Choose **Connect to interact** for files or actions.
 
+### Continue a thread on another machine
+
+Update both machines. Finish or stop subagents. On an idle thread choose **Continue on another machine** from the menu (long-press on mobile), select the destination and confirm. Choose **Add project and move** to clone a missing project.
+
+The original becomes read-only. Recent messages travel with the thread. Recreate scheduled tasks on the destination.
+
+- **Git** needs a commit. A new worktree receives unpushed commits, edits and new files. Ignored files stay behind. Push first for transfers over 50 MB. An already checked-out branch gives you a detached checkout. A divergent destination branch can block the move.
+- Commit and push submodule edits and changed Git LFS content first. Commit parent gitlink changes or avoid **Skip** on the destination. Stage LFS renames, copies and deletions. LFS files arrive as pointers and need Git LFS and a trusted endpoint. LFS inside submodules can't move.
+- **No project** allows 10,000 entries and 50 MiB. Ignored files, `.env` variants and `node_modules` stay behind. Links, nested repositories, special files and incompatible names can block transfer.
+- Subagent threads stay behind. Check the report for leftover work and `t3code/moved/…` branches. If limited by the link, open the destination and choose **Make it a normal thread** to lift those restrictions.
+
+## Manage or revoke access
+
+In **Settings → Sharing & access** filter to the intended host first. Changes can affect every displayed environment. Revoke unused links and each session for a lost device. **Sign out all other clients** also ends unused pairing links and incoming machine links.
+
+Use `t3 pair --scope orchestration:read` to limit access. Repeat `--scope` for additional permissions. Re-pair to change them. **Account → T3 Connect → Deregister** or `t3 connect unlink` removes the host from Connect. Separately paired devices retain access.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
+
+For remote-only desktop use, disable **Settings → Environments → Local environment**.
+
+## Guest links
+
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 ```sh
 vibecodinger pair --scope orchestration:read
 ```
@@ -573,3 +653,14 @@ whichever connection you reach it through.
 
 Switch **Local environment** back on in the same place to restart with your previous local
 settings.
+=======
+Enable **Settings → Labs → Guest links** and T3 Connect on the online host. Choose **Share with guest** in the thread menu. The link works in one browser for 24 hours without sign-in.
+
+**Guests see messages, files, reasoning and command output.** They can't browse the workspace or answer approvals. Review each proposed message and attachment before choosing **Send** (runs with the thread's permissions) or **Dismiss**. Choose **Stop sharing** in the thread or **Settings → Sharing & access → Shared threads** to revoke.
+
+## Mobile notifications
+
+Sign in to Connect on the phone and each host. Direct pairing alone doesn't deliver push alerts. Enable **Settings → Sharing & access → Publish agent activity** on each host (shares titles, models and status with the relay) and **Settings → Notifications → Device Notifications** on the phone.
+
+Ordinary alerts are muted in the foreground. Android needs Google Play services. Reopen after a force-stop and check system **Agent alerts**. Enable **Live Activity Updates** on iOS, **Agent Live Updates** on Android 16+ or **Ongoing Agent Activity** on older Android.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b

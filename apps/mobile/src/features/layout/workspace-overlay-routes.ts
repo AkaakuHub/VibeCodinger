@@ -28,6 +28,11 @@ const LISTED_OVERLAY_ROUTES: ReadonlySet<string> = new Set([
   "ThreadAgents",
   "ThreadInfo",
   "ThreadBackgroundWork",
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
+=======
+  "ThreadGuestShare",
+  "ThreadHandoff",
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
   "ThreadPullRequests",
   "ThreadQueue",
   "ThreadReviewComment",
@@ -52,10 +57,25 @@ export function isWorkspaceOverlayRoute(name: string) {
 /** The routes that make up the workspace, up to the first sheet or modal above it. */
 export function workspaceRoutesOf<Route extends { readonly name: string }>(
   routes: readonly Route[],
+  isOverlay: (name: string) => boolean = isWorkspaceOverlayRoute,
 ) {
-  const firstOverlay = routes.findIndex((route) => isWorkspaceOverlayRoute(route.name));
+  const firstOverlay = routes.findIndex((route) => isOverlay(route.name));
   return {
     workspace: firstOverlay < 0 ? routes : routes.slice(0, firstOverlay),
     overlays: firstOverlay < 0 ? [] : routes.slice(firstOverlay),
   };
+}
+
+/**
+ * The workspace a tab opens over, and what stays on top of it: only sheets and modals on a tab
+ * switch, so listed pages leave with the old tab; every listed route with `keepPages`.
+ */
+export function workspaceTabRoutesOf<Route extends { readonly name: string }>(
+  routes: readonly Route[],
+  keepPages = false,
+) {
+  return workspaceRoutesOf(
+    routes,
+    keepPages ? isWorkspaceOverlayRoute : (name) => presentedRoutes.has(name),
+  );
 }

@@ -1,15 +1,14 @@
-import {
-  presentThreadShell,
-  type EnvironmentThreadShell,
-} from "@vibecodinger/client-runtime/state/shell";
-import type { LocalThreadMessage } from "../lib/threadActivity";
-import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@vibecodinger/contracts";
-import { threadKey } from "@vibecodinger/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@vibecodinger/client-runtime/state/shell";
+import type { LocalThreadMessage } from "@vibecodinger/client-runtime/work-log/thread-feed";
+import { visibleThreadRefs } from "@vibecodinger/client-runtime/state/threads";
 import { asLaunchingThread } from "@vibecodinger/client-runtime/state/thread-inbox";
-import { Atom } from "effect/reactivity";
-import * as DateTime from "effect/DateTime";
+import { pendingThreadCreationShell as sharedPendingThreadCreationShell } from "@vibecodinger/client-runtime/state/thread-outbox";
+import type { MessageId } from "@vibecodinger/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
-import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
+import { mSource } from "gt-react-native";
+import type { MessageResolver } from "../i18n/messages";
+import { deriveUnsentThreadTitle } from "../lib/projectThreadStartTurn";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
@@ -96,6 +95,9 @@ export const pendingThreadCreationOutcomesAtom = Atom.make<
   Readonly<Record<string, PendingThreadCreationOutcome>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:pending-thread-creation:outcomes"));
 
+/** New tasks whose launch is on its way to the server; before that, a hold still stops the send. */
+export const launchingCreationIds = new Set<MessageId>();
+
 export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreationOutcome): void {
   const key = scopedThreadKey(outcome.message.environmentId, outcome.message.threadId);
   appAtomRegistry.set(pendingThreadCreationOutcomesAtom, {
@@ -136,15 +138,18 @@ export function pendingThreadCreationMessage(message: QueuedThreadMessage): Loca
 }
 
 /** Launches show as preparing from Send, before the server's shell exists, until their first run. */
-export function withLaunchingThreads(input: {
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly launches: ReadonlyArray<QueuedThreadMessage>;
-  readonly hiddenThreadKeys: ReadonlySet<string>;
-}): ReadonlyArray<EnvironmentThreadShell> {
+export function withLaunchingThreads(
+  input: {
+    readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+    readonly launches: ReadonlyArray<QueuedThreadMessage>;
+    readonly hiddenThreadKeys: ReadonlySet<string>;
+  },
+  resolve: MessageResolver = mSource,
+): ReadonlyArray<EnvironmentThreadShell> {
   if (input.launches.length === 0) return input.threads;
   const launchByKey = new Map<string, QueuedThreadMessage>();
-  for (const message of input.launches) {
-    if (!message.creation || input.hiddenThreadKeys.has(threadKey(message))) continue;
+  for (const message of visibleThreadRefs(input.launches, input.hiddenThreadKeys)) {
+    if (!message.creation) continue;
     launchByKey.set(scopedThreadKey(message.environmentId, message.threadId), message);
   }
   if (launchByKey.size === 0) return input.threads;
@@ -156,7 +161,7 @@ export function withLaunchingThreads(input: {
     return asLaunchingThread(thread);
   });
   for (const launch of launchByKey.values()) {
-    const shell = pendingThreadCreationShell(launch);
+    const shell = pendingThreadCreationShell(launch, resolve);
     if (shell) threads.push(asLaunchingThread(shell));
   }
   return threads;
@@ -164,50 +169,14 @@ export function withLaunchingThreads(input: {
 
 export function pendingThreadCreationShell(
   message: QueuedThreadMessage,
+  resolve: MessageResolver = mSource,
 ): EnvironmentThreadShell | null {
-  const creation = message.creation;
-  if (!creation || !message.modelSelection) {
+  const { creation, modelSelection } = message;
+  if (!creation || !modelSelection) {
     return null;
   }
-  const timestamp = DateTime.makeUnsafe(message.createdAt);
-  return presentThreadShell(message.environmentId, {
-    id: message.threadId,
-    projectId: creation.projectId,
-    title: deriveThreadTitleFromPrompt(message.text),
-    providerInstanceId: message.modelSelection.instanceId,
-    modelSelection: message.modelSelection,
-    runtimeMode: message.runtimeMode ?? DEFAULT_RUNTIME_MODE,
-    interactionMode: message.interactionMode ?? DEFAULT_PROVIDER_INTERACTION_MODE,
-    branch: creation.branch,
-    pullRequests: [],
-    worktreePath: creation.workspaceMode === "worktree" ? null : creation.worktreePath,
-    linkedPullRequest: null,
-    branchPullRequest: null,
-    lineage: { rootThreadId: message.threadId, parentThreadId: null, relationshipToParent: null },
-    forkedFrom: null,
-    createdBy: "user",
-    creationSource: "mobile",
-    activeProviderThreadId: null,
-    latestRunId: null,
-    activeRunId: null,
-    status: "preparing",
-    pendingRuntimeRequest: null,
-    latestVisibleMessage: null,
-    latestUserMessageAt: timestamp,
-    hasActionableProposedPlan: false,
-    itemCount: 0,
-    visibleItemCount: 0,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    archivedAt: null,
-    settledOverride: null,
-    settledAt: null,
-    unsettledAt: null,
-    snoozedUntil: null,
-    snoozedAt: null,
-    pinnedAt: null,
-    pinOrderKey: null,
-    activeOrderKey: null,
-    deletedAt: null,
-  });
+  return sharedPendingThreadCreationShell(
+    { ...message, modelSelection, creation },
+    deriveUnsentThreadTitle(message, resolve),
+  );
 }

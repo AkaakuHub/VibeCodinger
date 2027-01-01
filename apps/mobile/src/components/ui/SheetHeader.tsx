@@ -16,7 +16,7 @@ export function SheetCloseButton(props: SheetCloseButtonProps) {
   return (
     <IconButton
       icon="xmark"
-      accessibilityLabel={props.accessibilityLabel ?? (props.onCancel ? gt("Cancel") : gt("Close"))}
+      accessibilityLabel={props.accessibilityLabel ?? (props.onCancel ? gt`Cancel` : gt`Close`)}
       disabled={props.disabled}
       onPress={props.onCancel ?? props.onClose}
     />
@@ -47,7 +47,7 @@ function NativeSheetHeader(props: SheetHeaderProps) {
   const gt = useGT();
   const { colors } = useControlTheme();
   const onDismiss = props.onCancel ?? props.onClose;
-  const dismissLabel = props.accessibilityLabel ?? (props.onCancel ? gt("Cancel") : gt("Close"));
+  const dismissLabel = props.accessibilityLabel ?? (props.onCancel ? gt`Cancel` : gt`Close`);
   const confirmation = props.confirm;
 
   // Toolbar children are parsed as native items, so keep the actual Button
@@ -61,7 +61,7 @@ function NativeSheetHeader(props: SheetHeaderProps) {
           unstable_headerSubtitle: props.subtitle,
         }}
       />
-      <Toolbar placement="left">
+      <Toolbar placement={props.closeOnRight ? "right" : "left"}>
         <Toolbar.Button
           icon="xmark"
           accessibilityLabel={dismissLabel}
@@ -180,7 +180,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
 
   return (
     <View className="flex-row items-center gap-3 px-4 pt-3 pb-3">
-      {close}
+      {props.closeOnRight ? null : close}
       <View className="min-w-0 flex-1 gap-1">
         <AppText numberOfLines={1} className="text-base font-vc-bold text-foreground">
           {props.title}
@@ -196,6 +196,7 @@ function InlineSheetHeader(props: SheetHeaderProps) {
         ) : null}
       </View>
       {trailing}
+      {props.closeOnRight ? close : null}
     </View>
   );
 }

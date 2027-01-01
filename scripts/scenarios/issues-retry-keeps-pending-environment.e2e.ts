@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import type { IssueListResult } from "@vibecodinger/contracts";
+import type { IssueListResult } from "@vibecodinger/contracts/issue";
 import { expect } from "e2e";
 
 import { SECOND_HOME, startSecondServer } from "./second-server.ts";
@@ -114,7 +114,12 @@ test(
         };
       }, new URL(host).host);
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
       await vc.open("/settings/connections");
+=======
+      await t3.open("/settings/connections");
+      await screen.getByRole("button", "List", { exact: true }).tap();
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
       await screen.getByRole("button", "Add environment").tap();
       const dialog = screen.getByRole("dialog");
       await dialog.getByPlaceholder("backend.example.com").fill(host);

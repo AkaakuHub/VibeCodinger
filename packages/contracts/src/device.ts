@@ -70,8 +70,13 @@ export const EasDeviceHostConfig = Schema.Struct({
 export type EasDeviceHostConfig = typeof EasDeviceHostConfig.Type;
 
 /**
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
  * Alpha: devices leased from a Simlock gateway (https://incubator.callstack.com/simlock).
  * VibeCodinger never installs Simlock; the gateway and its workers are the user's own.
+=======
+ * Devices leased from a Simlock gateway (https://incubator.callstack.com/simlock).
+ * T3 never installs Simlock; the gateway and its workers are the user's own.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
  */
 export const SimlockDeviceHostConfig = Schema.Struct({
   kind: Schema.Literal("simlock"),
@@ -245,6 +250,8 @@ export const DeviceSession = Schema.Struct({
   threadId: ThreadId,
   hostId: DeviceHostId,
   deviceId: DeviceId,
+  /** The id the device was opened by, when booting gave it another (an AVD name, a pool model). */
+  openedAs: Schema.optional(DeviceId),
   platform: DevicePlatform,
   openedAt: Schema.String,
 });

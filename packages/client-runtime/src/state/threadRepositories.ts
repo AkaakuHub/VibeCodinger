@@ -1,22 +1,22 @@
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mSource, msg, plural, part } from "gt-i18n";
+import type { M } from "gt-i18n";
+import type { CheckpointScopeId, RunId } from "@vibecodinger/contracts/baseSchemas";
+import type { ThreadTurnRepositoryDiff } from "@vibecodinger/contracts/checkpointDiff";
+import type { VcsStatusResult } from "@vibecodinger/contracts/git";
 import {
   repositoryRewindCheckpoint,
+  type OrchestrationV2Checkpoint,
+  type OrchestrationV2CheckpointFileTotals,
+  type OrchestrationV2CheckpointScope,
+  type OrchestrationV2ThreadProjection,
+} from "@vibecodinger/contracts/orchestrationV2";
+import {
   TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
   type TaskFolder,
-} from "@vibecodinger/contracts";
-import type {
-  CheckpointScopeId,
-  OrchestrationV2Checkpoint,
-  OrchestrationV2CheckpointFileTotals,
-  OrchestrationV2CheckpointScope,
-  OrchestrationV2ThreadProjection,
-  RunId,
-  ThreadTurnRepositoryDiff,
-  VcsStatusResult,
-  WorkspaceFolder,
-} from "@vibecodinger/contracts";
-import { isAbsolutePath } from "@vibecodinger/shared/path";
+  type WorkspaceFolder,
+} from "@vibecodinger/contracts/workspaceFolders";
+import { quoteGitPatchPath, unquoteGitPatchPath } from "@vibecodinger/shared/gitPatchPath";
+import { fileBasename, isAbsolutePath } from "@vibecodinger/shared/path";
 
 type ChangedFiles = OrchestrationV2Checkpoint["files"];
 
@@ -101,11 +101,13 @@ export function repositoryCheckpointScopeIds(
  */
 export function rewindFileRestore(input: {
   readonly projection: Pick<OrchestrationV2ThreadProjection, "checkpoints" | "checkpointScopes">;
-  readonly checkpoint: Pick<OrchestrationV2Checkpoint, "status" | "appRunOrdinal"> | undefined;
+  readonly checkpoint:
+    | Pick<OrchestrationV2Checkpoint, "status" | "appRunOrdinal" | "conversationOnly">
+    | undefined;
   readonly taskFolder: Pick<TaskFolder, "projectIsWorktree"> | null | undefined;
 }): "files" | "repositories" | null {
   const { checkpoint, projection } = input;
-  if (checkpoint === undefined) return null;
+  if (checkpoint === undefined || checkpoint.conversationOnly) return null;
   if (checkpoint.status === "ready") return "files";
   if (checkpoint.status !== "missing" || input.taskFolder?.projectIsWorktree !== false) return null;
   const targetOrdinal = checkpoint.appRunOrdinal ?? 0;
@@ -122,9 +124,10 @@ export function rewindFileRestore(input: {
 }
 
 function pathSegments(path: string): { root: string; segments: string[] } | undefined {
-  const normalized = path.replaceAll("\\", "/");
-  const segments = normalized.split("/").filter((segment) => segment.length > 0);
-  if (normalized.startsWith("/")) return { root: "/", segments };
+  // A backslash is a separator on Windows but an ordinary filename character on POSIX.
+  if (path.startsWith("/")) return { root: "/", segments: path.split("/").filter(Boolean) };
+  const segments = path.replaceAll("\\", "/").split("/").filter(Boolean);
+  if (path.startsWith("\\")) return { root: "\\", segments };
   const drive = segments[0];
   if (drive === undefined || !/^[a-zA-Z]:$/.test(drive)) return undefined;
   return { root: drive.toLowerCase(), segments: segments.slice(1) };
@@ -151,9 +154,13 @@ function relativeFolderPath(from: string, to: string): string | undefined {
   );
 }
 
-/** Whether a `/`-separated path from a folder stays inside that folder. */
-export function isRelativePathInsideFolder(relativePath: string): boolean {
-  return relativePath !== ".." && !relativePath.startsWith("../") && !isAbsolutePath(relativePath);
+/** Whether a `/`-separated path from `folder` stays inside it; `folder` decides POSIX or Windows. */
+export function isRelativePathInsideFolder(relativePath: string, folder?: string): boolean {
+  return (
+    relativePath !== ".." &&
+    !relativePath.startsWith("../") &&
+    !(folder?.startsWith("/") ? relativePath.startsWith("/") : isAbsolutePath(relativePath))
+  );
 }
 
 function repositoryScope(
@@ -165,7 +172,7 @@ function repositoryScope(
     threadCwd === undefined ? undefined : relativeFolderPath(threadCwd, scope.cwd);
   return {
     scopeId: scope.id,
-    name: scope.label ?? scope.cwd.replaceAll("\\", "/").split("/").findLast(Boolean) ?? scope.cwd,
+    name: scope.label ?? fileBasename(scope.cwd),
     repositoryPath,
     cwd: scope.cwd,
     ...(relativePath === undefined ? {} : { relativePath }),
@@ -478,6 +485,82 @@ export function threadGitRepositories(input: {
   ];
 }
 
+/** Git previews use the selected checkout, while turn diffs always belong to the thread. */
+export function resolveThreadGitCheckout(input: {
+  readonly projection: Pick<
+    OrchestrationV2ThreadProjection,
+    "checkpoints" | "checkpointScopes"
+  > | null;
+  readonly taskFolder: TaskFolder | null;
+  readonly folders: ReadonlyArray<WorkspaceFolder> | null;
+  readonly threadCwd: string | null;
+  readonly threadFolderIsRepo: boolean;
+  readonly repositoryPath: string | null;
+  readonly isPending: boolean;
+  readonly discoveryError: string | null;
+}) {
+  const gitRepositories = threadGitRepositories({
+    changed: input.projection ? threadChangedRepositories(input.projection) : [],
+    taskFolder: input.taskFolder,
+    folders: input.folders,
+    threadCwd: input.threadCwd,
+  });
+  const threadFolderIsRepo =
+    input.threadFolderIsRepo && input.taskFolder?.projectIsWorktree !== false;
+  const saved = gitRepositories.find(
+    (repository) => repository.repositoryPath === input.repositoryPath,
+  );
+  // A checkpoint can still name the checkout a moved thread left. Wait for the current listing.
+  const needsListing = input.repositoryPath !== null || !threadFolderIsRepo;
+  const gitRepositoryResolving = input.isPending && needsListing;
+  const gitRepositoryError = needsListing ? input.discoveryError : null;
+  const gitRepository = saved ?? (threadFolderIsRepo ? null : (gitRepositories[0] ?? null));
+  const gitCwd =
+    gitRepositoryResolving || gitRepositoryError !== null
+      ? null
+      : (gitRepository?.cwd ?? (threadFolderIsRepo ? input.threadCwd : null));
+  return {
+    gitRepositories,
+    threadFolderIsRepo,
+    gitRepository,
+    gitCwd,
+    gitRepositoryResolving,
+    gitRepositoryError,
+  };
+}
+
+/** The thread folder is a Git choice only when it has its own checkout. */
+export function reviewRepositoryChoices(
+  checkout: ReturnType<typeof resolveThreadGitCheckout>,
+  rootName: string,
+) {
+  const choices = checkout.gitRepositories.map(({ repositoryPath, name }) => ({
+    repositoryPath,
+    name,
+    selected: checkout.gitRepository?.repositoryPath === repositoryPath,
+  }));
+  return checkout.threadFolderIsRepo && choices.length > 0
+    ? [
+        { repositoryPath: null, name: rootName, selected: checkout.gitRepository === null },
+        ...choices,
+      ]
+    : choices;
+}
+
+/** Keep viewed files and pending comments on identically named files in different checkouts apart. */
+export function reviewSectionForRepository<
+  T extends { readonly kind: string; readonly id: string; readonly title: string },
+>(section: T, repository: ThreadGitRepository | null): T {
+  return repository === null || section.kind === "turn"
+    ? section
+    : {
+        ...section,
+        id: JSON.stringify([section.id, repository.cwd]),
+        // The agent receives the title and checkout-relative file path, but not the section ID.
+        title: `${section.title} · ${repository.cwd}`,
+      };
+}
+
 /**
  * A task folder's repositories, each bound to its worktree: changed ones first, then the rest.
  * A changed repository inside one of those worktrees, such as a submodule, follows them.
@@ -507,7 +590,7 @@ function taskFolderSections(
     const relative = relativeFolderPath(taskFolder.root, scope.cwd);
     return byPath.has(scope.repositoryPath) ||
       relative === undefined ||
-      !isRelativePathInsideFolder(relative)
+      !isRelativePathInsideFolder(relative, taskFolder.root)
       ? []
       : [
           {
@@ -627,13 +710,16 @@ export interface WorktreeRepositoryChoice {
   readonly relativePath?: string;
 }
 
-/** A project's tracked Git folders, in the project's order. */
+/**
+ * A project's tracked Git folders, in the project's order. One with no commit yet has nothing to
+ * check out, and the server leaves it out of a new worktree.
+ */
 export function worktreeRepositoryChoices(input: {
-  readonly folders: ReadonlyArray<Pick<WorkspaceFolder, "path" | "name" | "state">>;
+  readonly folders: ReadonlyArray<Pick<WorkspaceFolder, "path" | "name" | "state" | "hasCommits">>;
   readonly projectRoot: string;
 }): ReadonlyArray<WorktreeRepositoryChoice> {
   return input.folders.flatMap((folder) => {
-    if (folder.state !== "git") return [];
+    if (folder.state !== "git" || folder.hasCommits === false) return [];
     const relativePath = relativeFolderPath(input.projectRoot, folder.path);
     return [
       {
@@ -641,7 +727,7 @@ export function worktreeRepositoryChoices(input: {
         name: folder.name,
         ...(relativePath === undefined ||
         relativePath === "" ||
-        !isRelativePathInsideFolder(relativePath)
+        !isRelativePathInsideFolder(relativePath, input.projectRoot)
           ? {}
           : { relativePath }),
       },
@@ -674,7 +760,7 @@ export function resolveWorktreeRepositorySelection(
     readonly choices: ReadonlyArray<WorktreeRepositoryChoice> | null;
     readonly chosen: ReadonlyArray<string> | undefined;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mSource,
 ): WorktreeRepositorySelection {
   const { choices, chosen } = input;
   if (choices === null) {
@@ -703,9 +789,13 @@ export function resolveWorktreeRepositorySelection(
         : selected.length !== 1 && selected.length === choices.length
           ? resolve(msg("All repositories"))
           : resolve(
-              msg("{count, plural, one {{count} repository} other {{count} repositories}}", {
-                count: selected.length,
-              }),
+              msg`${plural(
+                { count: selected.length },
+                {
+                  one: part`${{ count: selected.length }} repository`,
+                  other: part`${{ count: selected.length }} repositories`,
+                },
+              )}`,
             ),
     needsChoice,
     strategyRepositories: chosen === undefined ? undefined : selected.map((path) => ({ path })),
@@ -718,8 +808,6 @@ export interface RepositorySectionSummary {
   readonly branch: string | null;
   readonly isRepository: boolean;
   readonly changedFiles: number;
-  readonly insertions: number;
-  readonly deletions: number;
   /** The branch's pull request, from the last remote read anyone made of this folder. */
   readonly pullRequest: NonNullable<VcsStatusResult["pr"]> | null;
 }
@@ -731,9 +819,118 @@ export function repositorySectionSummary(
   return {
     branch: status.refName,
     isRepository: status.isRepo,
-    changedFiles: status.workingTree.files.length,
-    insertions: status.workingTree.insertions,
-    deletions: status.workingTree.deletions,
+    changedFiles: status.workingTree.fileCount ?? status.workingTree.files.length,
     pullRequest: status.pr,
   };
+}
+
+const TRUNCATION_MARKER = /(?:\r?\n){1,2}\[truncated\]\s*$/;
+const QUOTED_PATH = String.raw`"(?:[^"\\]|\\.)*"`;
+const GIT_HEADER_PATHS = new RegExp(`^(${QUOTED_PATH}|a/.*?) (${QUOTED_PATH}|b/.*)$`);
+const HEADER_PATH_LINES = [
+  ["--- ", "a/"],
+  ["+++ ", "b/"],
+  ["rename from ", ""],
+  ["rename to ", ""],
+  ["copy from ", ""],
+  ["copy to ", ""],
+] as const;
+
+function pathInFolder(token: string, folder: string, side: "a/" | "b/" | ""): string {
+  const quoted = token.length >= 2 && token.startsWith('"') && token.endsWith('"');
+  const path = quoted ? unquoteGitPatchPath(token) : token;
+  if (path === "/dev/null" || !path.startsWith(side)) return token;
+  return quoteGitPatchPath(`${side}${folder}/${path.slice(side.length)}`);
+}
+
+function gitHeaderPaths(
+  paths: string,
+  lines: readonly string[],
+  index: number,
+): readonly [string, string] | null {
+  // An unchanged name is repeated, which settles where a name holding " b/" ends.
+  const middle = (paths.length - 1) / 2;
+  if (
+    Number.isInteger(middle) &&
+    paths.startsWith("a/") &&
+    paths.startsWith(" b/", middle) &&
+    paths.slice(2, middle) === paths.slice(middle + 3)
+  ) {
+    return [paths.slice(0, middle), paths.slice(middle + 1)];
+  }
+  // A renamed source may itself contain " b/". Its metadata gives the exact boundary.
+  if (paths.startsWith("a/") && paths.includes(" b/")) {
+    for (let i = index + 1; i < lines.length; i++) {
+      const line = lines[i]!;
+      if (line.startsWith("diff --git ") || line.startsWith("@@") || line === "GIT binary patch")
+        break;
+      const from = /^(?:rename|copy) from (.+)$/.exec(line);
+      if (!from) continue;
+      const source = `a/${from[1]}`;
+      if (paths.startsWith(`${source} `)) return [source, paths.slice(source.length + 1)];
+      break;
+    }
+  }
+  const match = GIT_HEADER_PATHS.exec(paths);
+  return match ? [match[1]!, match[2]!] : null;
+}
+
+function patchInFolder(patch: string, folder: string): string {
+  let inHeader = false;
+  let paths: readonly [string, string] | null = null;
+  return patch
+    .split("\n")
+    .map((line, index, lines) => {
+      if (line.startsWith("diff --git ")) {
+        inHeader = true;
+        paths = gitHeaderPaths(line.slice("diff --git ".length), lines, index);
+        return paths === null
+          ? line
+          : `diff --git ${pathInFolder(paths[0], folder, "a/")} ${pathInFolder(paths[1], folder, "b/")}`;
+      }
+      if (!inHeader) return line;
+      if (line.startsWith("@@") || line === "GIT binary patch") {
+        inHeader = false;
+        return line;
+      }
+      for (const [lead, side] of HEADER_PATH_LINES) {
+        if (!line.startsWith(lead)) continue;
+        const tab = line.endsWith("\t") ? "\t" : "";
+        const token = line.slice(lead.length, line.length - tab.length);
+        return `${lead}${pathInFolder(token, folder, side)}${tab}`;
+      }
+      if (!paths || !line.startsWith("Binary files ")) return line;
+      // A filename can contain " and ". Use the paths from this file's diff header.
+      const before =
+        line === `Binary files /dev/null and ${paths[1]} differ` ? "/dev/null" : paths[0];
+      const after =
+        line === `Binary files ${paths[0]} and /dev/null differ` ? "/dev/null" : paths[1];
+      return line === `Binary files ${before} and ${after} differ`
+        ? // oxlint-disable-next-line vibecodinger/no-untranslated-copy -- a line of Git patch text, parsed as a diff
+          `Binary files ${pathInFolder(before, folder, "a/")} and ${pathInFolder(after, folder, "b/")} differ`
+        : line;
+    })
+    .join("\n");
+}
+
+/**
+ * A turn diff as the one patch review shows. Each tracked repository's files are renamed from
+ * the thread's folder, so the same path in two repositories stays two files and a review comment
+ * names a path the agent can open.
+ */
+export function reviewTurnDiffText(diff: Parameters<typeof turnDiffSections>[0]): string {
+  const sections = turnDiffSections(diff, "");
+  if (sections.every((section) => section.repositoryPath === null)) return diff.diff;
+  let truncated = false;
+  const patches = sections.map((section) => {
+    const marker = TRUNCATION_MARKER.exec(section.diff);
+    truncated ||= marker !== null;
+    const text = marker === null ? section.diff : section.diff.slice(0, marker.index);
+    const patch =
+      section.relativePath === "" || section.relativePath === "."
+        ? text
+        : patchInFolder(text, section.relativePath);
+    return patch.endsWith("\n") ? patch : `${patch}\n`;
+  });
+  return `${patches.join("")}${truncated ? "\n[truncated]" : ""}`;
 }

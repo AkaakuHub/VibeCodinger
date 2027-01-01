@@ -1,10 +1,9 @@
+import type { SecretReference } from "@vibecodinger/contracts/secretReference";
+import { secretSettingsFields, type ServerSettings } from "@vibecodinger/contracts/settings";
 import {
   isSecretReference,
   secretReferencesInSettings,
-  secretSettingsFields,
-  type SecretReference,
-  type ServerSettings,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/settingsSecretValue";
 import type * as SecretResolver from "@vibecodinger/secret-provider-core/server/SecretResolver";
 import * as Effect from "effect/Effect";
 
@@ -74,7 +73,7 @@ const hostSettingsSchemas = new Map(
 );
 
 /** Every secret provider reference held in any host kind's credential fields. */
-export function collectSourceControlHostSecretReferences(
+function collectSourceControlHostSecretReferences(
   hosts: SourceControlHostsSettings,
 ): ReadonlyArray<SecretReference> {
   return [...hostSettingsSchemas].flatMap(([kind, schema]) =>

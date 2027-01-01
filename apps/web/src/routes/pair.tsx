@@ -15,6 +15,11 @@ export const Route = createFileRoute("/pair")({
       };
     }
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
+=======
+    // "guest" gets here only when a link on the guest page is preloaded. Sending it to "/" would
+    // loop, because "/" sends it back here and a preload follows redirects without a limit.
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
     if (authGateState.status === "authenticated" || authGateState.status === "hosted-static") {
       throw redirect({ to: "/", replace: true });
     }
@@ -30,7 +35,7 @@ function PairRouteView() {
   const router = useRouter();
   const { authGateState } = Route.useRouteContext();
 
-  if (!authGateState) {
+  if (!authGateState || authGateState.status === "guest") {
     return null;
   }
 

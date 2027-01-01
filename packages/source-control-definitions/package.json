@@ -3,17 +3,12 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./registry": {
-      "types": "./src/registry.ts",
-      "import": "./src/registry.ts"
-    }
-  },
-  "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit"
+    "./registry": "./src/registry.ts"
   },
   "dependencies": {
     "@vibecodinger/source-control-azure-devops": "workspace:*",
     "@vibecodinger/source-control-bitbucket": "workspace:*",
+    "@vibecodinger/source-control-bitbucket-data-center": "workspace:*",
     "@vibecodinger/source-control-core": "workspace:*",
     "@vibecodinger/source-control-cursor-origin": "workspace:*",
     "@vibecodinger/source-control-forgejo": "workspace:*",

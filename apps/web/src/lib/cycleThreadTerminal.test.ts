@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@vibecodinger/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@vibecodinger/contracts";
+import { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../rightPanelStore";

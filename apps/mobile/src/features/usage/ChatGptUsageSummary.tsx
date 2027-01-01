@@ -1,20 +1,25 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
 import { CHATGPT_USAGE_URL } from "@vibecodinger/shared/usageLimits";
 import { collectExternalUsageLinks } from "@vibecodinger/shared/usageLimitsCopy";
 import { T, useMessages, Var } from "gt-react-native";
+import { use } from "react";
 import { Pressable, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { environmentPresentations } from "../../state/presentation";
+import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 
 export function ChatGptUsageSummary({
   selectedEnvironmentIds,
 }: {
   selectedEnvironmentIds: ReadonlySet<EnvironmentId> | null;
 }) {
-  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const presentations = useAtomValueWhileVisible(
+    environmentPresentations.presentationsWithProvidersAtom,
+    use(NativeWorkspaceTabActivityContext)?.active ?? true,
+  );
   const m = useMessages();
   const selected =
     selectedEnvironmentIds === null
@@ -38,7 +43,11 @@ export function ChatGptUsageSummary({
           className="min-h-11 justify-center"
           onPress={() => void tryOpenExternalUrl(usage.url)}
         >
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
           <Text className="text-sm font-vc-medium text-primary">
+=======
+          <Text className="text-sm font-t3-medium text-primary-text">
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
             <T>Manage usage</T>
           </Text>
         </Pressable>

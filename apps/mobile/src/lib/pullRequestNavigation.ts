@@ -2,7 +2,8 @@ import { parsePullRequestAnchor } from "@vibecodinger/shared/pullRequestAnchor";
 import { resolveChangeRequestLinkTarget } from "@vibecodinger/client-runtime/change-request-links";
 import { sourceControlClients } from "@vibecodinger/client-runtime/source-control-clients";
 import type { EnvironmentProject } from "@vibecodinger/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, type IssueRef } from "@vibecodinger/contracts";
+import { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { IssueRef } from "@vibecodinger/contracts/issue";
 
 /** The PullRequest route for a change request link from a project, or null for the browser. */
 export function nativePullRequestDestination(

@@ -17,9 +17,15 @@ test(
       await route.continue();
     });
 
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
     await vc.open("/settings/access");
     const authorizedClients = browser.locator("#authorized-clients");
     const open = authorizedClients.getByRole("button", "Create link", { exact: true });
+=======
+    await t3.open("/settings/access");
+    const clients = browser.locator("#all-clients");
+    const open = clients.getByRole("button", "Create link", { exact: true });
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
     const dialog = screen.getByRole("dialog", "Create pairing link", { exact: true });
     // A closing popup keeps its role until its exit animation ends; only an open one has data-open.
     const openDialog = browser
@@ -37,7 +43,7 @@ test(
       await openDialog.waitFor();
 
       release.resolve();
-      await authorizedClients.getByText(label, { exact: true }).waitFor();
+      await clients.getByText(label, { exact: true }).waitFor();
       await app.screenshot("after-first-link-finishes");
       await expect(openDialog).toBeVisible();
     } finally {

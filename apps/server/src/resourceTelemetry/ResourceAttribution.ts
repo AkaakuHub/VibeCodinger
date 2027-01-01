@@ -1,7 +1,11 @@
 import type {
   ResourceAttributionEntry,
   ResourceAttributionSnapshot,
+<<<<<<< 30c43f0d5ceb2a922f3966d9fab3c3096adcdb04
 } from "@vibecodinger/contracts";
+=======
+} from "@vibecodinger/contracts/resourceTelemetry";
+>>>>>>> 370ed0569235dc64cd3c9d60233288812d705f1b
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,5 +1,5 @@
 import type { ProjectGroupingSettings } from "@vibecodinger/client-runtime/state/project-grouping";
-import type { SidebarProjectGroupingMode } from "@vibecodinger/contracts";
+import type { SidebarProjectGroupingMode } from "@vibecodinger/contracts/settings";
 
 import type { Preferences } from "../persistence/mobile-preferences";
 

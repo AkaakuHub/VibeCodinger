@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { useState } from "react";
 import { useGT } from "gt-react-native";
-import type { AssistantCitation } from "@vibecodinger/contracts";
+import type { AssistantCitation } from "@vibecodinger/contracts/assistantCitations";
 import { parseAssistantCitationHref } from "@vibecodinger/shared/assistantCitations";
 import { AssistantCitationSheet } from "../components/AssistantCitationSheet";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
@@ -52,10 +52,10 @@ export function SelectableMarkdownText(props: SelectableMarkdownTextProps) {
             ? (href) =>
                 parseAssistantCitationHref(href)
                   ? {
-                      title: gt("Assistant quote"),
+                      title: gt`Assistant quote`,
                       actions: [
-                        { id: "open-quote", title: gt("Open quote") },
-                        { id: "copy-quote", title: gt("Copy quote") },
+                        { id: "open-quote", title: gt`Open quote` },
+                        { id: "copy-quote", title: gt`Copy quote` },
                       ],
                     }
                   : props.fileContextMenu?.(href)

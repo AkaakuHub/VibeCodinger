@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ThreadTranscript } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2ThreadTranscript } from "@vibecodinger/contracts/orchestrationV2";
 import { splitsSurrogatePair } from "@vibecodinger/shared/assistantCitations";
 import { toKindScopedComposerContextId } from "@vibecodinger/shared/composerContextReferences";
 import { threadTranscriptHeader } from "@vibecodinger/shared/threadTranscript";
@@ -13,7 +14,7 @@ export function threadContextAttachment(
     "thread",
     `${environmentId}:${transcript.threadId}:${updatedAt}`,
   );
-  const sanitized = transcript.title.replace(/[^\p{L}\p{N}._ -]/gu, "_");
+  const sanitized = transcript.title.replace(/[^\p{L}\p{M}\p{N}._ -]/gu, "_");
   const title = sanitized.slice(0, splitsSurrogatePair(sanitized, 64) ? 63 : 64) || "Thread";
   return new File(
     [
