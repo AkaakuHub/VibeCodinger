@@ -40,6 +40,7 @@ describe("snapshotCookieDatabase", () => {
       }),
     ),
   );
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 
   it.effect("propagates snapshot failures and removes its temporary directory", () =>
     runNode(
@@ -62,4 +63,6 @@ describe("snapshotCookieDatabase", () => {
       }),
     ),
   );
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 });

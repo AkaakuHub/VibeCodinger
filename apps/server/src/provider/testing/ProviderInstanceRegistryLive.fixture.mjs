@@ -12,8 +12,17 @@ if (process.argv.includes("--version")) {
 }
 const loginMarker = process.env.VIBECODINGER_CLAUDE_LOGIN_MARKER;
 const signedOut = loginMarker !== undefined && !NodeFS.existsSync(loginMarker);
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 if (process.env.VIBECODINGER_CLAUDE_PROBE_LOG)
   NodeFS.appendFileSync(process.env.VIBECODINGER_CLAUDE_PROBE_LOG, "probe\n");
+=======
+if (process.env.T3_CLAUDE_PROBE_LOG)
+  NodeFS.appendFileSync(process.env.T3_CLAUDE_PROBE_LOG, "probe\n");
+// Claude Code applies its settings `env` over the process environment.
+const settingsPath = `${process.env.CLAUDE_CONFIG_DIR}/settings.json`;
+if (NodeFS.existsSync(settingsPath))
+  Object.assign(process.env, JSON.parse(NodeFS.readFileSync(settingsPath, "utf8")).env);
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 const lines = NodeReadline.createInterface({ input: process.stdin });
 lines.on("line", (line) => {
   const message = JSON.parse(line);
@@ -122,7 +131,10 @@ lines.on("line", (line) => {
           available_output_styles: ["default"],
           account: signedOut
             ? { tokenSource: "none", apiProvider: "firstParty" }
-            : { email: "test@example.com", subscriptionType: "pro", tokenSource: "oauth" },
+            : process.env.CLAUDE_CODE_OAUTH_TOKEN
+              ? // Claude Code names no account for a token, even beside a saved login.
+                { tokenSource: "CLAUDE_CODE_OAUTH_TOKEN", apiProvider: "firstParty" }
+              : { email: "test@example.com", subscriptionType: "pro", tokenSource: "oauth" },
         },
       },
     }) + "\n",

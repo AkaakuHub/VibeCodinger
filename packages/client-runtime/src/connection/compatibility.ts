@@ -7,7 +7,8 @@ import {
   ORCHESTRATION_PROTOCOL_VERSION,
   SETTINGS_SECRET_REFERENCES_CAPABILITY,
   type ExecutionEnvironmentDescriptor,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/environment";
+import { withSearchParams } from "@vibecodinger/shared/url";
 
 import { ConnectionBlockedError } from "./model.ts";
 
@@ -23,18 +24,19 @@ export function orchestrationProtocolCompatibilityError(
     ? new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
-          msg(
-            "This client is not supported by this server. Update your app or use a compatible release to connect to {host}.",
-            { host: descriptor.label },
-          ),
+          msg`This client is not supported by this server. Update your app or use a compatible release to connect to ${{ host: descriptor.label }}.`,
         ),
       })
     : new ConnectionBlockedError({
         reason: "unsupported",
         ...translatableDetail(
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
           msg("This client requires a newer server. Update VibeCodinger on {host} to connect.", {
             host: descriptor.label,
           }),
+=======
+          msg`This client requires a newer server. Update T3 Code on ${{ host: descriptor.label }} to connect.`,
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         ),
         ...(canSelfUpdate(descriptor) ? { serverUpdateRequired: true } : {}),
       });
@@ -49,11 +51,11 @@ function canSelfUpdate(descriptor: ExecutionEnvironmentDescriptor): boolean {
 }
 
 export function appendOrchestrationProtocol(socketUrl: string): string {
-  const url = new URL(socketUrl);
-  url.searchParams.set(ORCHESTRATION_PROTOCOL_QUERY_PARAM, String(ORCHESTRATION_PROTOCOL_VERSION));
-  url.searchParams.set(
-    CLIENT_CAPABILITIES_QUERY_PARAM,
-    [SETTINGS_SECRET_REFERENCES_CAPABILITY, HTTP_USAGE_LIMIT_SOURCES_CAPABILITY].join(","),
-  );
-  return url.toString();
+  return withSearchParams(socketUrl, {
+    [ORCHESTRATION_PROTOCOL_QUERY_PARAM]: String(ORCHESTRATION_PROTOCOL_VERSION),
+    [CLIENT_CAPABILITIES_QUERY_PARAM]: [
+      SETTINGS_SECRET_REFERENCES_CAPABILITY,
+      HTTP_USAGE_LIMIT_SOURCES_CAPABILITY,
+    ].join(","),
+  });
 }

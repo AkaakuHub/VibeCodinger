@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@vibecodinger/contracts";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import type { ChildThreadApproval } from "@vibecodinger/client-runtime/state/thread-requests";
 import {
   fullAccessOverrideExplanation,
@@ -10,14 +12,24 @@ import {
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useEnvironmentScope } from "../../state/session";
 import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { ApprovalText } from "./ApprovalText";
+import { InlineButton } from "../ui/button";
 import { ComposerPendingApprovalActions } from "./ComposerPendingApprovalActions";
 import { PushHooksApprovalDetails } from "./PushHooksApprovalDetails";
 
-function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
+/** What a child asks to do and the answers to it, without saying which child. */
+export function ChildApprovalBody({
+  entry,
+  staleNote,
+}: {
+  entry: Pick<ChildThreadApproval, "thread" | "approval">;
+  /** What to do when the session that asked is gone. */
+  staleNote?: ReactNode;
+}) {
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const gt = useGT();
@@ -26,29 +38,21 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
   const [error, setError] = useState<string | null>(null);
   const { approval } = entry;
   return (
-    <section
-      aria-label={gt("Approval from {title}", { title: entry.title })}
-      className="rounded-lg border border-border bg-background p-3 text-xs"
-    >
-      <p className="mb-2 font-medium">
-        <T>
-          Approval needed from <Var>{entry.title}</Var>
-        </T>
-      </p>
+    <>
       {approval.pushHooks ? (
         <>
           <p className="mb-1">{messages(PUSH_HOOKS_APPROVAL_QUESTION)}</p>
           <PushHooksApprovalDetails pushHooks={approval.pushHooks} />
         </>
       ) : (
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono">
-          {approval.detail || approval.requestKind}
-        </pre>
+        <ApprovalText text={approval.detail || approval.requestKind} />
       )}
       {approval.appName ? <p className="mt-2 text-muted-foreground">{approval.appName}</p> : null}
       {approval.responseCapability !== "live" ? (
         <p className="mt-2 text-warning">
-          <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+          {staleNote ?? (
+            <T>Provider process is gone. Interrupt or restart the child thread to respond.</T>
+          )}
         </p>
       ) : null}
       {approval.reason ? <p className="mt-2 text-muted-foreground">{approval.reason}</p> : null}
@@ -59,7 +63,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
       ) : null}
       <div className="mt-2 flex flex-wrap gap-2">
         <ComposerPendingApprovalActions
-          presentation="inline"
+          environmentId={entry.thread.environmentId}
           requestId={approval.requestId}
           isResponding={responding}
           canRespond={approval.responseCapability === "live"}
@@ -78,7 +82,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
               setError(
                 failure instanceof Error
                   ? failure.message
-                  : gt("Failed to submit approval decision."),
+                  : gt`Failed to submit approval decision.`,
               );
             }
             setResponding(false);
@@ -91,11 +95,45 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           {error}
         </p>
       ) : null}
+    </>
+  );
+}
+
+function ChildApproval({
+  entry,
+  onOpenThread,
+}: {
+  entry: ChildThreadApproval;
+  onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+}) {
+  const gt = useGT();
+  const childLink = (
+    <InlineButton onClick={() => onOpenThread(entry.thread.threadId, entry.thread.environmentId)}>
+      {entry.title}
+    </InlineButton>
+  );
+  return (
+    <section
+      aria-label={gt`Approval from ${{ title: entry.title }}`}
+      className="rounded-lg border border-border bg-background p-3 text-xs"
+    >
+      <p className="mb-2 font-medium">
+        <T>
+          Approval needed from <Var>{childLink}</Var>
+        </T>
+      </p>
+      <ChildApprovalBody entry={entry} />
     </section>
   );
 }
 
-export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef | null }) {
+export function ChildThreadApprovals({
+  threadRef,
+  onOpenThread,
+}: {
+  threadRef: ScopedThreadRef | null;
+  onOpenThread: (threadId: ThreadId, environmentId?: EnvironmentId) => void;
+}) {
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
   if (approvals.length === 0) return null;
   return (
@@ -108,6 +146,7 @@ export function ChildThreadApprovals({ threadRef }: { threadRef: ScopedThreadRef
             entry.approval.requestId,
           ])}
           entry={entry}
+          onOpenThread={onOpenThread}
         />
       ))}
     </div>

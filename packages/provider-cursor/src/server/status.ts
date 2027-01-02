@@ -1,12 +1,7 @@
 import { resolveProviderProbeTimeoutMs } from "@vibecodinger/provider-core/server/snapshotProbe";
 import type { SDKModel, SDKUser } from "@cursor/sdk";
-import type {
-  ModelCapabilities,
-  ProviderOptionDescriptor,
-  ServerProviderAuth,
-  ServerProviderModel,
-  ServerProviderState,
-} from "@vibecodinger/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@vibecodinger/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@vibecodinger/contracts/server";
 import type { CursorSettings } from "../settings.ts";
 import { createModelCapabilities } from "@vibecodinger/shared/model";
 import * as DateTime from "effect/DateTime";
@@ -24,9 +19,10 @@ import {
   type ServerProviderDraft,
 } from "@vibecodinger/provider-core/server/snapshotProbe";
 import * as CursorSdkCatalog from "./CursorSdkCatalog.ts";
+import packageJson from "../../package.json" with { type: "json" };
 
 const CURSOR_PRESENTATION = {
-  displayName: "Cursor",
+  displayName: "Grok Build",
   supportsConversationRollback: true,
   showInteractionModeToggle: true,
 } as const;
@@ -34,7 +30,17 @@ const EMPTY_CAPABILITIES: ModelCapabilities = createModelCapabilities({
   optionDescriptors: [],
 });
 
+const CURSOR_SLASH_COMMANDS = [
+  COMPACT_SLASH_COMMAND,
+  {
+    name: "goal",
+    description: "Set a goal Grok Build keeps working toward until it is done",
+    input: { hint: "Objective, or pause, resume, clear" },
+  },
+];
+
 const CURSOR_SDK_CATALOG_TIMEOUT_MS = 15_000;
+const CURSOR_SDK_VERSION = packageJson.dependencies["@cursor/sdk"];
 
 export const buildInitialCursorProviderSnapshot = Effect.fn(
   "CursorProviderStatus.buildInitialCursorProviderSnapshot",
@@ -53,7 +59,11 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         message: "Cursor is disabled in VibeCodinger settings.",
+=======
+        message: "Grok Build is disabled in T3 Code settings.",
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       },
     });
   }
@@ -63,7 +73,7 @@ export const buildInitialCursorProviderSnapshot = Effect.fn(
     enabled: true,
     checkedAt,
     models,
-    slashCommands: [COMPACT_SLASH_COMMAND],
+    slashCommands: CURSOR_SLASH_COMMANDS,
     probe: {
       installed: true,
       version: null,
@@ -94,6 +104,53 @@ function cursorSdkDefaultParameterValue(model: SDKModel, parameterId: string): s
   return model.variants
     ?.find((variant) => variant.isDefault)
     ?.params.find((parameter) => parameter.id === parameterId)?.value;
+}
+
+/**
+ * Marks pairs of values that no variant combines, since variants list every combination a model
+ * runs. A partial list, where a variant omits a parameter or never lists one of its values,
+ * rules nothing out for that parameter.
+ */
+function withCursorOptionConflicts(
+  model: SDKModel,
+  descriptors: ReadonlyArray<ProviderOptionDescriptor>,
+): ReadonlyArray<ProviderOptionDescriptor> {
+  const variants = (model.variants ?? []).map(
+    (variant) =>
+      new Map(
+        variant.params.map(({ id, value }) => [cursorSdkProviderOptionId(id.trim()), value.trim()]),
+      ),
+  );
+  const listing = (id: string, value: string | boolean) =>
+    variants.filter((variant) => variant.get(id) === String(value));
+  const values = (descriptor: ProviderOptionDescriptor): ReadonlyArray<string | boolean> =>
+    descriptor.type === "boolean" ? [false, true] : descriptor.options.map(({ id }) => id);
+  const complete = descriptors.filter(
+    (descriptor) =>
+      variants.every((variant) => variant.has(descriptor.id)) &&
+      values(descriptor).every((value) => listing(descriptor.id, value).length > 0),
+  );
+  return descriptors.map((owner) => {
+    if (owner.type !== "select" || !complete.includes(owner)) return owner;
+    // Each pair is stored once, on its first select.
+    const others = complete.filter(
+      (other) => other.type === "boolean" || complete.indexOf(other) > complete.indexOf(owner),
+    );
+    return {
+      ...owner,
+      options: owner.options.map((choice) => {
+        const withChoice = listing(owner.id, choice.id);
+        const conflictsWith = others.flatMap((other) =>
+          values(other)
+            .filter(
+              (value) => !withChoice.some((variant) => variant.get(other.id) === String(value)),
+            )
+            .map((value) => ({ id: other.id, value })),
+        );
+        return conflictsWith.length === 0 ? choice : { ...choice, conflictsWith };
+      }),
+    };
+  });
 }
 
 export function buildCursorCapabilitiesFromSdkModel(model: SDKModel): ModelCapabilities {
@@ -160,7 +217,9 @@ export function buildCursorCapabilitiesFromSdkModel(model: SDKModel): ModelCapab
     );
   }
 
-  return createModelCapabilities({ optionDescriptors });
+  return createModelCapabilities({
+    optionDescriptors: withCursorOptionConflicts(model, optionDescriptors),
+  });
 }
 
 export function buildCursorDiscoveredModelsFromSdk(
@@ -195,59 +254,12 @@ function cursorSdkAuth(user: SDKUser | undefined, type: "api-key" | "browser"): 
     type,
     label:
       type === "browser"
-        ? "Cursor account"
+        ? "Grok Build account"
         : apiKeyName
-          ? `Cursor API key (${apiKeyName})`
-          : "Cursor API key",
+          ? `Grok Build API key (${apiKeyName})`
+          : "Grok Build API key",
     ...(email ? { email } : {}),
   };
-}
-
-interface CursorProviderProbeResult {
-  readonly version: string | null;
-  readonly status: Exclude<ServerProviderState, "disabled">;
-  readonly auth: ServerProviderAuth;
-  readonly message?: string;
-}
-
-function joinProviderMessages(...messages: ReadonlyArray<string | undefined>): string | undefined {
-  const parts: Array<string> = [];
-  for (const message of messages) {
-    const trimmed = message?.trim();
-    if (trimmed) {
-      parts.push(trimmed);
-    }
-  }
-  return parts.length > 0 ? parts.join(" ") : undefined;
-}
-
-export function buildCursorProviderSnapshot(input: {
-  readonly checkedAt: string;
-  readonly cursorSettings: CursorSettings;
-  readonly parsed: CursorProviderProbeResult;
-  readonly discoveredModels?: ReadonlyArray<ServerProviderModel>;
-  readonly discoveryWarning?: string;
-}): ServerProviderDraft {
-  const message = joinProviderMessages(input.parsed.message, input.discoveryWarning);
-  return buildServerProvider({
-    presentation: CURSOR_PRESENTATION,
-    enabled: input.cursorSettings.enabled,
-    checkedAt: input.checkedAt,
-    models: providerModelsFromSettings(
-      input.discoveredModels ?? [],
-      input.cursorSettings.customModels,
-      EMPTY_CAPABILITIES,
-    ),
-    slashCommands: [COMPACT_SLASH_COMMAND],
-    probe: {
-      installed: true,
-      version: input.parsed.version,
-      status:
-        input.discoveryWarning && input.parsed.status === "ready" ? "warning" : input.parsed.status,
-      auth: input.parsed.auth,
-      ...(message ? { message } : {}),
-    },
-  });
 }
 
 export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(function* (
@@ -269,7 +281,11 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "warning",
         auth: { status: "unknown" },
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         message: "Cursor is disabled in VibeCodinger settings.",
+=======
+        message: "Grok Build is disabled in T3 Code settings.",
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       },
     });
   }
@@ -286,7 +302,7 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
         version: null,
         status: "error",
         auth: { status: "unauthenticated" },
-        message: "Sign in with Cursor or add CURSOR_API_KEY in provider settings.",
+        message: "Sign in with Grok Build or add CURSOR_API_KEY in provider settings.",
       },
     });
   }
@@ -315,13 +331,18 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
     if (failure.authenticationFailure) {
       message =
         authenticationType === "browser"
-          ? "Cursor sign-in expired or was rejected. Sign in again in provider settings."
+          ? "Grok Build sign-in expired or was rejected. Sign in again in provider settings."
           : "Cursor SDK authentication failed. Check CURSOR_API_KEY.";
     } else if (failure.planRequired) {
       message =
         authenticationType === "browser"
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
           ? "Cursor needs a paid plan to run in VibeCodinger. Upgrade this account or sign in with a different one."
           : "Cursor needs a paid plan to run in VibeCodinger. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
+=======
+          ? "Grok Build needs a paid plan to run in T3 Code. Upgrade this account or sign in with a different one."
+          : "Grok Build needs a paid plan to run in T3 Code. Upgrade the account that owns CURSOR_API_KEY or use a key from a paid account.";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     }
     return buildServerProvider({
       presentation: CURSOR_PRESENTATION,
@@ -356,17 +377,28 @@ export const checkCursorProviderStatus = Effect.fn("checkCursorProviderStatus")(
 
   const snapshot = catalogResult.success.value;
   const discoveredModels = buildCursorDiscoveredModelsFromSdk(snapshot.models);
-  return buildCursorProviderSnapshot({
+  const hasNoModels = discoveredModels.length === 0;
+  return buildServerProvider({
+    presentation: CURSOR_PRESENTATION,
+    enabled: cursorSettings.enabled,
     checkedAt,
-    cursorSettings,
-    parsed: {
-      version: null,
-      status: "ready",
-      auth: cursorSdkAuth(snapshot.user, authenticationType),
+    models: providerModelsFromSettings(
+      discoveredModels,
+      cursorSettings.customModels,
+      EMPTY_CAPABILITIES,
+    ),
+    slashCommands: CURSOR_SLASH_COMMANDS,
+    probe: {
+      installed: true,
+      version: CURSOR_SDK_VERSION,
+      status: hasNoModels ? "warning" : "ready",
+      auth: {
+        ...cursorSdkAuth(snapshot.user, authenticationType),
+        ...(snapshot.endpoint === undefined ? {} : { endpoint: snapshot.endpoint }),
+      },
+      ...(hasNoModels
+        ? { message: "Cursor SDK model discovery returned no built-in models." }
+        : {}),
     },
-    discoveredModels,
-    ...(discoveredModels.length === 0
-      ? { discoveryWarning: "Cursor SDK model discovery returned no built-in models." }
-      : {}),
   });
 });

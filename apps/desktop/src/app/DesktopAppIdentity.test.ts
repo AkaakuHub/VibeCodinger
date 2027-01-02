@@ -40,11 +40,14 @@ interface ElectronAppCalls {
 const layerElectronApp = (calls: ElectronAppCalls) =>
   Layer.succeed(ElectronApp.ElectronApp, {
     metadata: Effect.die("unexpected metadata read"),
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
     name: Effect.succeed("VibeCodinger"),
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     systemLocale: Effect.succeed("en-US"),
     preferredSystemLanguages: Effect.succeed(["en-US"]),
     whenReady: Effect.void,
-    requestSingleInstanceLock: Effect.succeed(true),
+    requestSingleInstanceLock: () => Effect.succeed(true),
     quit: Effect.void,
     exit: () => Effect.void,
     relaunch: () => Effect.void,
@@ -59,8 +62,6 @@ const layerElectronApp = (calls: ElectronAppCalls) =>
       }),
     setAppUserModelId: () => Effect.void,
     getAppMetrics: Effect.succeed([]),
-    setAsDefaultProtocolClient: () => Effect.succeed(true),
-    setDesktopName: () => Effect.void,
     setDockIcon: (iconPath) =>
       Effect.sync(() => {
         calls.setDockIcon.push(iconPath);
@@ -160,6 +161,7 @@ describe("DesktopAppIdentity", () => {
     ),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   it.effect("uses a separate VibeCodinger development profile", () =>
     withIdentity(
       Effect.gen(function* () {
@@ -187,6 +189,9 @@ describe("DesktopAppIdentity", () => {
       environment: { env: { VITE_DEV_SERVER_URL: "http://localhost:5173" } },
     },
   ])("uses a valid native User-Agent product name for $stage", ({ stage, environment }) => {
+=======
+  it.effect("uses the Beta runtime name and About panel title", () => {
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     const calls: ElectronAppCalls = {
       setAboutPanelOptions: [],
       setDockIcon: [],
@@ -198,13 +203,18 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         yield* identity.configure;
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const runtimeName = calls.setName[0];
         assert.isDefined(runtimeName);
         assert.equal(runtimeName, `VibeCodinger ${stage}`);
         assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
         assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `VibeCodinger (${stage})`);
+=======
+        assert.strictEqual(calls.setName[0], "T3 Code Beta");
+        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "T3 Code (Beta)");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       }),
-      { calls, environment },
+      { calls },
     );
   });
 });

@@ -4,11 +4,8 @@
  *
  * @module managedLimits
  */
-import type {
-  ManagedPolicyClient,
-  ManagedPolicyDocument,
-  ServerAuthPolicy,
-} from "@vibecodinger/contracts";
+import type { ServerAuthPolicy } from "@vibecodinger/contracts/auth";
+import type { ManagedPolicyClient, ManagedPolicyDocument } from "@vibecodinger/contracts/managedPolicy";
 import {
   disableTailscaleServe,
   disableTailscaleServeTcp,
@@ -23,6 +20,7 @@ import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
 import * as NetService from "@vibecodinger/shared/Net";
+import { formatHostForUrl } from "@vibecodinger/shared/hostClassification";
 
 import { loopbackBindAddress } from "../auth/utils.ts";
 
@@ -88,10 +86,21 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 // Node throws ENOTDIR, outside the spawner's error mapping, when PATH ends in a file.
+=======
+export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "T3 Connect");
+
+const isEnotdir = (cause: unknown) =>
+  cause instanceof Error && "code" in cause && cause.code === "ENOTDIR";
+
+// A PATH that ends in a file fails the spawn with ENOTDIR, typed or as a thrown defect.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 const isMissingCli = (cause: unknown) =>
-  (PlatformError.isPlatformError(cause) && cause.reason._tag === "NotFound") ||
-  (cause instanceof Error && "code" in cause && cause.code === "ENOTDIR");
+  PlatformError.isPlatformError(cause)
+    ? cause.reason._tag === "NotFound" ||
+      (cause.reason._tag === "BadResource" && isEnotdir(cause.reason.cause))
+    : isEnotdir(cause);
 
 const NOTHING_FORWARDED: ReadonlyArray<TailscaleServeRoute> = [];
 
@@ -117,7 +126,7 @@ export const closeTailscaleServeTo = Effect.fn("managedLimits.closeTailscaleServ
   if (!(yield* (yield* NetService.NetService).canListenOnHost(target.port, target.host))) {
     return yield* refuseRemoteClients(
       policy,
-      `so the server does not start while it cannot bind ${target.host}:${target.port}; if another app holds that port, the server would take over its Tailscale Serve routes`,
+      `so the server does not start while it cannot bind ${formatHostForUrl(target.host)}:${target.port}; if another app holds that port, the server would take over its Tailscale Serve routes`,
     );
   }
   const readRoutes = readTailscaleServeRoutesTo(target).pipe(

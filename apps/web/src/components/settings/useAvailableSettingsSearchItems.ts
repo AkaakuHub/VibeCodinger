@@ -1,6 +1,8 @@
 import { useMessages } from "gt-react";
+import { hiddenSettingsVisible } from "@vibecodinger/client-runtime/hidden-settings";
+import { phoneAlertHoldTargets } from "@vibecodinger/client-runtime/phone-alert-hold";
 import { hasFeatureFlag } from "@vibecodinger/client-runtime/state/server";
-import { AuthEnvironmentMaintainScope } from "@vibecodinger/contracts";
+import { AuthEnvironmentMaintainScope } from "@vibecodinger/contracts/auth";
 
 import { isElectron } from "~/env";
 import { isLocalEnvironmentDisabled } from "~/localEnvironment";
@@ -9,8 +11,9 @@ import { useEnvironments, usePrimaryEnvironmentId } from "~/state/environments";
 import { usePeerLinkHosts } from "~/state/peerLinks";
 import { useEnvironmentQuery } from "~/state/query";
 import { useEnvironmentScope } from "~/state/session";
+import { useHiddenSettingsState } from "./useHiddenSettings";
 import { isWslSettingsRowVisible } from "./ConnectionsSettings.logic";
-import { isProviderSettingsEnvironmentAvailable } from "./ProviderSettingsPanel.logic";
+import { isProviderSettingsEnvironmentAvailable } from "@vibecodinger/client-runtime/provider-instance-settings";
 import {
   filterAvailableSettingsSearchItems,
   getThreadAutoSettlementSearchAvailability,
@@ -43,6 +46,12 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.fastWorktreeCheckout === true,
     ) === true;
+  const hasDeleteOldToolCallsEnvironment =
+    environments.some(
+      (environment) =>
+        environment.connection.phase === "connected" &&
+        environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
+    ) === true;
   const hasAgentFeedbackEnvironment =
     environments.some(
       (environment) =>
@@ -56,11 +65,26 @@ export function useAvailableSettingsSearchItems() {
         environment.serverConfig.managedPolicy?.limits?.providers?.allowedDrivers === undefined,
     ) === true;
   const hasSecretProvidersEnvironment = useHasSecretProvidersEnvironment();
+  const showsHiddenSettings = hiddenSettingsVisible(useHiddenSettingsState());
   const hasThreadAutoSettlement =
     getThreadAutoSettlementSearchAvailability(environments).eligibleEnvironmentIds.length > 0;
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
+=======
+  const cloudLinkState = usePrimaryCloudLinkState().data;
+  const hasPhoneAlertHoldEnvironment =
+    phoneAlertHoldTargets(
+      environments,
+      () => true,
+      cloudLinkState?.publishAgentActivity === true ? primaryEnvironmentId : null,
+    ).length > 0;
+  // Same fallback as the Connections row: older servers imply a tunnel from `linked`.
+  const managedTunnelActive =
+    cloudLinkState?.linkRevoked !== true &&
+    (cloudLinkState?.managedTunnelActive ?? cloudLinkState?.linked ?? false) === true;
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   const localEnvironmentDisabled = isLocalEnvironmentDisabled() === true;
   const canManageLocalBackend = !localEnvironmentDisabled && canMaintain;
   const desktopWsl = useEnvironmentQuery(
@@ -79,6 +103,9 @@ export function useAvailableSettingsSearchItems() {
     hasThreadAutoSettlement,
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
+    hasDeleteOldToolCallsEnvironment,
+    hasPhoneAlertHoldEnvironment,
+    hiddenSettingsVisible: showsHiddenSettings,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,

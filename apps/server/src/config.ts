@@ -8,6 +8,11 @@ import * as Path from "effect/Path";
 import type * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
+=======
+import type { OtlpEndpointSource } from "@vibecodinger/contracts/server";
+import { sweepStaleAtomicWriteDirectories } from "@vibecodinger/shared/atomicWrite";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 import { sweepStalePendingAttachments } from "./attachmentStore.ts";
 import { markNoCopyOnWrite } from "./noCopyOnWrite.ts";
 declare const __VIBECODINGER_RELEASE_BUILD__: boolean;
@@ -65,6 +70,11 @@ export class ServerConfig extends Context.Service<
     readonly host: string | undefined;
     /** Set when the host was defaulted to a private-network listener for the service. */
     readonly privateNetworkOnly?: boolean | undefined;
+    /**
+     * Nobody asked for loopback, so while T3 Connect is on its devices may also reach this server
+     * directly on private networks. A host flag or `T3CODE_HOST` turns that off.
+     */
+    readonly loopbackByDefault?: boolean | undefined;
     readonly cwd: string;
     readonly baseDir: string;
     readonly staticDir: string | undefined;
@@ -87,6 +97,8 @@ export class ServerConfig extends Context.Service<
     readonly logWebSocketEvents: boolean;
     readonly tailscaleServeEnabled: boolean;
     readonly tailscaleServePort: number;
+    /** Turned on by this command line, so for the tailnet active now, not a remembered one. */
+    readonly tailscaleServeRequested?: boolean | undefined;
   }
 >()("vibecodinger/config/ServerConfig") {
   static readonly layerTest = (
@@ -94,6 +106,9 @@ export class ServerConfig extends Context.Service<
     baseDirOrPrefix: string | { readonly prefix: string },
   ) => layerTest(cwd, baseDirOrPrefix);
 }
+
+export const sampleRoutineSpans = (config: ServerConfig["Service"]) =>
+  config.traceTimingEnabled && LogLevel.isGreaterThanOrEqualTo(config.traceMinLevel, "Info");
 
 export const make = (config: ServerConfig["Service"]) => ServerConfig.of(config);
 
@@ -178,6 +193,13 @@ export const ensureServerDirectories = Effect.fn(function* (derivedPaths: Server
   });
   if (swept.deleted > 0) {
     yield* Effect.logInfo("Removed expired attachment uploads.", { deleted: swept.deleted });
+  }
+
+  for (const directory of [derivedPaths.stateDir, derivedPaths.providerStatusCacheDir]) {
+    const { deleted } = yield* sweepStaleAtomicWriteDirectories(directory);
+    if (deleted > 0) {
+      yield* Effect.logInfo("Removed abandoned atomic-write folders.", { directory, deleted });
+    }
   }
 });
 

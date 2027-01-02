@@ -1,7 +1,8 @@
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewRecordingInput,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/ipc";
+import { webFrame } from "electron";
 
 import {
   DEFAULT_RECORDING_INPUT_OPTIONS,
@@ -10,6 +11,7 @@ import {
   type RecordingInputOptions,
   type RecordingKeyPress,
 } from "./RecordingInput.ts";
+import { createSvg } from "./SvgIcon.ts";
 
 // Modal dialogs, popovers and fullscreen elements paint above any z-index, so the cursors live in
 // the top layer as manual popovers and move back to its front whenever the page adds to it.
@@ -23,9 +25,17 @@ export function installRecordingCursor(
   options: RecordingInputOptions = DEFAULT_RECORDING_INPUT_OPTIONS,
   emit: (input: DesktopPreviewRecordingInput) => void = () => {},
 ) {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   const style = document.createElement("style");
   style.textContent =
     "html, html * { cursor: none !important; } [data-vibecodinger-recording-cursor]::backdrop, [data-vibecodinger-recording-agent-cursor]::backdrop { display: none !important; } @media (prefers-reduced-motion: reduce) { [data-vibecodinger-recording-agent-cursor] { transition: none !important; } }";
+=======
+  // The page's CSP can block a <style> element, and the page can overwrite adoptedStyleSheets.
+  // insertCSS sorts before the page's sheets, so :root outranks its `button { cursor: … !important }`.
+  const cssKey = webFrame.insertCSS(
+    ":root, :root * { cursor: none !important; } [data-t3code-recording-cursor]::backdrop, [data-t3code-recording-agent-cursor]::backdrop { display: none !important; } @media (prefers-reduced-motion: reduce) { [data-t3code-recording-agent-cursor] { transition: none !important; } }",
+  );
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   const cursor = document.createElement("div");
   cursor.setAttribute("aria-hidden", "true");
   cursor.setAttribute("data-vibecodinger-recording-cursor", "");
@@ -33,8 +43,24 @@ export function installRecordingCursor(
   cursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:16px;height:24px;pointer-events:none;z-index:2147483647;display:none;";
-  cursor.innerHTML =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="24" viewBox="0 0 16 24"><path d="M1 1v18l4-4 4 8 3-1.5-4-8H15Z" fill="black" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+  cursor.appendChild(
+    createSvg(document, [
+      "svg",
+      { width: "16", height: "24", viewBox: "0 0 16 24" },
+      [
+        [
+          "path",
+          {
+            d: "M1 1v18l4-4 4 8 3-1.5-4-8H15Z",
+            fill: "black",
+            stroke: "white",
+            "stroke-width": "1.5",
+            "stroke-linejoin": "round",
+          },
+        ],
+      ],
+    ]),
+  );
   const agentCursor = document.createElement("div");
   agentCursor.setAttribute("aria-hidden", "true");
   agentCursor.setAttribute("data-vibecodinger-recording-agent-cursor", "");
@@ -42,9 +68,30 @@ export function installRecordingCursor(
   agentCursor.style.cssText =
     POPOVER_RESET +
     "position:fixed;left:0;top:0;width:20px;height:20px;pointer-events:none;z-index:2147483647;display:none;filter:drop-shadow(0 1px 2px #0003);transition:transform 150ms ease-out,opacity 150ms ease-out;";
-  agentCursor.innerHTML =
-    '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="var(--recording-cursor-background,white)" stroke="var(--recording-cursor-primary,#2563eb)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform:translate(-2px,-2px)"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></svg>';
-  document.documentElement.append(style, cursor, agentCursor);
+  const agentArrow = createSvg(document, [
+    "svg",
+    {
+      width: "20",
+      height: "20",
+      viewBox: "0 0 24 24",
+      fill: "var(--recording-cursor-background,white)",
+      stroke: "var(--recording-cursor-primary,#2563eb)",
+      "stroke-width": "2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    },
+    [
+      [
+        "path",
+        {
+          d: "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z",
+        },
+      ],
+    ],
+  ]);
+  agentArrow.style.transform = "translate(-2px,-2px)";
+  agentCursor.appendChild(agentArrow);
+  document.documentElement.append(cursor, agentCursor);
   const cursors = [cursor, agentCursor];
   const raise = () => {
     for (const element of cursors) {
@@ -88,6 +135,7 @@ export function installRecordingCursor(
     agentCursor.style.setProperty("--recording-cursor-background", theme?.background ?? "white");
   };
   let lastKeyLabel: string | null = null;
+  let heldKey: { readonly code: string; readonly withCommand: boolean } | null = null;
   let pointerHeld = false;
   let pointerFrame: number | undefined;
   let pendingPointer: DesktopPreviewRecordingInput | undefined;
@@ -102,6 +150,7 @@ export function installRecordingCursor(
       ? null
       : recordingKeyLabel(input, /Mac/.test(window.navigator.platform));
     lastKeyLabel = label;
+    heldKey = null;
     emit({ type: "key", label, held, width: window.innerWidth });
   };
   const pointer = (
@@ -169,9 +218,14 @@ export function installRecordingCursor(
   const keyDown = (event: KeyboardEvent) => {
     if (event.isComposing || event.repeat) return;
     keyPress(event, true);
+    heldKey = { code: event.code || event.key, withCommand: event.metaKey && event.key !== "Meta" };
   };
-  const keyUp = () => {
-    if (!options.showKeyPresses) return;
+  const keyUp = (event: KeyboardEvent) => {
+    if (!options.showKeyPresses || heldKey === null) return;
+    // macOS never sends keyup for a key pressed with Command, so releasing Command ends it too.
+    const commandReleased = heldKey.withCommand && event.key === "Meta";
+    if (heldKey.code !== (event.code || event.key) && !commandReleased) return;
+    heldKey = null;
     emit({
       type: "key",
       label: recordingKeysAreSensitive(document) ? null : lastKeyLabel,
@@ -180,6 +234,7 @@ export function installRecordingCursor(
     });
   };
   const hide = () => {
+    heldKey = null;
     cursor.style.display = "none";
     pointerHeld = false;
     cancelPendingPointer();
@@ -218,7 +273,7 @@ export function installRecordingCursor(
       window.clearTimeout(agentTimer);
       cursor.remove();
       agentCursor.remove();
-      style.remove();
+      webFrame.removeInsertedCSS(cssKey);
     },
   };
 }

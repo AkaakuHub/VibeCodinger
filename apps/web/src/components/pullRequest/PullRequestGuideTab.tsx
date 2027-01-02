@@ -1,12 +1,21 @@
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import type {
   EnvironmentId,
   PullRequestRef,
   PullRequestReviewGuideStop,
 } from "@vibecodinger/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
+=======
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { PullRequestRef } from "@vibecodinger/contracts/pullRequest";
+import type { PullRequestReviewGuideStop } from "@vibecodinger/contracts/pullRequestReviewGuide";
+import { Link } from "@tanstack/react-router";
+import { T, useGT } from "gt-react";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 import { ScrollTextIcon, TriangleAlertIcon } from "lucide-react";
-import { useEffect, useEffectEvent } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 
+import type { ShortcutMatchContext } from "~/keybindings";
 import type { ReviewCommentContext } from "~/reviewCommentContext";
 
 import { Alert, AlertAction, AlertDescription } from "../ui/alert";
@@ -15,7 +24,7 @@ import { Spinner } from "../ui/spinner";
 import type { ExcerptCommenting } from "./guide/GuideExcerpt";
 import { GuideProseContext } from "./guide/GuideProse";
 import { GuideTour } from "./guide/GuideTour";
-import { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
+import type { useReviewGuideWriter } from "./guide/useReviewGuideWriter";
 import {
   nextPendingReviewCommentId,
   pullRequestReviewKey,
@@ -27,9 +36,10 @@ import type { PullRequestCompletionScope } from "./PullRequestMarkdownTextarea";
 export function PullRequestGuideTab({
   environmentId,
   reference,
-  title,
+  writer,
   workspaceRoot,
   active,
+  getShortcutContext,
   canComment,
   rangeComments,
   completionScope,
@@ -41,9 +51,10 @@ export function PullRequestGuideTab({
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
-  title: string | null;
+  writer: ReturnType<typeof useReviewGuideWriter>;
   workspaceRoot: string;
   active: boolean;
+  getShortcutContext: () => ShortcutMatchContext;
   canComment: boolean;
   rangeComments: boolean;
   completionScope: PullRequestCompletionScope | null;
@@ -56,12 +67,7 @@ export function PullRequestGuideTab({
   onTourShown?: (() => void) | undefined;
 }) {
   const gt = useGT();
-  const resolve = useMessages();
-  const { query, data, running, canWrite, write } = useReviewGuideWriter({
-    environmentId,
-    reference,
-    title,
-  });
+  const { data, error, isPending, running, canWrite, write } = writer;
   const reviewKey = pullRequestReviewKey(reference);
   const pending = usePendingReviewComments(reference);
   const addComment = usePullRequestReviewStore((store) => store.addComment);
@@ -86,7 +92,10 @@ export function PullRequestGuideTab({
           onRemove: (commentId) => removeComment(reviewKey, commentId),
           onAskAgent: onAskAboutLines,
         };
-  const guide = data?.guide ?? null;
+  // Keep unsent inline comments mounted while disabled and until the query answers on re-enable.
+  const [lastGuide, setLastGuide] = useState(data?.guide ?? null);
+  const guide = data === null && error === null ? lastGuide : (data?.guide ?? null);
+  if (guide !== lastGuide) setLastGuide(guide);
   const tourShown = active && guide !== null;
   const reportTourShown = useEffectEvent(() => onTourShown?.());
   // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- tells the parent once the loaded guide tour is on screen, which data arrival can cause
@@ -98,16 +107,22 @@ export function PullRequestGuideTab({
   const stale = guide !== null && currentHeadSha !== null && currentHeadSha !== guide.headSha;
   const failure =
     runState?._tag === "Failed" && runState.headSha === currentHeadSha ? runState.detail : null;
+  const guideSettings = {
+    to: "/settings/source-control",
+    search: { machine: environmentId },
+    hash: "review-guides",
+    className: "underline underline-offset-2 hover:text-foreground",
+  } as const;
   const writeButton = (label: string, size: "sm" | "xs") =>
     canWrite ? (
       <Button size={size} variant="outline" disabled={running} onClick={() => void write()}>
         {running ? <Spinner /> : <ScrollTextIcon aria-hidden className="size-3.5" />}
-        {running ? gt("Reading the change...") : label}
+        {running ? gt`Reading the change...` : label}
       </Button>
     ) : null;
 
   if (guide === null) {
-    if (query.isPending && data === null) {
+    if (isPending && data === null) {
       return (
         <div
           tabIndex={-1}
@@ -126,24 +141,26 @@ export function PullRequestGuideTab({
       >
         <p className="text-sm font-medium text-foreground">
           {running
-            ? gt("Writing a review guide")
+            ? gt`Writing a review guide`
             : failure === null
-              ? gt("No review guide yet")
-              : gt("Could not write a review guide")}
+              ? gt`No review guide yet`
+              : gt`Could not write a review guide`}
         </p>
         <p className="max-w-md text-xs text-muted-foreground">
-          {running
-            ? gt(
-                "An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.",
-              )
-            : failure === null
-              ? (query.error ??
-                gt(
-                  "A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.",
-                ))
-              : resolve(FAILURE_HINT)}
+          {running ? (
+            (error ??
+            gt`An agent is reading the change. A large one takes a few minutes. You can leave; you will be told when it is ready.`)
+          ) : failure === null ? (
+            (error ??
+            gt`A guide is a tour of the change: stops through the code in reading order, with the calls only a maintainer can make.`)
+          ) : (
+            <T>
+              Check the review guide model in{" "}
+              <Link {...guideSettings}>Settings → Source control & issues</Link>.
+            </T>
+          )}
         </p>
-        {writeButton(failure === null ? gt("Write guide") : gt("Try again"), "sm")}
+        {writeButton(failure === null ? gt`Write guide` : gt`Try again`, "sm")}
         {failure === null || running ? null : <FailureDetails detail={failure} />}
       </div>
     );
@@ -155,21 +172,22 @@ export function PullRequestGuideTab({
         {running ? <Spinner /> : <TriangleAlertIcon />}
         <AlertDescription>
           {running ? (
-            gt("Rewriting this guide. You will be told when the new one is ready.")
+            gt`Rewriting this guide. You will be told when the new one is ready.`
           ) : failure === null ? (
-            gt("Written before the latest push.")
+            gt`Written before the latest push.`
           ) : (
             <>
-              {gt(
-                "Could not rewrite this guide. Check the review guide model in Settings → Source control.",
-              )}
+              <p>
+                <T>
+                  Could not rewrite this guide. Check the review guide model in{" "}
+                  <Link {...guideSettings}>Settings → Source control & issues</Link>.
+                </T>
+              </p>
               <FailureDetails detail={failure} />
             </>
           )}
         </AlertDescription>
-        {!running && canWrite ? (
-          <AlertAction>{writeButton(gt("Rewrite"), "xs")}</AlertAction>
-        ) : null}
+        {!running && canWrite ? <AlertAction>{writeButton(gt`Rewrite`, "xs")}</AlertAction> : null}
       </Alert>
     ) : null;
 
@@ -181,6 +199,7 @@ export function PullRequestGuideTab({
         guide={guide}
         banner={banner}
         active={active}
+        getShortcutContext={getShortcutContext}
         commenting={commenting}
         onAsk={
           onAskAboutStop === null
@@ -196,8 +215,6 @@ export function PullRequestGuideTab({
     </GuideProseContext>
   );
 }
-
-const FAILURE_HINT = msg("Check the review guide model in Settings → Source control & issues.");
 
 function FailureDetails({ detail }: { detail: string }) {
   return (

@@ -117,6 +117,8 @@ final class VibeCodingerTunnelWebView: ExpoView, WKNavigationDelegate {
     let scrollView = webView.scrollView
     let atTop = scrollView.contentOffset.y <= -scrollView.contentInset.top + 1
     scrollView.contentInset.top = topInset
+    // The scroll inset alone leaves fixed elements laid out for the full height, below the screen.
+    if #available(iOS 26.0, *) { webView.obscuredContentInsets.top = topInset }
     applyIndicatorInsets(to: webView)
     if atTop { scrollView.contentOffset.y = -topInset }
   }
@@ -126,8 +128,20 @@ final class VibeCodingerTunnelWebView: ExpoView, WKNavigationDelegate {
   // After a failed load the webview may show no page or the previous one, so retry what failed.
   func reload() {
     guard let environmentId else { return reloadPage() }
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b:apps/mobile/modules/vibecodinger-preview-tunnel/ios/VibeCodingerTunnelWebView.swift
     VibeCodingerEnvironmentProxy.forEnvironment(environmentId).ensureListening { [weak self] _ in
       self?.reloadPage()
+=======
+    T3EnvironmentProxy.forEnvironment(environmentId).ensureListening { [weak self] port in
+      guard let self else { return }
+      // A failed listener start may have given up the initial attachment callback.
+      if self.webView == nil {
+        self.proxyPort = port
+        self.attachWebView()
+      } else {
+        self.reloadPage()
+      }
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c:apps/mobile/modules/t3-preview-tunnel/ios/T3TunnelWebView.swift
     }
   }
 
@@ -250,11 +264,11 @@ private final class VibeCodingerEnvironmentProxy {
 
   static func forEnvironment(_ environmentId: String) -> VibeCodingerEnvironmentProxy {
     if let proxy = proxies[environmentId] { return proxy }
-    // A real device can drop listening sockets while the app is suspended; the simulator never does.
+    // iOS can drop the listening socket during suspension while NWListener still reports ready.
     foregroundObserver = foregroundObserver ?? NotificationCenter.default.addObserver(
       forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
     ) { _ in
-      for proxy in proxies.values { proxy.ensureListening { _ in } }
+      for proxy in proxies.values { proxy.ensureListening(rebind: true) { _ in } }
     }
     let proxy = VibeCodingerEnvironmentProxy()
     proxies[environmentId] = proxy
@@ -287,17 +301,22 @@ private final class VibeCodingerEnvironmentProxy {
   }
 
   /// Starts the listener, or restarts it on its port if iOS tore it down.
-  func ensureListening(_ onReady: @escaping (UInt16) -> Void) {
-    if let port, listener?.isListening == true { return onReady(port) }
+  func ensureListening(rebind: Bool = false, _ onReady: @escaping (UInt16) -> Void) {
+    if !rebind, waiting.isEmpty, let port, listener?.isListening == true { return onReady(port) }
     waiting.append(onReady)
     guard waiting.count == 1 else { return }
     startListener(attempt: 0)
   }
 
   private func startListener(attempt: Int) {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b:apps/mobile/modules/vibecodinger-preview-tunnel/ios/VibeCodingerTunnelWebView.swift
     listener?.stop()
     let listener = VibeCodingerSocksListener { [weak self] completion in
       VibeCodingerTunnelAccess.shared.request(
+=======
+    let listener = self.listener ?? T3SocksListener { [weak self] completion in
+      T3TunnelAccess.shared.request(
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c:apps/mobile/modules/t3-preview-tunnel/ios/T3TunnelWebView.swift
         ask: { requestId in
           DispatchQueue.main.async {
             guard let view = self?.views.last(where: { $0.view != nil })?.view else {
@@ -312,22 +331,20 @@ private final class VibeCodingerEnvironmentProxy {
     self.listener = listener
     listener.start(
       port: port,
-      onReady: { [weak self] port in DispatchQueue.main.async { self?.ready(port) } },
+      onReady: { [weak self] port in self?.ready(port) },
       onFailed: { [weak self, weak listener] in
-        DispatchQueue.main.async {
-          guard let self, let listener, self.listener === listener else { return }
-          if self.waiting.isEmpty { return self.ensureListening { _ in } }
-          // Startup failed before it was ready: try again shortly, then give the waiters up so
-          // a later reload starts over instead of queueing behind a listener that never came.
-          guard attempt < 4 else {
-            self.listener = nil
-            self.waiting = []
-            return
-          }
-          DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            guard self.listener === listener, !self.waiting.isEmpty else { return }
-            self.startListener(attempt: attempt + 1)
-          }
+        guard let self, let listener, self.listener === listener else { return }
+        if self.waiting.isEmpty { return self.ensureListening { _ in } }
+        // Startup failed before it was ready: try again shortly, then give the waiters up so
+        // a later reload starts over instead of queueing behind a listener that never came.
+        guard attempt < 4 else {
+          // The listener still owns connections accepted before the rebind.
+          self.waiting = []
+          return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+          guard self.listener === listener, !self.waiting.isEmpty else { return }
+          self.startListener(attempt: attempt + 1)
         }
       }
     )

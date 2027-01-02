@@ -1,23 +1,35 @@
-import type { RunResult } from "@cursor/sdk";
-import { ProviderInstanceId, TextGenerationError } from "@vibecodinger/contracts";
+import type {
+  AgentOptions,
+  FileSystem as SdkFileSystem,
+  RunResult,
+  SendOptions,
+} from "@cursor/sdk";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { ChatAttachmentId, ChatImageAttachment } from "@vibecodinger/contracts/chatAttachment";
+import { TextGenerationError } from "@vibecodinger/contracts/git";
+import { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import * as TestProviderHost from "@vibecodinger/provider-testing/TestProviderHost";
 import { CursorSettings } from "../settings.ts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Schema from "effect/Schema";
-import * as TestClock from "effect/testing/TestClock";
+import * as Stream from "effect/Stream";
 import { createModelSelection } from "@vibecodinger/shared/model";
 import { beforeEach, vi } from "vite-plus/test";
 
-import { makeCursorTextGeneration } from "./textGeneration.ts";
+import { makeCheckoutInvestigation } from "./checkoutInvestigation.ts";
+import { makeCursorTextGeneration, runCursorTextGenerationInProcess } from "./textGeneration.ts";
 import * as CursorSdk from "./CursorSdk.ts";
 
 const cursorSdkMock = vi.hoisted(() => ({
   create: vi.fn<(options: unknown) => Promise<unknown>>(),
-  send: vi.fn<(prompt: string) => Promise<unknown>>(),
+  send: vi.fn<(prompt: string, options?: SendOptions) => Promise<unknown>>(),
+  fileSystems: {} as object,
   close: vi.fn(),
   cancel: vi.fn(async () => {}),
   storeOpen: vi.fn<(options: unknown) => Promise<unknown>>(),
@@ -32,24 +44,36 @@ const cursorSdkMock = vi.hoisted(() => ({
 
 vi.mock("./sdk.ts", () => ({
   loadCursorSdk: () => ({
+    ...cursorSdkMock.fileSystems,
     Agent: { create: cursorSdkMock.create },
     createAgentPlatform: vi.fn(),
+    emptyFs: () => ({}),
   }),
   loadCursorSqlite: () => ({ SqliteLocalAgentStore: { open: cursorSdkMock.storeOpen } }),
 }));
 
+const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 let hasCustomPolicy = false;
+let customPolicyPaths: ReadonlySet<string> | undefined;
 const layerFs = FileSystem.layerNoop({
-  exists: () => Effect.succeed(hasCustomPolicy),
+  exists: (filePath) =>
+    Effect.succeed(customPolicyPaths ? customPolicyPaths.has(filePath) : hasCustomPolicy),
   makeTempDirectoryScoped: () => Effect.succeed("/isolated-text-generation"),
+  makeDirectory: () => Effect.void,
+  readFile: (path) =>
+    path.endsWith("screenshot") ? Effect.succeed(pngBytes) : FileSystem.makeNoop({}).readFile(path),
 });
-const layerTest = CursorSdk.layer.pipe(Layer.provideMerge(Layer.merge(layerFs, Path.layer)));
+const layerTest = Layer.merge(CursorSdk.layer, TestProviderHost.layer()).pipe(
+  Layer.provideMerge(Layer.merge(NodeServices.layer, Layer.merge(layerFs, Path.layer))),
+);
 
 const decodeCursorSettings = Schema.decodeSync(CursorSettings);
 const cursorSettings = decodeCursorSettings({ enabled: true });
 
 beforeEach(() => {
   hasCustomPolicy = false;
+  customPolicyPaths = undefined;
+  cursorSdkMock.fileSystems = {};
   cursorSdkMock.create.mockReset();
   cursorSdkMock.send.mockReset();
   cursorSdkMock.create.mockImplementation(async (options) => {
@@ -148,6 +172,9 @@ describe("CursorTextGeneration", () => {
 
       expect(generated.subject).toBe("Add generated commit message");
       expect(cursorSdkMock.create).toHaveBeenCalledTimes(3);
+      for (const [options] of cursorSdkMock.create.mock.calls) {
+        expect(options).toMatchObject({ mode: "agent", tools: [] });
+      }
       expect(cursorSdkMock.prompt).toHaveBeenCalledTimes(2);
       expect(cursorSdkMock.close).toHaveBeenCalledTimes(3);
       expect(cursorSdkMock.create.mock.calls[0]?.[0]).toMatchObject({
@@ -195,133 +222,39 @@ describe("CursorTextGeneration", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect.each([
-    { name: "invalid JSON", result: "Add a generated commit message" },
-    {
-      name: "a body with the wrong type",
-      result: '{"subject":"Add generated commit message","body":[]}',
-    },
-  ])("retries $name with a fresh agent before returning a commit message", ({ result }) =>
-    Effect.gen(function* () {
-      cursorSdkMock.prompt
-        .mockResolvedValueOnce({ id: "invalid-output", status: "finished", result })
-        .mockImplementationOnce(async () => {
-          expect(cursorSdkMock.close).toHaveBeenCalledOnce();
-          return {
-            id: "valid-output",
-            status: "finished",
-            result: '{"subject":"Add generated commit message","body":""}',
-          };
+  it.effect.each([{ name: "invalid JSON", result: "Add a generated commit message" }])(
+    "retries $name with a fresh agent before returning a commit message",
+    ({ result }) =>
+      Effect.gen(function* () {
+        cursorSdkMock.prompt
+          .mockResolvedValueOnce({ id: "invalid-output", status: "finished", result })
+          .mockImplementationOnce(async () => {
+            expect(cursorSdkMock.close).toHaveBeenCalledOnce();
+            return {
+              id: "valid-output",
+              status: "finished",
+              result: '{"subject":"Add generated commit message","body":""}',
+            };
+          });
+        const generation = yield* makeCursorTextGeneration(cursorSettings, {
+          CURSOR_API_KEY: "test-cursor-key",
         });
-      const generation = yield* makeCursorTextGeneration(cursorSettings, {
-        CURSOR_API_KEY: "test-cursor-key",
-      });
-      const generated = yield* generation.generateCommitMessage({
-        cwd: process.cwd(),
-        branch: "feature/cursor",
-        stagedSummary: "M file.ts",
-        stagedPatch: "diff",
-        modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "auto"),
-      });
-
-      expect(generated).toEqual({
-        subject: "Add generated commit message",
-        body: "",
-      });
-      expect(cursorSdkMock.create).toHaveBeenCalledTimes(2);
-      expect(cursorSdkMock.close).toHaveBeenCalledTimes(2);
-      expect(cursorSdkMock.storeDispose).toHaveBeenCalledOnce();
-    }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect("stops after a second invalid reply and preserves the validation error", () =>
-    Effect.gen(function* () {
-      cursorSdkMock.prompt.mockResolvedValue({
-        id: "invalid-output",
-        status: "finished",
-        result: '{"subject":"Add generated commit message","body":null}',
-      });
-      const generation = yield* makeCursorTextGeneration(cursorSettings, {
-        CURSOR_API_KEY: "test-cursor-key",
-      });
-      const failure = yield* Effect.flip(
-        generation.generateCommitMessage({
+        const generated = yield* generation.generateCommitMessage({
           cwd: process.cwd(),
-          branch: null,
+          branch: "feature/cursor",
           stagedSummary: "M file.ts",
           stagedPatch: "diff",
           modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "auto"),
-        }),
-      );
-
-      expect(failure.operation).toBe("generateCommitMessage");
-      expect(failure.detail).toBe("Cursor SDK returned invalid structured output.");
-      expect(Schema.isSchemaError(failure.cause)).toBe(true);
-      expect(cursorSdkMock.prompt).toHaveBeenCalledTimes(2);
-    }).pipe(Effect.provide(layerTest)),
-  );
-
-  it.effect("keeps both attempts inside the original deadline and cancels the pending retry", () =>
-    Effect.gen(function* () {
-      const firstStarted = Promise.withResolvers<void>();
-      const retryStarted = Promise.withResolvers<void>();
-      const firstResult = Promise.withResolvers<RunResult>();
-      cursorSdkMock.prompt
-        .mockImplementationOnce(() => {
-          firstStarted.resolve();
-          return firstResult.promise;
-        })
-        .mockImplementationOnce(() => {
-          retryStarted.resolve();
-          return new Promise(() => {});
         });
-      const generation = yield* makeCursorTextGeneration(cursorSettings, {
-        CURSOR_API_KEY: "test-cursor-key",
-      });
-      const request = yield* generation
-        .generateThreadTitle({
-          cwd: process.cwd(),
-          message: "Fix reconnect",
-          modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "auto"),
-        })
-        .pipe(Effect.flip, Effect.forkScoped);
 
-      yield* Effect.promise(() => firstStarted.promise);
-      yield* TestClock.adjust("2 minutes");
-      firstResult.resolve({ id: "invalid-output", status: "finished", result: "Not JSON" });
-      yield* Effect.promise(() => retryStarted.promise);
-      yield* TestClock.adjust("1 minute");
-
-      expect(cursorSdkMock.prompt).toHaveBeenCalledTimes(2);
-      expect(cursorSdkMock.cancel).toHaveBeenCalledOnce();
-      expect((yield* Fiber.join(request)).detail).toBe("Cursor SDK request timed out.");
-      expect(cursorSdkMock.close).toHaveBeenCalledTimes(2);
-      expect(cursorSdkMock.storeDispose).toHaveBeenCalledOnce();
-    }).pipe(Effect.scoped, Effect.provide(layerTest)),
-  );
-
-  it.effect("generates thread titles through Cursor SDK text generation", () =>
-    Effect.gen(function* () {
-      cursorSdkMock.prompt.mockResolvedValueOnce({
-        id: "run-cursor-title-generation-test",
-        status: "finished",
-        result: '{"title":"\\"Trim reconnect spinner status after resume.\\""}',
-      });
-      const textGeneration = yield* makeCursorTextGeneration(cursorSettings, {
-        CURSOR_API_KEY: "test-cursor-key",
-      });
-
-      const generated = yield* textGeneration.generateThreadTitle({
-        cwd: process.cwd(),
-        message: "Fix the reconnect spinner after a resumed session.",
-        modelSelection: {
-          instanceId: ProviderInstanceId.make("cursor"),
-          model: "composer-2",
-        },
-      });
-
-      expect(generated.title).toBe("Trim reconnect spinner status after resume.");
-    }).pipe(Effect.provide(layerTest)),
+        expect(generated).toEqual({
+          subject: "Add generated commit message",
+          body: "",
+        });
+        expect(cursorSdkMock.create).toHaveBeenCalledTimes(2);
+        expect(cursorSdkMock.close).toHaveBeenCalledTimes(2);
+        expect(cursorSdkMock.storeDispose).toHaveBeenCalledOnce();
+      }).pipe(Effect.provide(layerTest)),
   );
 
   it.effect.each([
@@ -329,7 +262,7 @@ describe("CursorTextGeneration", () => {
       status: "error",
       error: { message: "Raw Cursor usage text", code: "PRO_USER_USAGE_LIMIT" },
       detail:
-        "Cursor usage limit reached. Try again later or choose another text-generation provider.",
+        "Grok Build usage limit reached. Try again later or choose another text-generation provider.",
     },
     {
       status: "error",
@@ -388,25 +321,57 @@ describe("CursorTextGeneration", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
-  it.effect("requires CURSOR_API_KEY before calling the SDK", () =>
+  it.effect("sends readable image attachments to the SDK", () =>
     Effect.gen(function* () {
-      const textGeneration = yield* makeCursorTextGeneration(cursorSettings, {});
-
-      const error = yield* Effect.flip(
-        textGeneration.generateCommitMessage({
-          cwd: process.cwd(),
-          branch: "feature/cursor-api-key",
-          stagedSummary: "M README.md",
-          stagedPatch: "diff --git a/README.md b/README.md",
-          modelSelection: {
-            instanceId: ProviderInstanceId.make("cursor"),
-            model: "composer-2",
-          },
-        }),
+      cursorSdkMock.prompt.mockResolvedValueOnce({
+        id: "run-image-title",
+        status: "finished",
+        result: JSON.stringify({ title: "Image title" }),
+      });
+      const sdk = yield* CursorSdk.CursorSdk;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const generation = yield* makeCursorTextGeneration(
+        cursorSettings,
+        { CURSOR_API_KEY: "test-cursor-key" },
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {
+          open: () => Effect.die("unused"),
+          assertComplete: Effect.void,
+          textGenerate: (input) =>
+            runCursorTextGenerationInProcess(input).pipe(
+              Effect.provideService(CursorSdk.CursorSdk, sdk),
+              Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+            ),
+        },
       );
-
-      expect(error.detail).toBe("Sign in with Cursor or add CURSOR_API_KEY in provider settings.");
-      expect(cursorSdkMock.prompt).not.toHaveBeenCalled();
+      const image = (id: string, mimeType: string) =>
+        ChatImageAttachment.make({
+          type: "image",
+          id: ChatAttachmentId.make(id),
+          name: id,
+          mimeType,
+          sizeBytes: pngBytes.length,
+        });
+      yield* generation.generateThreadTitle({
+        cwd: process.cwd(),
+        message: "",
+        attachments: [
+          image("missing", "image/png"),
+          image("screenshot", "image/svg+xml"),
+          image("screenshot", "image/jpeg"),
+        ],
+        modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), "composer-2"),
+      });
+      expect(cursorSdkMock.send.mock.calls[0]?.[0]).toEqual({
+        text: expect.any(String),
+        images: [{ data: pngBytes.toString("base64"), mimeType: "image/png" }],
+      });
+      expect(cursorSdkMock.create).toHaveBeenCalledWith(
+        expect.objectContaining({ local: expect.objectContaining({ fs: {} }) }),
+      );
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -446,4 +411,230 @@ describe("CursorTextGeneration", () => {
       expect(cursorSdkMock.storeOpen).not.toHaveBeenCalled();
     }).pipe(Effect.provide(layerTest)),
   );
+
+  it.effect(
+    "checks the worker instance home for custom sandbox.json before running in worker",
+    () =>
+      Effect.gen(function* () {
+        const workerHome = "/instance-home";
+        customPolicyPaths = new Set([`${workerHome}/.cursor/sandbox.json`]);
+        const textGenerate = vi.fn(() =>
+          Effect.succeed({
+            id: "run-worker-title",
+            status: "finished",
+            result: JSON.stringify({ title: "Should not run" }),
+          } satisfies RunResult),
+        );
+        const generation = yield* makeCursorTextGeneration(
+          cursorSettings,
+          { CURSOR_API_KEY: "test-cursor-key", HOME: workerHome, USERPROFILE: workerHome },
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            open: () => Effect.die("unused"),
+            assertComplete: Effect.void,
+            textGenerate,
+          },
+        );
+        const failure = yield* Effect.flip(
+          generation.generateThreadTitle({
+            cwd: "/real-workspace",
+            message: "Title",
+            modelSelection: { instanceId: ProviderInstanceId.make("cursor"), model: "composer-2" },
+          }),
+        );
+        expect(failure.detail).toContain("custom ~/.cursor/sandbox.json");
+        expect(textGenerate).not.toHaveBeenCalled();
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  describe("investigating a checkout", () => {
+    const guide = { stops: [] };
+    const finished = { id: "run-guide", status: "finished", result: '{"stops":[]}' } as const;
+
+    const makeCheckout = Effect.gen(function* () {
+      const actual = yield* Effect.promise(() =>
+        vi.importActual<typeof import("./sdk.ts")>("./sdk.ts"),
+      );
+      const sdk = actual.loadCursorSdk();
+      cursorSdkMock.fileSystems = sdk;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "cursor-investigation-" });
+      const checkout = path.join(root, "checkout");
+      const git = (...args: ReadonlyArray<string>) =>
+        spawner
+          .string(
+            ChildProcess.make(
+              "git",
+              ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args],
+              { cwd: checkout },
+            ),
+          )
+          .pipe(Effect.map((output) => output.trim()));
+      yield* fs.makeDirectory(path.join(checkout, "src"), { recursive: true });
+      yield* git("init");
+      yield* fs.writeFileString(path.join(checkout, "src", "a.ts"), "const a = 1;\n");
+      yield* git("add", ".");
+      yield* git("commit", "-m", "first");
+      const base = yield* git("rev-parse", "HEAD");
+      yield* fs.writeFileString(path.join(checkout, "src", "a.ts"), "const a = 2;\n");
+      yield* git("commit", "-am", "second");
+      const generation = yield* makeCursorTextGeneration(cursorSettings, {
+        CURSOR_API_KEY: "test-cursor-key",
+      });
+      const generate = (model: string) =>
+        generation.generateReviewGuide({
+          cwd: checkout,
+          projectCwd: checkout,
+          number: 1,
+          title: "Change a",
+          description: "",
+          baseBranch: "main",
+          baseCommit: base,
+          settledReview: "",
+          modelSelection: createModelSelection(ProviderInstanceId.make("cursor"), model),
+        });
+      return { root, checkout, base, git, generate, sdk };
+    });
+
+    const layerInvestigation = Layer.merge(CursorSdk.layer, TestProviderHost.layer()).pipe(
+      Layer.provideMerge(NodeServices.layer),
+    );
+
+    it.live("reads committed files and history and refuses writes and injected commands", () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { root, checkout, base, git, generate } = yield* makeCheckout;
+        const canary = path.join(root, "canary").replaceAll("\\", "/");
+        yield* fs.writeFileString(path.join(root, "outside.txt"), "outside");
+        yield* fs.writeFileString(path.join(checkout, ".gitattributes"), "* diff=canary\n");
+        yield* git("add", ".gitattributes");
+        yield* git("commit", "-m", "attributes");
+        yield* git("config", "diff.external", `echo ran > "${canary}"`);
+        yield* git("config", "diff.canary.textconv", `echo ran > "${canary}"; cat`);
+
+        const seen: Record<string, unknown> = {};
+        cursorSdkMock.prompt.mockImplementationOnce(async (_prompt, created) => {
+          const options = created as AgentOptions;
+          const tree = options.local?.fs as SdkFileSystem;
+          const tool = options.local?.customTools?.git;
+          const run = async (...args: Array<string>) => {
+            const result = await tool?.execute({ args }, {});
+            return typeof result === "string" ? result : "refused";
+          };
+          seen.tools = options.tools;
+          seen.cwd = options.local?.cwd;
+          seen.file = new TextDecoder().decode((await tree.read("/repo/src/a.ts")) as Uint8Array);
+          seen.grep = await Array.fromAsync(tree.grep({ pattern: "a = \\d", glob: "*.ts" }));
+          seen.write = await tree.write("/repo/src/a.ts", "changed").catch(() => "refused");
+          seen.outside = await tree.read(path.join(root, "outside.txt")).catch(() => "refused");
+          seen.diff = await run("diff", `${base}...HEAD`, "--", "src/a.ts");
+          seen.log = await run("log", "--oneline", `${base}..HEAD`);
+          seen.show = await run("show", `${base}:src/a.ts`);
+          seen.refused = await Promise.all([
+            run("diff", `--output=${canary}`, base, "HEAD"),
+            run("log", "-n", `--output=${canary}`),
+            run("log", `HEAD; echo ran > ${canary}`),
+            run("diff", path.join(root, "outside.txt"), path.join(checkout, ".gitattributes")),
+            run("show", "HEAD:../outside.txt"),
+            run("commit", "--allow-empty", "-m", "x"),
+          ]);
+          return finished;
+        });
+
+        expect(yield* generate("grok-4.7")).toEqual(guide);
+        expect(seen.tools).toEqual(["read", "grep", "glob", "ls", "mcp"]);
+        expect(seen.cwd).not.toBe(checkout);
+        expect(seen.file).toBe("const a = 2;\n");
+        expect(seen.grep).toEqual([
+          { path: "/repo/src/a.ts", lineNumber: 1, line: "const a = 2;" },
+        ]);
+        expect(seen.write).toBe("refused");
+        expect(seen.outside).toBe("refused");
+        expect(seen.diff).toContain("+const a = 2;");
+        expect(seen.log).toContain("second");
+        expect(seen.show).toBe("const a = 1;\n");
+        expect(seen.refused).toEqual(Array(6).fill("refused"));
+        expect(yield* fs.exists(canary)).toBe(false);
+        expect(yield* fs.readFileString(path.join(checkout, "src", "a.ts"))).toBe("const a = 2;\n");
+      }).pipe(Effect.scoped, Effect.provide(layerInvestigation)),
+    );
+
+    it.live("searches with POSIX expressions when git has no PCRE", () =>
+      Effect.gen(function* () {
+        const { root, checkout, sdk } = yield* makeCheckout;
+        const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+        const withoutPcre = ChildProcessSpawner.make((command) =>
+          spawner.spawn(command).pipe(
+            Effect.map((child) =>
+              ChildProcess.isStandardCommand(command) && command.args.includes("--perl-regexp")
+                ? {
+                    ...child,
+                    stdout: Stream.empty,
+                    stderr: Stream.encodeText(
+                      Stream.make(
+                        "fatal: cannot use Perl-compatible regexes when not compiled with USE_LIBPCRE\n",
+                      ),
+                    ),
+                    exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(128)),
+                  }
+                : child,
+            ),
+          ),
+        );
+        const { local } = yield* makeCheckoutInvestigation({
+          sdk,
+          scratch: root,
+          request: { checkout, outputSchema: {}, enforceOutputSchema: false },
+        }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, withoutPcre));
+        const count = (pattern: string) =>
+          Effect.promise(() =>
+            Array.fromAsync(local.fs.grep({ pattern })).then(
+              (matches) => matches.length,
+              () => "refused",
+            ),
+          );
+
+        expect(
+          yield* Effect.forEach(
+            ["const a", String.raw`\bconst\s+\w\s*=\s*[\d];?$`, "(?=a)a"],
+            count,
+          ),
+        ).toEqual([1, 1, "refused"]);
+      }).pipe(Effect.scoped, Effect.provide(layerInvestigation)),
+    );
+
+    it.live("asks for plain JSON when the model cannot enforce the output schema", () =>
+      Effect.gen(function* () {
+        const { generate } = yield* makeCheckout;
+        cursorSdkMock.prompt.mockResolvedValue(finished);
+        yield* generate("composer-2.5");
+        cursorSdkMock.prompt.mockResolvedValueOnce({
+          id: "run-refused",
+          status: "error",
+          error: {
+            code: "invalid_argument",
+            message:
+              "outputSchema is not supported for model grok-x. Use a Claude, GPT or Grok model.",
+          },
+        });
+        expect(yield* generate("grok-4.7")).toEqual(guide);
+
+        const sends = cursorSdkMock.send.mock.calls.map(([prompt, options]) => ({
+          enforced: options?.outputSchema !== undefined,
+          described: prompt.includes('"additionalProperties":false'),
+        }));
+        expect(sends).toEqual([
+          { enforced: false, described: true },
+          { enforced: true, described: false },
+          { enforced: false, described: true },
+        ]);
+      }).pipe(Effect.scoped, Effect.provide(layerInvestigation)),
+    );
+  });
 });

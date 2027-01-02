@@ -1,4 +1,4 @@
-import type { DesktopPreviewPointerEvent } from "@vibecodinger/contracts";
+import type { DesktopPreviewPointerEvent } from "@vibecodinger/contracts/ipc";
 import { create } from "zustand";
 
 interface BrowserPointerStoreState {

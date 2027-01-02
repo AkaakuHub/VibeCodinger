@@ -1,12 +1,12 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI integration exercises Node HTTP and filesystem boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- CLI integration exercises Node HTTP and filesystem boundaries.
 import * as NodeHttp from "node:http";
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { AuthStandardClientScopes, ORCHESTRATION_PROTOCOL_VERSION } from "@vibecodinger/contracts";
+import { AuthStandardClientScopes } from "@vibecodinger/contracts/auth";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@vibecodinger/contracts/environment";
 import * as NetService from "@vibecodinger/shared/Net";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import { assert, describe, expect, it } from "@effect/vitest";
@@ -15,16 +15,17 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient } from "effect/http";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command, CliError } from "effect/cli";
 
-import { cli } from "../binCli.ts";
+import { runCliWith } from "../binCli.ts";
 import {
   SERVICE_LAUNCHER_CONTEXT_ENV,
   SERVICE_LAUNCHER_PROTOCOL,
@@ -38,17 +39,23 @@ import {
   type PersistedServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
-import {
-  DevServerNotProxiableError,
-  resolveTailscaleLocalTarget,
-  ServePortOccupiedError,
-  TailscaleServeTargetRefusedError,
-} from "./pair.ts";
+import { ServePortOccupiedError } from "./pair.ts";
 
 import packageJson from "../../package.json" with { type: "json" };
 import { buildPairingAppLink } from "@vibecodinger/shared/remote";
 
-const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
+const makeFixtureDir = (prefix: string) =>
+  FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.makeTempDirectoryScoped({ prefix })),
+    Effect.provide(NodeServices.layer),
+  );
+
+const layerCliRuntime = Layer.mergeAll(
+  NodeServices.layer,
+  NodeCrypto.layer,
+  NetService.layer,
+  FetchHttpClient.layer,
+);
 
 const baseState = {
   version: 1,
@@ -58,28 +65,7 @@ const baseState = {
   startedAt: "2026-06-20T00:00:00.000Z",
 } as const satisfies PersistedServerRuntimeState;
 
-describe("pair tailscale local target", () => {
-  it("proxies the dev web port for dev servers", () => {
-    expect(resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://localhost:5733/" })).toEqual(
-      { localPort: 5_733 },
-    );
-    // tailscale serve defaults to loopback, so non-loopback dev servers need an explicit target.
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://192.168.1.10:5733/" }),
-    ).toEqual({ localPort: 5_733, localHost: "192.168.1.10" });
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "http://[fd7a:115c::1]:5733/" }),
-    ).toEqual({ localPort: 5_733, localHost: "[fd7a:115c::1]" });
-  });
-
-  it("rejects HTTPS dev URLs, which tailscale serve cannot proxy", () => {
-    expect(
-      resolveTailscaleLocalTarget({ ...baseState, devUrl: "https://localhost:5733/" }),
-    ).toBeInstanceOf(DevServerNotProxiableError);
-  });
-});
-
-const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
+const runCli = (args: ReadonlyArray<string>) => runCliWith(args, { version: "0.0.0" });
 
 const provideCliTestLayers = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.provide(effect, Layer.mergeAll(layerCliRuntime, TestConsole.layer));
@@ -155,6 +141,10 @@ describe("vibecodinger pair", () => {
               return ChildProcessSpawner.makeHandle({
                 pid: ChildProcessSpawner.ProcessId(1),
                 exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+                exitStatus: Effect.succeed({
+                  _tag: "Exited",
+                  code: ChildProcessSpawner.ExitCode(0),
+                }),
                 isRunning: Effect.succeed(false),
                 kill: () => Effect.void,
                 unref: Effect.succeed(Effect.void),
@@ -170,9 +160,13 @@ describe("vibecodinger pair", () => {
             }),
           );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
           const baseDir = NodeFS.mkdtempSync(
             NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-ipv6-test-"),
           );
+=======
+          const baseDir = yield* makeFixtureDir("t3-pair-ipv6-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
             state: yield* makePersistedServerRuntimeState({
@@ -240,6 +234,12 @@ describe("vibecodinger pair", () => {
                       args[0] === "serve" && args[1] !== "status" ? 1 : 0,
                     ),
                   ),
+                  exitStatus: Effect.succeed({
+                    _tag: "Exited",
+                    code: ChildProcessSpawner.ExitCode(
+                      args[0] === "serve" && args[1] !== "status" ? 1 : 0,
+                    ),
+                  }),
                   isRunning: Effect.succeed(false),
                   kill: () => Effect.void,
                   unref: Effect.succeed(Effect.void),
@@ -253,9 +253,13 @@ describe("vibecodinger pair", () => {
               );
             });
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
             const baseDir = NodeFS.mkdtempSync(
               NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-ts-held-"),
             );
+=======
+            const baseDir = yield* makeFixtureDir("t3-pair-ts-held-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
             yield* persistServerRuntimeState({
               path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
               state: yield* makePersistedServerRuntimeState({
@@ -287,12 +291,110 @@ describe("vibecodinger pair", () => {
       ).pipe(Effect.provide(layerCliRuntime)),
   );
 
+  // Tailscale itself answers 404 for a path without a handler, so a 404 does not mean the root is held.
+  // A listener the Serve config does not show must keep the port, and so must an app on Funnel, which
+  // `tailscale serve` would take off the internet.
+  it.effect("publishes at the Serve root when another app only holds a sub-path", () =>
+    withDescriptorServer((origin) =>
+      Effect.gen(function* () {
+        const fetch = yield* FetchHttpClient.Fetch;
+        const published: Array<ReadonlyArray<string>> = [];
+        const subPath = {
+          TCP: { "443": { HTTPS: true } },
+          Web: {
+            "host-a.tail.ts.net:443": {
+              Handlers: { "/app": { Proxy: "http://127.0.0.1:9000" } },
+            },
+          },
+        };
+        const subPathConfig = JSON.stringify(subPath);
+        const funnelConfig = JSON.stringify({
+          ...subPath,
+          AllowFunnel: { "host-a.tail.ts.net:443": true },
+        });
+        let serveConfig = subPathConfig;
+        let notFoundBody = "404 page not found\n";
+        const spawner = ChildProcessSpawner.make((command) => {
+          const { args } = command as unknown as { readonly args: ReadonlyArray<string> };
+          if (args[0] === "serve" && args[1] === "--bg") published.push(args);
+          const stdout =
+            args[0] === "status"
+              ? '{"BackendState":"Running","Self":{"DNSName":"host-a.tail.ts.net.","TailscaleIPs":["100.64.0.1"],"CapMap":{"https":null}}}'
+              : args[0] === "serve" && args[1] === "status"
+                ? serveConfig
+                : "";
+          return Effect.succeed(
+            ChildProcessSpawner.makeHandle({
+              pid: ChildProcessSpawner.ProcessId(1),
+              exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+              exitStatus: Effect.succeed({
+                _tag: "Exited",
+                code: ChildProcessSpawner.ExitCode(0),
+              }),
+              isRunning: Effect.succeed(false),
+              kill: () => Effect.void,
+              unref: Effect.succeed(Effect.void),
+              stdin: Sink.drain,
+              stdout: Stream.make(new TextEncoder().encode(stdout)),
+              stderr: Stream.empty,
+              all: Stream.empty,
+              getInputFd: () => Sink.drain,
+              getOutputFd: () => Stream.empty,
+            }),
+          );
+        });
+
+        const baseDir = yield* makeFixtureDir("t3-pair-ts-subpath-");
+        yield* persistServerRuntimeState({
+          path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+          state: yield* makePersistedServerRuntimeState({
+            config: { host: "127.0.0.1", devUrl: undefined },
+            port: Number(new URL(origin).port),
+          }),
+        });
+
+        const pair = runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(HostProcess.Platform, "linux"),
+          Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {
+            if (String(input).startsWith(origin)) return fetch(input, init);
+            return published.length > 0
+              ? Response.json(testDescriptor)
+              : new Response(notFoundBody, { status: 404 });
+          }),
+        );
+
+        for (const held of [
+          { config: "{}", body: "404 page not found\n" },
+          { config: subPathConfig, body: "<center>nginx</center>" },
+          { config: funnelConfig, body: "404 page not found\n" },
+        ]) {
+          serveConfig = held.config;
+          notFoundBody = held.body;
+          assert.instanceOf(yield* Effect.flip(pair), ServePortOccupiedError);
+          assert.deepEqual(published, []);
+        }
+
+        serveConfig = subPathConfig;
+        notFoundBody = "404 page not found\n";
+        const output = yield* captureStdout(pair);
+
+        assert.deepEqual(published, [["serve", "--bg", "--https=443", origin]]);
+        assert.include(output, "Pairing URL: https://host-a.tail.ts.net/pair#token=");
+      }),
+    ).pipe(Effect.provide(layerCliRuntime)),
+  );
+
   it.effect("mints a token and prints a QR pairing URL for a live server", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-test-"),
         );
+=======
+        const baseDir = yield* makeFixtureDir("t3-pair-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const port = Number(new URL(origin).port);
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         yield* persistServerRuntimeState({
@@ -308,7 +410,11 @@ describe("vibecodinger pair", () => {
         assert.include(output, `Pairing with pair-test (${origin})`);
         assert.include(output, `Pairing URL: ${origin}/pair#token=`);
         assert.isTrue(output.includes("█") || output.includes("▀") || output.includes("▄"));
-        assert.include(output, "only reachable from this machine");
+        const { command: upCommand } = yield* resolveHostCliCommand("up", ["--base-dir", baseDir]);
+        assert.include(
+          output,
+          `only reachable from this machine. To reach it from your other devices, run \`${upCommand}\``,
+        );
 
         const token = /#token=([A-Z2-9]+)/.exec(output)?.[1];
         assert.isString(token);
@@ -343,6 +449,7 @@ describe("vibecodinger pair", () => {
     ),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   it.effect("pairs through the recorded dev web URL for dev servers", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
@@ -372,6 +479,12 @@ describe("vibecodinger pair", () => {
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-policy-test-"),
         );
+=======
+  it.effect("refuses --tailscale before turning on Serve when the policy keeps clients local", () =>
+    withDescriptorServer((origin) =>
+      Effect.gen(function* () {
+        const baseDir = yield* makeFixtureDir("t3-pair-policy-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const policyPath = NodePath.join(baseDir, "policy.json");
         NodeFS.writeFileSync(
           policyPath,
@@ -417,9 +530,13 @@ describe("vibecodinger pair", () => {
   it.effect("ignores runtime state whose recorded pid is no longer alive", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger pair pid test-"),
         );
+=======
+        const baseDir = yield* makeFixtureDir("t3 pair pid test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
@@ -449,9 +566,13 @@ describe("vibecodinger pair", () => {
   it.effect("does not fall back to the shared home from a linked worktree", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const root = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-worktree-test-"),
         );
+=======
+        const root = yield* makeFixtureDir("t3-pair-worktree-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const worktree = NodePath.join(root, "worktree");
         NodeFS.mkdirSync(worktree);
         NodeFS.writeFileSync(
@@ -494,9 +615,13 @@ describe("vibecodinger pair", () => {
     withDescriptorServer(
       (origin) =>
         Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
           const baseDir = NodeFS.mkdtempSync(
             NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-protocol-test-"),
           );
+=======
+          const baseDir = yield* makeFixtureDir("t3-pair-protocol-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
           yield* persistServerRuntimeState({
             path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
             state: yield* makePersistedServerRuntimeState({
@@ -530,9 +655,13 @@ describe("vibecodinger pair", () => {
   it.effect("explains a tailnet without HTTPS serve instead of running tailscale serve", () =>
     withDescriptorServer((origin) =>
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-pair-ts-test-"),
         );
+=======
+        const baseDir = yield* makeFixtureDir("t3-pair-ts-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         yield* persistServerRuntimeState({
           path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
           state: yield* makePersistedServerRuntimeState({
@@ -552,6 +681,10 @@ describe("vibecodinger pair", () => {
             ChildProcessSpawner.makeHandle({
               pid: ChildProcessSpawner.ProcessId(1),
               exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1)),
+              exitStatus: Effect.succeed({
+                _tag: "Exited",
+                code: ChildProcessSpawner.ExitCode(args[0] === "status" ? 0 : 1),
+              }),
               isRunning: Effect.succeed(false),
               kill: () => Effect.void,
               unref: Effect.succeed(Effect.void),
@@ -579,6 +712,7 @@ describe("vibecodinger pair", () => {
     ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   // regression: #35517 - the macOS Tailscale apps refuse Serve targets other than
   // localhost, 127.0.0.1 and ::1, so a specific bind needs an explanation.
   it.effect("names the bind address when Tailscale refuses it as a Serve target", () =>
@@ -623,10 +757,59 @@ describe("vibecodinger pair", () => {
             all: Stream.empty,
             getInputFd: () => Sink.drain,
             getOutputFd: () => Stream.empty,
+=======
+  it.effect("says to start Tailscale when it is stopped", () =>
+    withDescriptorServer((origin) =>
+      Effect.gen(function* () {
+        const baseDir = yield* makeFixtureDir("t3-pair-ts-stopped-");
+        yield* persistServerRuntimeState({
+          path: NodePath.join(baseDir, "userdata", "server-runtime.json"),
+          state: yield* makePersistedServerRuntimeState({
+            config: { host: "127.0.0.1", devUrl: undefined },
+            port: Number(new URL(origin).port),
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
           }),
-        );
-      });
+        });
+        const spawner = ChildProcessSpawner.make((command) => {
+          const { args } = command as unknown as { readonly args: ReadonlyArray<string> };
+          const changesServe = args[0] === "serve" && args[1] !== "status";
+          const exitCode = ChildProcessSpawner.ExitCode(changesServe ? 1 : 0);
+          // `tailscale down` keeps Self from the last netmap.
+          const stdout =
+            args[0] === "status"
+              ? '{"BackendState":"Stopped","Self":{"DNSName":"pair-test.invalid.","CapMap":{"https":null}}}'
+              : changesServe
+                ? ""
+                : "{}";
+          return Effect.succeed(
+            ChildProcessSpawner.makeHandle({
+              pid: ChildProcessSpawner.ProcessId(1),
+              exitCode: Effect.succeed(exitCode),
+              exitStatus: Effect.succeed({ _tag: "Exited", code: exitCode }),
+              isRunning: Effect.succeed(false),
+              kill: () => Effect.void,
+              unref: Effect.succeed(Effect.void),
+              stdin: Sink.drain,
+              stdout: Stream.make(new TextEncoder().encode(stdout)),
+              stderr: changesServe
+                ? Stream.make(new TextEncoder().encode("Tailscale is stopped.\n"))
+                : Stream.empty,
+              all: Stream.empty,
+              getInputFd: () => Sink.drain,
+              getOutputFd: () => Stream.empty,
+            }),
+          );
+        });
 
+        const error = yield* provideCliTestLayers(
+          runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
+            Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+            Effect.provideService(HostProcess.Platform, "linux"),
+            Effect.flip,
+          ),
+        );
+
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
       const error = yield* provideCliTestLayers(
         runCli(["pair", "--base-dir", baseDir, "--tailscale"]).pipe(
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
@@ -719,6 +902,12 @@ describe("vibecodinger pair", () => {
       assert.include(String(error), "sudo tailscale set --operator=$USER");
       assert.notInclude(String(error), "by hand to see why");
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+=======
+        assert.match(String(error), /stopped|not running/i);
+        assert.include(String(error), "tailscale up");
+      }),
+    ).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   );
 });
 
@@ -770,9 +959,13 @@ describe("auth session revoke", () => {
   ] as const)("$label", ({ recorded, lockHeld, server, outcome }) =>
     provideCliTestLayers(
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-cli-revoke-test-"),
         );
+=======
+        const baseDir = yield* makeFixtureDir("t3-cli-revoke-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const statePath = NodePath.join(baseDir, "userdata", "server-runtime.json");
         const issued = JSON.parse(
           yield* captureStdout(
@@ -874,9 +1067,13 @@ describe("auth scope options", () => {
     "issues and persists only the selected scopes for auth $group $action",
     ({ group, action }) =>
       Effect.gen(function* () {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         const baseDir = NodeFS.mkdtempSync(
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-cli-auth-scopes-test-"),
         );
+=======
+        const baseDir = yield* makeFixtureDir("t3-cli-auth-scopes-test-");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         const output = yield* captureStdout(
           runCli([
             "auth",
@@ -906,6 +1103,7 @@ describe("auth scope options", () => {
         assert.deepEqual(listed[0]?.scopes, issued.scopes);
       }),
   );
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 
   it.effect.each(
     [["pair"], ["auth", "pairing", "create"], ["auth", "session", "issue"]].map((command) => ({
@@ -945,6 +1143,16 @@ describe("auth pairing create --base-url", () => {
           NodePath.join(NodeOS.tmpdir(), "vibecodinger-cli-base-url-test-"),
         );
         const error = yield* runCli([
+=======
+});
+
+describe("auth pairing create --base-url", () => {
+  it.effect.each(["http://192.168.1.5:3773"])("prints a pair URL for %s", (baseUrl) =>
+    Effect.gen(function* () {
+      const baseDir = yield* makeFixtureDir("t3-cli-base-url-test-");
+      const output = yield* captureStdout(
+        runCli([
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
           "auth",
           "pairing",
           "create",
@@ -952,6 +1160,7 @@ describe("auth pairing create --base-url", () => {
           baseDir,
           "--base-url",
           baseUrl,
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         ]).pipe(Effect.provide(layerCliRuntime), Effect.flip);
 
         if (!CliError.isCliError(error) || error._tag !== "ShowHelp") {
@@ -1027,16 +1236,17 @@ describe("scripted auth output", () => {
           yield* runCli([...command, "--base-dir", baseDir]);
           return yield* TestConsole.logLines;
         }),
+=======
+          "--json",
+        ]),
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       );
+      const issued = JSON.parse(output) as {
+        readonly credential: string;
+        readonly pairUrl: string;
+      };
 
-      assert.isFalse(NodeFS.existsSync(abandoned));
-      assert.lengthOf(lines, 1);
-      const output = String(lines[0]);
-      if (command.includes("--json")) {
-        assert.deepEqual(JSON.parse(output), []);
-      } else {
-        assert.match(output.trim(), /^[\w-]+\.[\w-]+/);
-      }
+      assert.equal(issued.pairUrl, `${new URL(baseUrl).origin}/pair#token=${issued.credential}`);
     }),
   );
 });

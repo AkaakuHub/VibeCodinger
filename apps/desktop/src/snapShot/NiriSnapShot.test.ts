@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Private Unix sockets exercise the real compositor transport.
+// oxlint-disable effecttsgo/node-builtin-import -- Private Unix sockets exercise the real compositor transport.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -13,7 +13,7 @@ vi.mock("electron", () => ({
     }),
   },
 }));
-import { captureNiriWindow, checkNiriCaptureSupport, niriSocketPath } from "./NiriSnapShot.ts";
+import { captureNiriWindow } from "./NiriSnapShot.ts";
 import { captureLinuxWindow, getLinuxCaptureSupport } from "./LinuxSnapShot.ts";
 
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
@@ -127,6 +127,21 @@ it("selects the native adapter without needing a portal or GNOME extension", asy
   expect(await NodeFSP.stat(NodePath.dirname(capturePath!)).catch(() => undefined)).toBeUndefined();
 });
 
+it.each([{ Err: "Window list unavailable" }, { Ok: { Windows: [{ id: 42 }] } }])(
+  "keeps only the image when the final window lookup fails with %j",
+  async (reply) => {
+    const handle = handler;
+    handler = async (request, socket) => {
+      if (request === "Windows") send(socket, reply);
+      else await handle(request, socket);
+    };
+
+    const snapshot = await captureLinuxWindow("com.t3tools.T3Code");
+    expect(snapshot?.png).toEqual(png);
+    expect(snapshot?.window).toBeUndefined();
+  },
+);
+
 it("does not activate T3 until requested, then matches PID and title", async () => {
   const snapshot = await captureNiriWindow(socketPath);
   expect(calls.some((call) => typeof call !== "string" && call.Action.FocusWindow)).toBe(false);
@@ -138,6 +153,7 @@ it("does not activate T3 until requested, then matches PID and title", async () 
   await snapshot.feedback!.activate("VibeCodinger");
   expect(calls).toContainEqual({ Action: { FocusWindow: { id: 3 } } });
 });
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 
 it("waits for the restored VibeCodinger window to map instead of polling", async () => {
   const snapshot = await captureNiriWindow(socketPath);
@@ -238,3 +254,5 @@ it("does not use stale, relative, or sandboxed Niri sockets", () => {
     niriSocketPath({ XDG_CURRENT_DESKTOP: "niri", NIRI_SOCKET: socketPath, FLATPAK_ID: "app" }),
   ).toBeUndefined();
 });
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c

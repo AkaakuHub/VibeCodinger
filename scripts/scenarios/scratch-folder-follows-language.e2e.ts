@@ -66,7 +66,11 @@ test(
       } as typeof WebSocket.prototype.addEventListener;
     }, project);
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
     await vc.open("/settings/labs");
+=======
+    await t3.open("/settings/general");
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     await screen.getByLabel("Boring sidebar (group by project)", { exact: true }).tap();
     await screen.getByLabel("Two-line folder rows", { exact: true }).waitFor();
 

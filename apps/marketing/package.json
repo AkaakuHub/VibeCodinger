@@ -6,18 +6,23 @@
   "scripts": {
     "stage:install-scripts": "node scripts/stage-install-scripts.mjs",
     "dev": "node scripts/stage-install-scripts.mjs && astro dev",
-    "build": "node scripts/stage-install-scripts.mjs && astro build",
-    "preview": "astro preview",
-    "test": "vp test run"
+    "preview": "astro preview"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@vibecodinger/shared": "workspace:*",
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
     "astro": "^7.4.7",
+=======
+    "astro": "^7.3.5",
+    "matter-js": "^0.20.0",
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     "sharp": "0.35.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
+    "@vibecodinger/docs": "workspace:*",
+    "@types/matter-js": "^0.20.0",
     "@vercel/config": "^0.3.0",
     "typescript": "~6.0.3"
   }

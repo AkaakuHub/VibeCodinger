@@ -6,13 +6,9 @@ import {
   type KnownTerminalSession,
   type TerminalSessionState,
 } from "@vibecodinger/client-runtime/state/terminal";
-import {
-  AuthTerminalReadScope,
-  AuthTerminalOperateScope,
-  ThreadId,
-  type EnvironmentId,
-  type TerminalAttachInput,
-} from "@vibecodinger/contracts";
+import { AuthTerminalReadScope, AuthTerminalOperateScope } from "@vibecodinger/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@vibecodinger/contracts/terminal";
 import { useMemo } from "react";
 
 import { useEnvironmentQuery } from "./query";

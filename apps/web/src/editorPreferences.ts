@@ -1,10 +1,9 @@
 import {
   AuthOrchestrationOperateScope,
-  EDITORS,
-  EditorId,
   EnvironmentAuthorizationError,
-  EnvironmentId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/auth";
+import { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import { EDITORS, EditorId } from "@vibecodinger/contracts/editor";
 import {
   mapAtomCommandResult,
   type AtomCommandFailure,
@@ -14,10 +13,11 @@ import { parseFileUrlHref, splitFilePathPosition } from "@vibecodinger/shared/fi
 import { safeDecodeURIComponent } from "@vibecodinger/shared/markdownLinks";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
-import { msg } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { useMessages, msg } from "gt-react";
 import { getLocalStorageItem, setLocalStorageItem, useLocalStorage } from "./hooks/useLocalStorage";
-import { m } from "./i18n/messages";
+import { markedTextEnglish, type MarkedText } from "@vibecodinger/client-runtime/errors";
+import { readEnvironment } from "./state/environments";
 import { shellEnvironment } from "./state/shell";
 import { useAtomCommand } from "./state/use-atom-command";
 import { readEnvironmentScope } from "./state/session";
@@ -31,11 +31,13 @@ export class PreferredEditorEnvironmentRequiredError extends Schema.TaggedError<
   },
 ) {
   override get message(): string {
-    return m(
-      msg("Cannot open {targetPath} because no environment is selected.", {
-        targetPath: this.targetPath,
-      }),
-    );
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    return [
+      msg`Cannot open ${{ targetPath: this.targetPath }} because no environment is selected.`,
+    ];
   }
 }
 
@@ -43,17 +45,20 @@ export class PreferredEditorUnavailableError extends Schema.TaggedError<Preferre
   "PreferredEditorUnavailableError",
   {
     environmentId: EnvironmentId,
+    environmentName: Schema.String,
     targetPath: Schema.String,
     availableEditorIds: Schema.Array(EditorId),
   },
 ) {
   override get message(): string {
-    return m(
-      msg("No available editor can open {targetPath} in environment {environmentId}.", {
-        targetPath: this.targetPath,
-        environmentId: this.environmentId,
-      }),
-    );
+    return markedTextEnglish(this.i18nMessage);
+  }
+
+  get i18nMessage(): MarkedText {
+    // The variable stays `environmentId`: its name is part of the translation key.
+    return [
+      msg`No available editor can open ${{ targetPath: this.targetPath }} in environment ${{ environmentId: this.environmentName }}.`,
+    ];
   }
 }
 
@@ -93,6 +98,7 @@ export function useOpenInPreferredEditor(
   availableEditors: readonly EditorId[],
   projectRoot?: string,
 ) {
+  const m = useMessages();
   const openInEditor = useAtomCommand(shellEnvironment.openInEditor, {
     reportFailure: false,
   });
@@ -100,6 +106,7 @@ export function useOpenInPreferredEditor(
 
   return async (
     targetPath: string,
+    options?: { readonly exactPath?: boolean },
   ): Promise<
     AtomCommandResult<
       EditorId,
@@ -134,6 +141,7 @@ export function useOpenInPreferredEditor(
         Cause.fail(
           new PreferredEditorUnavailableError({
             environmentId,
+            environmentName: readEnvironment(environmentId)?.label.trim() || environmentId,
             targetPath,
             availableEditorIds: availableEditors,
           }),
@@ -146,7 +154,7 @@ export function useOpenInPreferredEditor(
       environmentId,
       input: {
         cwd: uri ? safeDecodeURIComponent(uri.path) : targetPath,
-        ...(uri ? { position: { line, column } } : {}),
+        ...(uri ? { position: { line, column } } : options?.exactPath ? { position: {} } : {}),
         editor,
         ...(projectRoot ? { projectRoot } : {}),
       },

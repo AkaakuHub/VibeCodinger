@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@vibecodinger/contracts";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import type { ScopedThreadRef } from "@vibecodinger/contracts/environment";
 import type { ChildThreadApproval } from "@vibecodinger/client-runtime/state/thread-requests";
 import {
   isAtomCommandInterrupted,
@@ -15,20 +16,33 @@ import { childThreadApprovalsAtom, threadEnvironment } from "../../state/threads
 import { useAtomCommand } from "../../state/use-atom-command";
 import { PendingApprovalCard } from "./PendingApprovalCard";
 
-function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
+/** One child thread's approval, answered from where the user is. */
+export function ChildApproval({
+  entry,
+  staleNote,
+}: {
+  entry: Pick<ChildThreadApproval, "thread" | "approval">;
+  staleNote?: string;
+}) {
   const gt = useGT();
   const canRespond = useEnvironmentScope(entry.thread.environmentId, AuthOrchestrationOperateScope);
   const respond = useAtomCommand(threadEnvironment.respondToApproval, { reportFailure: false });
   const [responding, setResponding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
     <View className="mx-3.5 my-2 gap-2">
       <AppText className="font-vc-bold text-sm text-foreground">
         <T>
           Approval from <Var>{entry.title}</Var>
         </T>
       </AppText>
+=======
+    <View className="gap-2">
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       <PendingApprovalCard
+        staleNote={staleNote}
+        environmentId={entry.thread.environmentId}
         canOperateThread={canRespond}
         approval={entry.approval}
         respondingApprovalId={responding ? entry.approval.requestId : null}
@@ -43,9 +57,7 @@ function ChildApproval({ entry }: { entry: ChildThreadApproval }) {
           if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
             const failure = squashAtomCommandFailure(result);
             setError(
-              failure instanceof Error
-                ? failure.message
-                : gt("Failed to submit approval decision."),
+              failure instanceof Error ? failure.message : gt`Failed to submit approval decision.`,
             );
           }
           setResponding(false);
@@ -73,20 +85,27 @@ export function ChildThreadApprovals({
   maxHeight: DerivedValue<number>;
 }) {
   const approvals = useAtomValue(childThreadApprovalsAtom(threadRef));
-  const heightStyle = useAnimatedStyle(() => ({ maxHeight: Math.min(320, maxHeight.value / 2) }));
+  const heightStyle = useAnimatedStyle(() => ({ maxHeight: Math.min(280, maxHeight.value / 2) }));
   if (approvals.length === 0) return null;
   return (
     <Animated.View style={heightStyle} className="overflow-hidden">
       <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ flexShrink: 1 }}>
         {approvals.map((entry) => (
-          <ChildApproval
+          <View
             key={JSON.stringify([
               entry.thread.environmentId,
               entry.thread.threadId,
               entry.approval.requestId,
             ])}
-            entry={entry}
-          />
+            className="mx-3.5 my-2 gap-2"
+          >
+            <AppText className="font-t3-bold text-sm text-foreground">
+              <T>
+                Approval from <Var>{entry.title}</Var>
+              </T>
+            </AppText>
+            <ChildApproval entry={entry} />
+          </View>
         ))}
       </ScrollView>
     </Animated.View>

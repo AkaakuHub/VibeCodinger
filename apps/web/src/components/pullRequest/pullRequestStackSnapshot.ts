@@ -1,58 +1,16 @@
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import type {
   PullRequestRef,
   PullRequestStack,
   ThreadPullRequestLink,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import type { PullRequestStack } from "@vibecodinger/contracts/pullRequest";
+import { mSource, msg } from "gt-react";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
-import { m, type MessageResolver } from "~/i18n/messages";
-
-/** Saved membership supports navigation, never action head SHAs. */
-export function savedPullRequestStack(
-  links: ReadonlyArray<ThreadPullRequestLink>,
-  reference: PullRequestRef,
-): PullRequestStack | null {
-  const host = reference.host?.toLowerCase();
-  if (!host) return null;
-  const matching = links.filter(
-    (link) =>
-      link.host.toLowerCase() === host &&
-      link.repository.toLowerCase() === reference.repository.toLowerCase(),
-  );
-  const exact = matching.filter((link) => link.number === reference.number);
-  const candidates =
-    exact.length > 0
-      ? exact
-      : matching.filter((link) =>
-          link.stack?.layers.some((layer) => layer.number === reference.number),
-        );
-  const newest = candidates.toSorted(
-    (a, b) =>
-      Date.parse(b.snapshot?.syncedAt ?? b.linkedAt) -
-      Date.parse(a.snapshot?.syncedAt ?? a.linkedAt),
-  )[0];
-  const stack = newest?.stack;
-  if (!stack || !stack.layers.some((layer) => layer.number === reference.number)) return null;
-  return {
-    id: stack.id,
-    number: stack.number,
-    url: stack.url,
-    base: stack.base,
-    layers: stack.layers.map((layer) => {
-      const snapshot = matching
-        .filter((link) => link.number === layer.number)
-        .toSorted(
-          (a, b) =>
-            Date.parse(b.snapshot?.syncedAt ?? b.linkedAt) -
-            Date.parse(a.snapshot?.syncedAt ?? a.linkedAt),
-        )[0]?.snapshot;
-      return {
-        ...layer,
-        ...(snapshot ? { title: snapshot.title, isDraft: snapshot.isDraft } : {}),
-      };
-    }),
-  };
-}
+import type { MessageResolver } from "~/i18n/messages";
 
 export function pullRequestStackView(
   query: {
@@ -62,7 +20,7 @@ export function pullRequestStackView(
     error: string | null;
   },
   saved: PullRequestStack | null,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ) {
   const data = query.isSuccess ? query.data : (query.data ?? saved);
   return {

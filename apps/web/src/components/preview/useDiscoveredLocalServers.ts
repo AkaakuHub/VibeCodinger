@@ -1,7 +1,7 @@
-import type { DiscoveredLocalServer } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { DiscoveredLocalServer } from "@vibecodinger/contracts/preview";
 import { isLoopbackHost } from "@vibecodinger/shared/preview";
 
-import type { EnvironmentId } from "@vibecodinger/contracts";
 import { resolveDiscoveredServerUrl } from "~/browser/browserTargetResolver";
 import { useDiscoveredPortsState } from "~/portDiscoveryState";
 

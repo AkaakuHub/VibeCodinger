@@ -1,20 +1,22 @@
+import type { AuthMcpClientAccess } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type {
+  OrchestrationV2LinkedSender,
+  OrchestrationV2ThreadReference,
+} from "@vibecodinger/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@vibecodinger/contracts/orchestratorMcp";
 import {
-  type AgentFeedbackMode,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
   McpCapabilityUnavailableError,
-  OrchestratorMcpFailure,
   PreviewAutomationUnavailableError,
-  type ProviderInstanceId,
-  type ProviderInteractionMode,
-  type OrchestrationV2LinkedSender,
-  type RuntimeMode,
-  type ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/previewAutomation";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ProviderInteractionMode, RuntimeMode } from "@vibecodinger/contracts/providerPolicy";
+import type { AgentFeedbackMode } from "@vibecodinger/contracts/settings";
 import * as Context from "effect/Context";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import type { McpToolExposureMode } from "@vibecodinger/provider-core/server/mcpSession";
 import { formatThreadLink, hostedThreadLink } from "@vibecodinger/shared/threadLinks";
 
 const ALL_MCP_CAPABILITIES = [
@@ -25,6 +27,7 @@ const ALL_MCP_CAPABILITIES = [
   "pull-requests",
   "issues",
   "background-wait",
+  "captain",
 ] as const;
 export type McpCapability = (typeof ALL_MCP_CAPABILITIES)[number];
 
@@ -35,6 +38,9 @@ export interface McpThreadCaller {
   /** A delegated child task; its parent owns the work it hands back. */
   readonly subagent?: boolean;
 }
+
+/** The MCP client name the `t3` CLI connects with. */
+export const CLI_CLIENT_NAME = "t3-thread-cli";
 
 export interface McpClientCaller {
   readonly sessionId: string;
@@ -73,11 +79,32 @@ export const MODE_LIMIT_HEADER = "vc-mode-limit";
 export const LINK_EXPIRES_AT_HEADER = "vibecodinger-link-expires-at";
 
 /**
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
  * `VC-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
+=======
+ * `T3-Keep-Link-Expiry: 1` marks a peer link's request that its server makes on its own, with
+ * no user behind it. The session is verified as usual but keeps its expiry. Older peers ignore
+ * it; one with the `delegationClaims` capability reads it.
+ */
+export const KEEP_LINK_EXPIRY_HEADER = "t3-keep-link-expiry";
+
+/**
+ * `T3-Sender-Thread: <environmentId>/<threadId>/<title>`, each URI-encoded: the
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
  * thread another environment makes a request for, so what it sends here can name
  * it. Read only from a linked client.
  */
 export const SENDER_THREAD_HEADER = "vc-sender-thread";
+
+/** A header because older peers reject unknown tool arguments. */
+export const QUESTION_CURSOR_HEADER = "t3-question-cursor";
+
+/**
+ * `T3-Link-Label: <URI-encoded name>`: a linked environment's current name. The
+ * session keeps the name it had when it paired, so a rename reaches here this way.
+ * Read only from a linked client.
+ */
+export const LINK_LABEL_HEADER = "t3-link-label";
 
 export interface ClientModes {
   readonly runtimeMode: RuntimeMode;
@@ -147,13 +174,16 @@ export const withRuntimeModeCeiling = (
 
 /** Thread callers default to their own thread; client callers need thread for tools that act as the caller. */
 export interface McpInvocationScope {
+  /** HTTP requests can defer work until the server finishes writing the reply. */
+  readonly afterResponseSent?: (work: Effect.Effect<void>) => Effect.Effect<void>;
+  readonly questionCursor?: string | undefined;
   readonly environmentId: EnvironmentId;
   readonly capabilities: ReadonlySet<McpCapability>;
   readonly issuedAt: number;
   readonly requestNamespace: string;
   readonly thread: McpThreadCaller | undefined;
   readonly client: McpClientCaller | undefined;
-  /** False while the Linked environments beta is off here; `/mcp` reads it per request. */
+  /** False while a managed policy turns links off here. */
   readonly linkedEnvironments?: boolean;
   /** The Agent feedback mode here; `/mcp` reads it per request. Unset is off. */
   readonly agentFeedback?: AgentFeedbackMode;
@@ -161,6 +191,8 @@ export interface McpInvocationScope {
   readonly runtimeModeCeiling?: RuntimeMode | undefined;
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
+  /** True while Labs → Thread groups is on here; `/mcp` reads it per request. Unset is off. */
+  readonly threadGroups?: boolean;
   /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
@@ -168,8 +200,24 @@ export interface McpInvocationScope {
   readonly origin?: string | undefined;
   /** False when the calling thread's project is on no forge VibeCodinger reads; `/mcp` reads it per request. */
   readonly forge?: boolean;
+  /** Set from `t3-tool-exposure` when an ACP client defers optional T3 MCP tools. */
+  readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
+=======
+/** The thread whose agent is calling: one here, or a linked environment's calling through its link. */
+export const callerThread = (
+  scope: Pick<McpInvocationScope, "thread" | "client">,
+): OrchestrationV2ThreadReference | undefined =>
+  scope.thread === undefined ? scope.client?.senderThread : { threadId: scope.thread.threadId };
+
+/**
+ * T3 Code renders `t3-thread://` links as thread chips. Other MCP clients cannot open them, so
+ * they get the hosted link Copy thread copies, which opens the thread in either app or a browser.
+ * A known `title` labels the chip for clients that cannot load this environment's threads.
+ */
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 export const threadLinkFor = (
   scope: Pick<McpInvocationScope, "environmentId" | "client">,
   threadId: ThreadId,
@@ -186,6 +234,9 @@ export class McpInvocationContext extends Context.Service<
   McpInvocationContext,
   McpInvocationScope
 >()("vibecodinger/mcp/McpInvocationContext") {}
+
+export const pendingUploadOwner = (scope: McpInvocationScope): string =>
+  scope.thread?.threadId ?? scope.requestNamespace;
 
 /**
  * `McpSchema.EnabledWhen` for tools a delegated child must not see or call.
@@ -217,6 +268,13 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
   );
 };
 
+/** `McpSchema.EnabledWhen` for the one way a captain speaks to the user. */
+export const captainsOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope === undefined || scope.capabilities.has("captain");
+};
+
 /** `McpSchema.EnabledWhen` for tools only a client outside a thread drives, such as the CLI. */
 export const hiddenFromThreads = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -224,11 +282,28 @@ export const hiddenFromThreads = (): boolean => {
   return scope?.thread === undefined;
 };
 
-/** `McpSchema.EnabledWhen` for tools that only serve links, hidden while the beta is off. */
+/**
+ * `McpSchema.EnabledWhen` for tools one environment calls on another over a link, which no agent
+ * and no other outside client is offered. Discovery only: the handler refuses the call too.
+ */
+export const linkedCallersOnly = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.client?.linked === true;
+};
+
+/** `McpSchema.EnabledWhen` for tools that only serve links, hidden while a policy turns them off. */
 export const hiddenWhileLinksOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.linkedEnvironments !== false;
+};
+
+/** `McpSchema.EnabledWhen` for thread group tools. Discovery only: the handler refuses the call too. */
+export const hiddenWhileThreadGroupsOff = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.threadGroups === true;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */

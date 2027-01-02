@@ -15,9 +15,21 @@ export function resolveDesktopBaseDir(input: {
   readonly joinPath: JoinPath;
   readonly appDataHome: Option.Option<string>;
 }): string {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   return Option.getOrElse(normalizeConfiguredBaseDir(input.appDataHome), () =>
     input.joinPath(input.homeDirectory, ".vibecodinger"),
   );
+=======
+  const configured = normalizeConfiguredBaseDir(input.t3Home);
+  if (Option.isNone(configured)) return input.joinPath(input.homeDirectory, ".t3");
+  const baseDir = configured.value;
+  // Same rule as the server's resolveBaseDir, or the two would keep their state in different folders.
+  if (baseDir === "~") return input.homeDirectory;
+  if (baseDir.startsWith("~/") || baseDir.startsWith("~\\")) {
+    return input.joinPath(input.homeDirectory, baseDir.slice(2));
+  }
+  return baseDir;
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 }
 
 export function resolveDesktopStateDir(input: {

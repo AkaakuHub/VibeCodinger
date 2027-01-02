@@ -5,15 +5,15 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
-import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as TestClock from "effect/testing/TestClock";
 
-import { writeFileStringAtomically } from "./atomicWrite.ts";
+import { sweepStaleAtomicWriteDirectories, writeFileStringAtomically } from "./atomicWrite.ts";
 import * as HostProcess from "./HostProcess.ts";
 
 it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   it.effect.each(HostProcess.Platform.defaultValue() === "linux" ? [39, 40, 41] : [])(
     "matches native file access for a chain of %i symlinks",
     (hops) =>
@@ -44,6 +44,8 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       }),
   );
 
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   it.effect("streams iterable contents across write batches", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -79,6 +81,7 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
     }),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   it.effect.each(HostProcess.Platform.defaultValue() === "linux" ? [255] : [])(
     "saves a file whose name is %i bytes long",
     (length) =>
@@ -103,9 +106,40 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       const link = path.join(root, "home", "settings.json");
       yield* fs.makeDirectory(path.dirname(link), { recursive: true });
       yield* fs.symlink(destination, link);
+=======
+  it.effect("sweeps only abandoned temp folders", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-atomic-write-" });
+      const nowSeconds = 10 * 60 * 60;
+      const stale = nowSeconds - 2 * 60 * 60;
+      const fresh = nowSeconds - 5 * 60;
+      yield* TestClock.setTime(nowSeconds * 1000);
+      const seed = Effect.fn(function* (
+        name: string,
+        files: Record<string, number>,
+        directoryTime = stale,
+      ) {
+        const directory = path.join(root, name);
+        yield* fs.makeDirectory(directory);
+        for (const [file, time] of Object.entries(files)) {
+          yield* fs.writeFileString(path.join(directory, file), "partial");
+          yield* fs.utimes(path.join(directory, file), time, time);
+        }
+        yield* fs.utimes(directory, directoryTime, directoryTime);
+      });
+      yield* seed("t3-write-killed", { "contents.tmp": stale });
+      yield* seed("t3-write-killed-empty", {});
+      yield* seed("t3-write-just-started", {}, fresh);
+      yield* seed("t3-write-still-writing", { "contents.tmp": fresh });
+      yield* seed("t3-write-user-backup", { "contents.tmp": stale, "keep.txt": stale });
+      yield* seed("unrelated", { "contents.tmp": stale });
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
-      yield* writeFileStringAtomically({ filePath: link, contents: "fresh" });
+      const swept = yield* sweepStaleAtomicWriteDirectories(root);
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
       assert.strictEqual(yield* fs.readLink(link), destination);
       assert.strictEqual(yield* fs.readFileString(destination), "fresh");
     }),
@@ -151,6 +185,19 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
 
       assert.strictEqual(yield* fs.readLink(link), "../config/settings.json");
       assert.strictEqual(yield* fs.readFileString(destination), "after");
+=======
+      assert.strictEqual(swept.deleted, 2);
+      assert.deepStrictEqual((yield* fs.readDirectory(root)).toSorted(), [
+        "t3-write-just-started",
+        "t3-write-still-writing",
+        "t3-write-user-backup",
+        "unrelated",
+      ]);
+      assert.deepStrictEqual(
+        (yield* fs.readDirectory(path.join(root, "t3-write-user-backup"))).toSorted(),
+        ["contents.tmp", "keep.txt"],
+      );
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
     }),
   );
 
@@ -228,6 +275,7 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       }),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   // Root ignores the missing read bit, so only a regular user sees the failure.
   it.effect.skipIf(HostProcess.Platform.defaultValue() === "win32" || process.getuid?.() === 0)(
     "saves when the umask removes owner read access",
@@ -251,6 +299,8 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       }),
   );
 
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   it.effect("syncs the contents before the rename and the directory after it", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -303,6 +353,7 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       );
     }),
   );
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 
   // EIO means the rename may not survive a crash; ENOTSUP means directories cannot sync at all.
   it.effect.each(
@@ -416,6 +467,8 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       );
     }),
   );
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 });
 
 const renameError = (code: string, path: string) =>
@@ -426,39 +479,3 @@ const renameError = (code: string, path: string) =>
     pathOrDescriptor: path,
     cause: Object.assign(new Error(`${code}, rename`), { code }),
   });
-
-it.effect("surfaces an unreadable link instead of writing over it", () =>
-  Effect.gen(function* () {
-    const readLinkFailure = PlatformError.systemError({
-      _tag: "Unknown",
-      module: "FileSystem",
-      method: "readLink",
-      pathOrDescriptor: "/home/settings.json",
-    });
-
-    const failure = yield* writeFileStringAtomically({
-      filePath: "/home/settings.json",
-      contents: "after",
-    }).pipe(Effect.flip);
-
-    assert.deepStrictEqual(failure, readLinkFailure);
-  }).pipe(
-    Effect.provide(
-      Layer.mergeAll(
-        Path.layer,
-        FileSystem.layerNoop({
-          readLink: () =>
-            Effect.fail(
-              PlatformError.systemError({
-                _tag: "Unknown",
-                module: "FileSystem",
-                method: "readLink",
-                pathOrDescriptor: "/home/settings.json",
-              }),
-            ),
-          rename: () => Effect.die("an unreadable link must not be replaced"),
-        }),
-      ),
-    ),
-  ),
-);

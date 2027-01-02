@@ -3,7 +3,6 @@ import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import * as Result from "effect/Result";
 
 import * as HostProcess from "./HostProcess.ts";
 import { resolveNodeExecutable, resolveSelfInvocation, selfInvocationArgs } from "./nodeRuntime.ts";
@@ -74,6 +73,7 @@ describe("Node runtime selection", () => {
     ),
   );
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   it.effect("finds a newly installed runtime immediately after a failed lookup", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -171,6 +171,8 @@ describe("Node runtime selection", () => {
     ),
   );
 
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   it.effect.skipIf(!symlinksSupported)("preserves the node alias used by runtime launchers", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

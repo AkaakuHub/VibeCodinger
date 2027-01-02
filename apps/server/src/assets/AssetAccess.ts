@@ -1,5 +1,5 @@
-import type { AssetResource } from "@vibecodinger/contracts";
 import {
+  type AssetResource,
   AssetAttachmentNotFoundError,
   AssetSourceControlMediaUrlValidationError,
   AssetPreviewTypeValidationError,
@@ -14,11 +14,10 @@ import {
   AssetWorkspaceResolutionError,
   AssetWorkspaceRootNormalizationError,
   SOURCE_CONTROL_MEDIA_ASSET,
-  ThreadId,
   NativeAppIconReference,
-  TurnItemId,
-  EnvironmentThemeId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/assets";
+import { ThreadId, TurnItemId } from "@vibecodinger/contracts/baseSchemas";
+import { EnvironmentThemeId } from "@vibecodinger/contracts/server";
 import {
   hostPreviewMimeTypeFromExtension,
   isWorkspaceAudioPreviewPath,
@@ -26,11 +25,7 @@ import {
   isWorkspaceVideoPreviewPath,
   WORKSPACE_BROWSER_PREVIEW_EXTENSIONS,
 } from "@vibecodinger/shared/filePreview";
-import {
-  IMAGE_DIMENSIONS_HEADER_BYTES,
-  readImageDimensions,
-  type ImageDimensions,
-} from "@vibecodinger/shared/imageDimensions";
+import { readImageDimensions, type ImageDimensions } from "@vibecodinger/shared/imageDimensions";
 import { MCP_APP_MAX_HTML_BYTES } from "@vibecodinger/shared/mcpApp";
 import {
   isProjectFaviconPath,
@@ -60,6 +55,7 @@ import { findThemeBackground } from "../environmentTheme.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import { expandHomePath } from "@vibecodinger/provider-core/server/pathExpansion";
 import * as ProjectFaviconResolver from "../project/ProjectFaviconResolver.ts";
+import * as BuiltInDrivers from "../sourceControl/builtInDrivers.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import { toHostDrivePath } from "../workspace/hostDrivePath.ts";
@@ -67,9 +63,11 @@ import * as NativeAppIconResolver from "./NativeAppIconResolver.ts";
 import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { extractIcnsPng } from "./icns.ts";
 import {
+  HEADER_IMAGE_EXTENSIONS,
   mediaFileRevision,
   openMediaFile,
-  readMediaFileHeader,
+  readImageDimensionsFromHeader,
+  readImageDimensionsFromOpenFile,
   realPathWithoutNativeResolver,
   type OpenMediaFile,
 } from "./MediaFile.ts";
@@ -167,6 +165,7 @@ const AssetClaimsSchema = Schema.Union([
     fileName: Schema.optionalKey(Schema.String),
     mimeType: Schema.optionalKey(Schema.String),
     renderIntent: Schema.optionalKey(Schema.Literal("mcp-app")),
+    mcpAppDocumentId: Schema.optionalKey(Schema.String),
     expiresAt: Schema.Number,
   }),
   Schema.Struct({
@@ -209,6 +208,7 @@ const AssetClaimsSchema = Schema.Union([
     url: Schema.String,
     cwd: Schema.String,
     repository: Schema.optionalKey(Schema.String),
+    host: Schema.optionalKey(Schema.String),
     expiresAt: Schema.Number,
   }),
 ]);
@@ -227,6 +227,7 @@ export type ResolvedAsset =
       readonly mimeType?: string;
       readonly file?: OpenMediaFile;
       readonly renderIntent?: "mcp-app" | "file-preview";
+      readonly mcpAppDocumentProof?: string;
     }
   | {
       readonly kind: "bytes";
@@ -238,6 +239,7 @@ export type ResolvedAsset =
       readonly url: string;
       readonly cwd: string;
       readonly repository?: string;
+      readonly host?: string;
       readonly expiresAt: number;
     };
 
@@ -297,7 +299,7 @@ const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(functio
     return { kind: "file", path: filePath } satisfies ResolvedAsset;
   }
   const fileSystem = yield* FileSystem.FileSystem;
-  const bytes = yield* fileSystem.readFile(filePath).pipe(
+  const bytes = yield* WorkspacePaths.projectFileProbe(fileSystem.readFile(filePath)).pipe(
     Effect.tapError((cause) =>
       Effect.logError("Failed to read project icon image.", { filePath, cause }),
     ),
@@ -309,18 +311,32 @@ const projectFaviconAsset = Effect.fn("AssetAccess.projectFaviconAsset")(functio
     : null;
 });
 
+// Windows' native realpath returns ENOENT on drives without a mount-manager name
+// (some USB and RAM-disk drivers), and UNKNOWN on some FUSE drives (rclone over
+// WinFsp), although the file is readable.
+const canonicalPath = Effect.fn("AssetAccess.canonicalPath")(function* (filePath: string) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  return yield* fileSystem.realPath(filePath).pipe(
+    Effect.catchIf(
+      (error) => error.reason._tag === "NotFound" || error.reason._tag === "Unknown",
+      (error) =>
+        realPathWithoutNativeResolver(filePath).pipe(
+          Effect.filterOrFail(
+            (resolved): resolved is string => resolved !== null,
+            () => error,
+          ),
+        ),
+    ),
+  );
+});
+
 const resolveCanonicalFile = Effect.fn("AssetAccess.resolveCanonicalFile")(function* (
   filePath: string,
 ) {
   const fileSystem = yield* FileSystem.FileSystem;
-  const nativeCanonicalFile = yield* ProjectFaviconResolver.optionOnNotFound(
-    fileSystem.realPath(filePath),
+  const canonicalFile = Option.getOrNull(
+    yield* ProjectFaviconResolver.optionOnNotFound(canonicalPath(filePath)),
   );
-  // Windows' native realpath returns ENOENT on drives without a mount-manager name
-  // (some USB and RAM-disk drivers) although the file is readable.
-  const canonicalFile = Option.isSome(nativeCanonicalFile)
-    ? nativeCanonicalFile.value
-    : yield* realPathWithoutNativeResolver(filePath);
   if (canonicalFile === null) return null;
 
   const info = yield* ProjectFaviconResolver.optionOnNotFound(fileSystem.stat(canonicalFile));
@@ -349,8 +365,8 @@ const resolveCanonicalWorkspaceFile = Effect.fn("AssetAccess.resolveCanonicalWor
     if (Option.isNone(resolved)) return null;
 
     const [canonicalRoot, canonicalFile] = yield* Effect.all([
-      ProjectFaviconResolver.optionOnNotFound(fileSystem.realPath(input.workspaceRoot)),
-      ProjectFaviconResolver.optionOnNotFound(fileSystem.realPath(resolved.value.absolutePath)),
+      ProjectFaviconResolver.optionOnNotFound(canonicalPath(input.workspaceRoot)),
+      ProjectFaviconResolver.optionOnNotFound(canonicalPath(resolved.value.absolutePath)),
     ]);
     if (Option.isNone(canonicalRoot) || Option.isNone(canonicalFile)) return null;
 
@@ -361,7 +377,7 @@ const resolveCanonicalWorkspaceFile = Effect.fn("AssetAccess.resolveCanonicalWor
     if (input.previewBaseRelativePath !== undefined) {
       // The opened entry's own folder may be hidden; nothing below it may.
       const canonicalBase = yield* ProjectFaviconResolver.optionOnNotFound(
-        fileSystem.realPath(path.join(canonicalRoot.value, input.previewBaseRelativePath)),
+        canonicalPath(path.join(canonicalRoot.value, input.previewBaseRelativePath)),
       );
       const belowBase = Option.isSome(canonicalBase)
         ? path.relative(canonicalBase.value, canonicalFile.value)
@@ -396,24 +412,6 @@ const resolveCanonicalWorkspaceFileForRequest = (input: {
       }),
     ),
     Effect.orElseSucceed(() => null),
-  );
-
-const HEADER_IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp"]);
-
-const readImageDimensionsFromOpenFile = (filePath: string, file: OpenMediaFile) =>
-  readMediaFileHeader(filePath, file, IMAGE_DIMENSIONS_HEADER_BYTES).pipe(
-    Effect.map(readImageDimensions),
-    Effect.orElseSucceed((): ImageDimensions | null => null),
-  );
-
-// Non-blocking open prevents swapped-in FIFOs from hanging the request.
-const readImageDimensionsFromHeader = (filePath: string) =>
-  openMediaFile(filePath).pipe(
-    Effect.flatMap((file) =>
-      file === null ? Effect.succeed(null) : readImageDimensionsFromOpenFile(filePath, file),
-    ),
-    Effect.scoped,
-    Effect.orElseSucceed((): ImageDimensions | null => null),
   );
 
 const finalizeAbsoluteMediaFileAsset = Effect.fn("AssetAccess.finalizeAbsoluteMediaFileAsset")(
@@ -513,7 +511,6 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
     readonly expiresAt: number;
   }) {
     const path = yield* Path.Path;
-    const fileSystem = yield* FileSystem.FileSystem;
     const workspacePaths = yield* WorkspacePaths.WorkspacePaths;
     const relativePath = path.isAbsolute(input.requestedPath)
       ? path.relative(input.workspaceRoot, input.requestedPath)
@@ -552,6 +549,19 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
       ),
     );
     if (!canonicalFile) {
+      // A link out of the root gets the single-file grant an absolute path would.
+      const linkedFile = yield* resolveCanonicalFile(resolved.absolutePath).pipe(
+        Effect.mapError(
+          (cause) => new AssetWorkspaceAssetInspectionError({ resource: input.resource, cause }),
+        ),
+      );
+      if (linkedFile) {
+        return yield* finalizeAbsoluteMediaFileAsset({
+          ...input,
+          requestedPath: linkedFile,
+          expectedCanonicalPath: linkedFile,
+        });
+      }
       return yield* new AssetWorkspaceAssetNotFoundError({
         resource: input.resource,
       });
@@ -569,7 +579,7 @@ const finalizeWorkspaceFileAsset = Effect.fn("AssetAccess.finalizeWorkspaceFileA
         resource: input.resource,
       });
     }
-    const canonicalWorkspaceRoot = yield* fileSystem.realPath(input.workspaceRoot).pipe(
+    const canonicalWorkspaceRoot = yield* canonicalPath(input.workspaceRoot).pipe(
       Effect.mapError(
         (cause) =>
           new AssetWorkspaceResolutionError({
@@ -771,7 +781,12 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
         ...(input.resource.fileName !== undefined ? { fileName: input.resource.fileName } : {}),
         ...(mimeType !== undefined ? { mimeType } : {}),
         ...(input.resource.renderIntent === "mcp-app" && inlinePreviewMimeType === "text/html"
-          ? { renderIntent: "mcp-app" as const }
+          ? {
+              renderIntent: "mcp-app" as const,
+              ...(input.resource.mcpAppDocumentId !== undefined
+                ? { mcpAppDocumentId: input.resource.mcpAppDocumentId }
+                : {}),
+            }
           : {}),
         expiresAt,
       };
@@ -779,15 +794,37 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       break;
     }
     case "project-favicon": {
-      const workspaceRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
-        Effect.mapError(
-          (cause) =>
-            new AssetWorkspaceRootNormalizationError({
+      const absoluteOverride =
+        input.projectCheckout !== "pending" &&
+        input.projectFaviconPath !== undefined &&
+        path.isAbsolute(input.projectFaviconPath)
+          ? input.projectFaviconPath
+          : null;
+      const existingRoot = yield* workspacePaths.normalizeWorkspaceRoot(input.resource.cwd).pipe(
+        Effect.catch((cause) =>
+          Effect.gen(function* () {
+            // An icon outside the project stays valid after the project folder moves.
+            const overrideFile =
+              absoluteOverride === null
+                ? null
+                : yield* resolveCanonicalFile(absoluteOverride).pipe(
+                    Effect.mapError(
+                      (inspectionCause) =>
+                        new AssetProjectFaviconInspectionError({
+                          resource: input.resource,
+                          cause: inspectionCause,
+                        }),
+                    ),
+                  );
+            if (overrideFile !== null) return null;
+            return yield* new AssetWorkspaceRootNormalizationError({
               resource: input.resource,
               cause,
-            }),
+            });
+          }),
         ),
       );
+      const workspaceRoot = existingRoot ?? input.resource.cwd;
       const faviconResolver = yield* ProjectFaviconResolver.ProjectFaviconResolver;
       // A lookup in a half-cloned checkout would cache a miss that outlives the clone.
       // Once it lands, a miss cached before (by enrichment) is stale too.
@@ -795,17 +832,19 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       const faviconPath =
         input.projectCheckout === "pending"
           ? null
-          : yield* faviconResolver
-              .resolvePath(workspaceRoot, input.projectFaviconPath ?? undefined)
-              .pipe(
-                Effect.mapError(
-                  (cause) =>
-                    new AssetProjectFaviconResolutionError({
-                      resource: input.resource,
-                      cause,
-                    }),
-                ),
-              );
+          : existingRoot === null
+            ? absoluteOverride
+            : yield* faviconResolver
+                .resolvePath(workspaceRoot, input.projectFaviconPath ?? undefined)
+                .pipe(
+                  Effect.mapError(
+                    (cause) =>
+                      new AssetProjectFaviconResolutionError({
+                        resource: input.resource,
+                        cause,
+                      }),
+                  ),
+                );
       const isExternalOverride =
         faviconPath !== null &&
         input.projectFaviconPath !== undefined &&
@@ -853,7 +892,7 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
           : {
               version: 1,
               kind: "project-favicon",
-              workspaceRoot: yield* fileSystem.realPath(workspaceRoot).pipe(
+              workspaceRoot: yield* canonicalPath(workspaceRoot).pipe(
                 Effect.mapError(
                   (cause) =>
                     new AssetWorkspaceResolutionError({
@@ -867,7 +906,9 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
             };
       if (sourceFaviconPath && canonicalFaviconPath) {
         const digest = yield* Digest.Digest;
-        const faviconBytes = yield* fileSystem.readFile(canonicalFaviconPath).pipe(
+        const faviconBytes = yield* WorkspacePaths.projectFileProbe(
+          fileSystem.readFile(canonicalFaviconPath),
+        ).pipe(
           Effect.mapError(
             (cause) =>
               new AssetProjectFaviconInspectionError({
@@ -935,8 +976,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       break;
     }
     case SOURCE_CONTROL_MEDIA_ASSET: {
-      const media = sourceControlDefinitions.mediaUrl(input.resource.url);
-      if (media === null) {
+      const media = sourceControlDefinitions.mediaUrl(input.resource.url, input.resource.host);
+      const drivers = yield* BuiltInDrivers.SourceControlDrivers;
+      // A host whose driver is off cannot serve the signed URL; failing here lets clients load
+      // the original URL directly.
+      if (media === null || (yield* drivers.get(media.definition.kind))?.fetchMedia === undefined) {
         return yield* new AssetSourceControlMediaUrlValidationError({});
       }
       const { _tag, ...resource } = input.resource;
@@ -973,12 +1017,23 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       Effect.mapError((cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause })),
     );
   const token = `${encodedPayload}.${signature}`;
+  const mcpAppDocumentProof =
+    claims.kind === "attachment" && claims.mcpAppDocumentId !== undefined
+      ? yield* signer
+          .sign(`mcp-app-document:${encodedPayload}`)
+          .pipe(
+            Effect.mapError(
+              (cause) => new AssetSigningKeyLoadError({ resource: input.resource, cause }),
+            ),
+          )
+      : undefined;
   return {
     relativeUrl: `${ASSET_ROUTE_PREFIX}/${token}/${encodeURIComponent(fileName)}`,
     expiresAt,
     ...(sourcePath !== undefined ? { sourcePath } : {}),
     ...(imageDimensions !== null ? { imageDimensions } : {}),
     ...(fileRevision !== undefined ? { fileRevision } : {}),
+    ...(mcpAppDocumentProof !== undefined ? { mcpAppDocumentProof } : {}),
   };
 });
 
@@ -1019,16 +1074,22 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       ),
       Effect.orElseSucceed(() => Option.none()),
     );
-    return Option.isSome(info) && info.value.type === "File"
-      ? ({
-          kind: "file",
-          path: attachmentPath,
-          ...(claims.download ? { download: true } : {}),
-          ...(claims.fileName !== undefined ? { fileName: claims.fileName } : {}),
-          ...(claims.mimeType !== undefined ? { mimeType: claims.mimeType } : {}),
-          ...(claims.renderIntent === "mcp-app" ? { renderIntent: "mcp-app" as const } : {}),
-        } satisfies ResolvedAsset)
-      : null;
+    if (Option.isNone(info) || info.value.type !== "File") return null;
+    const mcpAppDocumentProof =
+      claims.mcpAppDocumentId !== undefined
+        ? yield* signer.sign(`mcp-app-document:${encodedPayload}`).pipe(Effect.option)
+        : Option.none();
+    return {
+      kind: "file",
+      path: attachmentPath,
+      ...(claims.download ? { download: true } : {}),
+      ...(claims.fileName !== undefined ? { fileName: claims.fileName } : {}),
+      ...(claims.mimeType !== undefined ? { mimeType: claims.mimeType } : {}),
+      ...(claims.renderIntent === "mcp-app" ? { renderIntent: "mcp-app" as const } : {}),
+      ...(Option.isSome(mcpAppDocumentProof)
+        ? { mcpAppDocumentProof: mcpAppDocumentProof.value }
+        : {}),
+    } satisfies ResolvedAsset;
   }
 
   if (claims.kind === "project-favicon") {
@@ -1143,15 +1204,18 @@ export const resolveAsset = Effect.fn("AssetAccess.resolveAsset")(function* (
       : null;
   }
   if (!isPreviewDependencyPath(decodedPath, path)) return null;
-  const joinedRelativePath =
-    claims.baseRelativePath === "." ? decodedPath : path.join(claims.baseRelativePath, decodedPath);
+  // Revisions are tracked under the `/` paths WorkspacePaths returns; path.join uses `\` on Windows.
+  const toTrackedPath = (relativePath: string) => relativePath.replaceAll(path.sep, "/");
+  const joinedRelativePath = toTrackedPath(
+    claims.baseRelativePath === "." ? decodedPath : path.join(claims.baseRelativePath, decodedPath),
+  );
   if (claims.entryFileName !== undefined) {
     // Before the file is resolved and read, so the recorded state is never newer than the response.
     const revisions = yield* WorkspacePreviewRevisions.WorkspacePreviewRevisions;
     yield* revisions.observe(
       {
         workspaceRoot: claims.workspaceRoot,
-        entryRelativePath: path.join(claims.baseRelativePath, claims.entryFileName),
+        entryRelativePath: toTrackedPath(path.join(claims.baseRelativePath, claims.entryFileName)),
       },
       joinedRelativePath,
     );

@@ -1,9 +1,10 @@
+import { groupUpdates } from "@vibecodinger/client-runtime/state/grouped-updates";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@vibecodinger/contracts/auth";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react-native";
 import { useMemo } from "react";
-import { threadKey } from "@vibecodinger/client-runtime/state/entities";
+import { visibleThreadRefs } from "@vibecodinger/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@vibecodinger/client-runtime/state/shell";
 import {
   buildPendingNewTasks,
@@ -13,14 +14,15 @@ import {
 } from "./pending-new-tasks-model";
 import { pendingThreadCreationOutcomesAtom, withLaunchingThreads } from "./pending-thread-creation";
 import { flattenQueuedThreadMessages } from "./thread-outbox-model";
+import { environmentsGranting } from "./launch-fresh";
 import { environmentThreadShells } from "./threads";
 import { newTaskComposerDraftsAtom } from "./use-composer-drafts";
 import {
+  editingQueuedMessageIdsAtom,
   retryingQueuedMessageIdsAtom,
   threadOutboxShellStatusesAtom,
   useThreadOutboxMessages,
 } from "./use-thread-outbox";
-import { environmentSession, sessionHasScope } from "./session";
 import { workspaceConnections } from "./workspace";
 
 export type {
@@ -30,33 +32,35 @@ export type {
 } from "./pending-new-tasks-model";
 
 const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
+  const shellStatuses = get(threadOutboxShellStatusesAtom);
   const connected = get(workspaceConnections.environmentsAtom).flatMap((environment) =>
     environment.connectionState === "connected" ? [environment.environmentId] : [],
   );
   return {
     connectedEnvironmentIds: new Set(connected),
-    operableEnvironmentIds: new Set(
-      connected.filter((environmentId) =>
-        sessionHasScope(
-          get(environmentSession.sessionStateAtom(environmentId)),
-          AuthOrchestrationOperateScope,
-        ),
-      ),
+    operableEnvironmentIds: environmentsGranting(
+      get,
+      AuthOrchestrationOperateScope,
+      connected,
+      shellStatuses,
     ),
-    shellStatuses: get(threadOutboxShellStatusesAtom),
+    shellStatuses,
     retryingMessageIds: get(retryingQueuedMessageIdsAtom),
+    heldMessageIds: get(editingQueuedMessageIdsAtom),
   };
 }).pipe(Atom.withLabel("mobile:pending-new-tasks:send-gate"));
+const shownSendGateAtom = groupUpdates(threadOutboxSendGateAtom);
 
 export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
   const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
   const hiddenKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
-  const sendGate = useAtomValue(threadOutboxSendGateAtom);
+  const sendGate = useAtomValue(shownSendGateAtom);
   // A delivered creation can stay queued after its thread is live and hidden.
-  const queuedMessages = flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter(
-    (message) => !hiddenKeys.has(threadKey(message)),
+  const queuedMessages = visibleThreadRefs(
+    flattenQueuedThreadMessages(queuedMessagesByThreadKey),
+    hiddenKeys,
   );
   return buildPendingNewTasks(
     {
@@ -72,10 +76,11 @@ export function usePendingNewTasks(): ReadonlyArray<PendingNewTask> {
 export function useLaunchingThreads(
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): ReadonlyArray<EnvironmentThreadShell> {
+  const resolve = useMessages();
   const queuedMessagesByThreadKey = useThreadOutboxMessages();
   const outcomes = useAtomValue(pendingThreadCreationOutcomesAtom);
   const hiddenThreadKeys = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom);
-  const sendGate = useAtomValue(threadOutboxSendGateAtom);
+  const sendGate = useAtomValue(shownSendGateAtom);
   return useMemo(() => {
     const launches = [
       ...flattenQueuedThreadMessages(queuedMessagesByThreadKey).filter((message) =>
@@ -85,6 +90,6 @@ export function useLaunchingThreads(
         outcome.kind === "delivered" ? [outcome.message] : [],
       ),
     ];
-    return withLaunchingThreads({ threads, launches, hiddenThreadKeys });
-  }, [threads, queuedMessagesByThreadKey, outcomes, hiddenThreadKeys, sendGate]);
+    return withLaunchingThreads({ threads, launches, hiddenThreadKeys }, resolve);
+  }, [threads, queuedMessagesByThreadKey, outcomes, hiddenThreadKeys, sendGate, resolve]);
 }

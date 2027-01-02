@@ -1,10 +1,7 @@
-import {
-  ProviderSetupError,
-  type ProviderAuthMethod,
-  type ProviderInstanceId,
-} from "@vibecodinger/contracts";
+import { graphemePrefix } from "@vibecodinger/shared/graphemes";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import { ProviderSetupError, type ProviderAuthMethod } from "@vibecodinger/contracts/providerSetup";
 import type { AcpRegistrySettings } from "../settings.ts";
-import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeUtil from "node:util";
 import * as Cause from "effect/Cause";
 import * as Deferred from "effect/Deferred";
@@ -12,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Predicate from "effect/Predicate";
 import * as Queue from "effect/Queue";
 import * as Scope from "effect/Scope";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
@@ -21,10 +19,9 @@ import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as PtyAdapter from "@vibecodinger/shared/PtyAdapter";
 import * as ProviderAuthFlow from "@vibecodinger/provider-core/server/providerAuthFlow";
-import { normalizeAcpRegistryAuthMethods, normalizeAcpRegistryWebUrl } from "./probe.ts";
 import * as AcpRegistrySupport from "./AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "./AcpRegistryRuntimeCoordinator.ts";
-import * as AcpSessionRuntime from "@vibecodinger/provider-acp/server/AcpSessionRuntime";
+import type * as AcpSessionRuntime from "@vibecodinger/provider-acp/server/AcpSessionRuntime";
 
 const isAcpRequestError = Schema.is(EffectAcpErrors.AcpRequestError);
 
@@ -33,7 +30,7 @@ const MAX_ERROR_MESSAGE_LENGTH = 500;
 const appendDetail = (detail: string, reason: string): string => {
   let message = reason.trim();
   if (message.length > MAX_ERROR_MESSAGE_LENGTH) {
-    message = `${message.slice(0, MAX_ERROR_MESSAGE_LENGTH).trimEnd()}…`;
+    message = `${graphemePrefix(message, MAX_ERROR_MESSAGE_LENGTH).trimEnd()}…`;
   }
   if (message.length === 0) return detail;
   const trimmed = detail.trimEnd();
@@ -41,9 +38,27 @@ const appendDetail = (detail: string, reason: string): string => {
   return `${prefix}${message}`;
 };
 
-export const formatFailureDetail = (detail: string, cause?: unknown): string => {
+const requestError = (cause: unknown) => {
   const unwrapped = Cause.isCause(cause) ? Cause.squash(cause) : cause;
-  return isAcpRequestError(unwrapped) ? appendDetail(detail, unwrapped.errorMessage) : detail;
+  return isAcpRequestError(unwrapped) ? unwrapped : undefined;
+};
+
+const formatFailureDetail = (detail: string, cause?: unknown): string => {
+  const error = requestError(cause);
+  return error ? appendDetail(detail, error.errorMessage) : detail;
+};
+
+// JSON-RPC leaves `data` open. The ACP SDKs put the reason behind a generic message there, as a
+// string or as `details`. It stays in the cause and is only read to present the failed state.
+const describeFailure = (error: ProviderSetupError): string => {
+  const data = requestError(error.cause)?.data;
+  const details =
+    typeof data === "string"
+      ? data
+      : Predicate.hasProperty(data, "details") && typeof data.details === "string"
+        ? data.details
+        : "";
+  return error.detail.includes(details.trim()) ? error.detail : appendDetail(error.detail, details);
 };
 
 const MAX_LOGIN_OUTPUT_LINES = 5;
@@ -57,9 +72,13 @@ const lastPrintedLines = (output: string): string => {
     .filter((line) => line.length > 0)
     .slice(-MAX_LOGIN_OUTPUT_LINES)
     .join(" ");
-  return lines.length > MAX_ERROR_MESSAGE_LENGTH
-    ? `…${lines.slice(-MAX_ERROR_MESSAGE_LENGTH).trimStart()}`
-    : lines;
+  if (lines.length <= MAX_ERROR_MESSAGE_LENGTH) return lines;
+  let tail = lines.slice(-(MAX_ERROR_MESSAGE_LENGTH - 1));
+  const firstCodeUnit = tail.charCodeAt(0);
+  if (firstCodeUnit >= 0xdc00 && firstCodeUnit <= 0xdfff) {
+    tail = tail.slice(1);
+  }
+  return `…${tail.trimStart()}`;
 };
 
 type Runtime = Pick<
@@ -79,7 +98,6 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
 }) {
   const catalog = yield* AcpRegistrySupport.AcpRegistryCatalog;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const random = yield* SecureRandom.SecureRandom;
   const pty = yield* Effect.serviceOption(PtyAdapter.PtyAdapter);
   const coordinator = yield* Effect.serviceOption(
     AcpRegistryRuntimeCoordinator.AcpRegistryRuntimeCoordinator,
@@ -93,6 +111,13 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
       detail: formatFailureDetail(detail, cause),
       cause,
     });
+  // The runtime and probe pull in the ACP client and generated schemas; an instance that never
+  // signs in must not load them.
+  const load = <A>(operation: string, module: () => Promise<A>) =>
+    Effect.tryPromise({
+      try: module,
+      catch: (cause) => failure(operation, "Could not load the ACP runtime.", cause),
+    });
   const resolve = catalog
     .resolve(options.settings, options.cwd, options.environment)
     .pipe(
@@ -104,17 +129,23 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
     options.makeRuntime ??
     ((spawn) =>
       Effect.gen(function* () {
+        const AcpRuntime = yield* load(
+          "start",
+          () => import("@vibecodinger/provider-acp/server/AcpSessionRuntime"),
+        );
         const context = yield* Layer.build(
-          AcpSessionRuntime.layer({
+          AcpRuntime.layer({
             spawn,
             cwd: options.cwd,
             authenticateOnAuthRequired: false,
+            interruptCancelledRequests: true,
             clientCapabilities: {
               auth: { terminal: Option.isSome(pty) },
               elicitation: { url: {} },
               fs: { readTextFile: false, writeTextFile: false },
               terminal: false,
             },
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
             clientInfo: { name: "vibe-codinger-provider-auth", version: "0.0.0" },
           }).pipe(
             Layer.provide(
@@ -127,7 +158,12 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
         );
         return yield* Effect.service(AcpSessionRuntime.AcpSessionRuntime).pipe(
           Effect.provide(context),
+=======
+            clientInfo: { name: "t3-code-provider-auth", version: "0.0.0" },
+          }).pipe(Layer.provide(Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner))),
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         );
+        return yield* Effect.service(AcpRuntime.AcpSessionRuntime).pipe(Effect.provide(context));
       }).pipe(
         Effect.mapError((cause) =>
           failure("start", "Could not start the selected ACP agent.", cause),
@@ -160,6 +196,10 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
             failure("methods", "Could not discover this agent's sign-in methods.", cause),
           ),
         );
+      const { normalizeAcpRegistryAuthMethods } = yield* load(
+        "methods",
+        () => import("./probe.ts"),
+      );
       const advertised = normalizeAcpRegistryAuthMethods(initialized.authMethods)
         .filter(
           (method) => method.id.length <= 128 && (method.type !== "terminal" || Option.isSome(pty)),
@@ -233,13 +273,14 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
       Deferred.doneUnsafe(exited, Effect.succeed(exitCode));
     });
     yield* Effect.addFinalizer(() =>
-      Effect.sync(() => {
+      Effect.suspend(() => {
         detachData();
-        detachExit();
         try {
           process.kill();
         } catch {}
-      }),
+        // It can still save a login while it closes.
+        return Deferred.await(exited).pipe(Effect.timeoutOption("5 seconds"));
+      }).pipe(Effect.ensuring(Effect.sync(detachExit))),
     );
     let transcript = "";
     let outputOffset = 0;
@@ -288,12 +329,20 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
       return yield* failure("start", "Enable this provider before signing in.");
     const login = Effect.scoped(
       Effect.gen(function* () {
+        const { normalizeAcpRegistryWebUrl } = yield* load("start", () => import("./probe.ts"));
         const resolved = yield* resolve;
+        let loginMayHaveChanged = false;
+        // Runs once the sign-in process is gone. An agent can save a login and still be cancelled,
+        // crash or report an error, so old sessions stay only if it answers that sign-in is required.
+        yield* Effect.addFinalizer(() =>
+          loginMayHaveChanged ? Effect.ignore(context.credentialsChanged) : Effect.void,
+        );
         const runtimeScope = yield* Scope.make();
         yield* Effect.addFinalizer(() => Scope.close(runtimeScope, Exit.void));
         const runtime = yield* makeRuntime(resolved.spawn).pipe(
           Effect.provideService(Scope.Scope, runtimeScope),
         );
+        let shownConsent: Deferred.Deferred<boolean> | undefined;
         yield* runtime.handleElicitation((request) =>
           Effect.gen(function* () {
             if (
@@ -308,16 +357,21 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
             const id = request.elicitationId.trim();
             if (!url || !id || id.length > 128) return { action: "decline" } as const;
             const consent = yield* Deferred.make<boolean>();
-            yield* context.setInteraction(
-              { type: "browser", id, url, requiresConsent: true },
-              (response) =>
+            shownConsent = consent;
+            const accepted = yield* context
+              .setInteraction({ type: "browser", id, url, requiresConsent: true }, (response) =>
                 response.type === "browser"
                   ? Deferred.succeed(consent, response.action === "accept").pipe(Effect.asVoid)
                   : Effect.void,
-            );
-            return (yield* Deferred.await(consent))
-              ? ({ action: "accept" } as const)
-              : ({ action: "decline" } as const);
+              )
+              .pipe(
+                Effect.andThen(Deferred.await(consent)),
+                // The agent withdrew this link; a newer one it asked for stays.
+                Effect.onInterrupt(() =>
+                  shownConsent === consent ? context.verifying : Effect.void,
+                ),
+              );
+            return accepted ? ({ action: "accept" } as const) : ({ action: "decline" } as const);
           }),
         );
         const initialized = yield* runtime
@@ -332,6 +386,7 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
           return yield* failure("start", "The agent no longer advertises this sign-in method.");
         if (method.type === "terminal") {
           yield* Scope.close(runtimeScope, Exit.void);
+          loginMayHaveChanged = true;
           yield* runTerminal(resolved, method, context).pipe(Effect.scoped);
           // Terminal login is a separate invocation. Reconnect after it exits so
           // the ACP process reads the credentials its login command persisted.
@@ -352,13 +407,17 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
           if (method.type === undefined || method.type === "agent") {
             if (!runtime.authenticate)
               return yield* failure("start", "This runtime does not support explicit ACP sign-in.");
-            yield* runtime
-              .authenticate(methodId)
-              .pipe(
-                Effect.mapError((cause) =>
-                  failure("start", "The ACP agent could not complete sign-in.", cause),
-                ),
-              );
+            loginMayHaveChanged = true;
+            yield* runtime.authenticate(methodId).pipe(
+              Effect.tapError((error) =>
+                Effect.sync(() => {
+                  loginMayHaveChanged = !isAcpRequestError(error) || error.code !== -32000;
+                }),
+              ),
+              Effect.mapError((cause) =>
+                failure("start", "The ACP agent could not complete sign-in.", cause),
+              ),
+            );
           }
           // Legacy env_var methods use the secret-backed environment fields in
           // provider settings. Never send their ID to authenticate.
@@ -410,5 +469,6 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
     ...(options.settings.authMethodId ? { defaultMethodId: options.settings.authMethodId } : {}),
     authenticate,
     logout: signOut,
+    describeFailure,
   });
 });

@@ -1,15 +1,13 @@
+import { CheckpointScopeId, CommandId, RunId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import {
-  CheckpointScopeId,
-  CommandId,
+  CHECKPOINT_TOO_LARGE_NOTICE,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2CheckpointScope,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-  RunId,
-  ThreadId,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -74,12 +72,17 @@ export const layer: Layer.Layer<
       readonly runId: RunId;
       readonly scopeId: CheckpointScopeId;
     }) {
-      const context = yield* projections.getCheckpointCaptureContext(input.threadId, input);
+      const context = yield* projections.getCheckpointCaptureContext(input.threadId, input, {
+        preservedCheckpoints: "baselines",
+      });
       const { run, rootNode, scope, providerThread, preservedCheckpointOrdinals, sideChat } =
         context;
       // Runs settle before capture; `waiting` is a run persisted before captures ran after settling.
       const settled =
-        run?.status === "completed" || run?.status === "interrupted" || run?.status === "cancelled";
+        run?.status === "completed" ||
+        run?.status === "interrupted" ||
+        run?.status === "cancelled" ||
+        run?.status === "failed";
 
       // A checkpoint on a settled run proves this at-least-once effect already committed.
       if (run !== undefined && run.checkpointId !== null && settled) {
@@ -206,6 +209,11 @@ export const layer: Layer.Layer<
           ],
           { concurrency: 2 },
         );
+      const captured = [
+        checkpoint,
+        ...repositoryCaptures.flat().map((capture) => capture.checkpoint),
+      ];
+      const tooLarge = (yield* Effect.forEach(captured, checkpoints.hitSizeLimit)).includes(true);
       const commandId = CommandId.make(`command:effect:checkpoint.capture:${run.id}`);
       const checkpointEvent = (payload: OrchestrationV2Checkpoint) =>
         Effect.map(ids.allocate.event({ threadId: input.threadId, commandId }), (id) => ({
@@ -257,17 +265,19 @@ export const layer: Layer.Layer<
             !legacyWaiting &&
             currentRun.status !== "completed" &&
             currentRun.status !== "interrupted" &&
-            currentRun.status !== "cancelled"
+            currentRun.status !== "cancelled" &&
+            currentRun.status !== "failed"
           ) {
             return;
           }
           // A Stop accepted once the provider's turn had ended stored only its request: the
-          // terminal already wrote `completed` (or legacy `waiting`). That Stop still wins here.
+          // terminal already wrote `completed` or `cancelled` (or legacy `waiting`). That Stop still wins.
           const stopSignals =
-            !legacyWaiting && currentRun.status !== "completed"
+            !legacyWaiting && currentRun.status !== "completed" && currentRun.status !== "cancelled"
               ? []
               : (yield* projections.getThreadRecords(input.threadId, ["turnItems"], {
                   turnItemTypes: ["run_interrupt_request", "run_interrupt_result"],
+                  turnItemStatuses: ["completed", "interrupted"],
                   turnItemRunIds: [run.id],
                 })).turnItems;
           const stopRequest = stopSignals.some((item) => item.type === "run_interrupt_result")
@@ -276,6 +286,8 @@ export const layer: Layer.Layer<
           const settledStatus =
             stopRequest === undefined ? ("completed" as const) : ("interrupted" as const);
           const settlesRun = legacyWaiting || stopRequest !== undefined;
+          // The run ended when its terminal was written, however late this capture commits.
+          const endedAt = currentRun.completedAt ?? capturedAt;
           // Omit delegatedCompletion to preserve cohort writes made after capture loaded the run.
           const { delegatedCompletion: _delegatedCompletion, ...runWithoutDelegatedCompletion } =
             currentRun;
@@ -345,6 +357,42 @@ export const layer: Layer.Layer<
                   completedAt: capturedAt,
                 }),
               },
+              ...(!tooLarge
+                ? []
+                : [
+                    {
+                      id: yield* ids.allocate.event({ threadId: input.threadId, commandId }),
+                      type: "turn-item.updated" as const,
+                      threadId: input.threadId,
+                      runId: run.id,
+                      nodeId: rootNode.id,
+                      driver: providerThread.driver,
+                      providerInstanceId: run.providerInstanceId,
+                      occurredAt: capturedAt,
+                      payload: {
+                        id: ids.derive.runSignalTurnItem({
+                          runId: run.id,
+                          signal: "checkpoint-too-large",
+                        }),
+                        threadId: input.threadId,
+                        runId: run.id,
+                        nodeId: rootNode.id,
+                        providerThreadId: providerThread.id,
+                        providerTurnId: rootNode.providerTurnId,
+                        nativeItemRef: null,
+                        parentItemId: null,
+                        ordinal: run.ordinal * 100 + 98,
+                        status: "completed" as const,
+                        title: "Checkpoint skipped",
+                        startedAt: capturedAt,
+                        completedAt: capturedAt,
+                        updatedAt: capturedAt,
+                        type: "system_notice" as const,
+                        level: "warning" as const,
+                        message: CHECKPOINT_TOO_LARGE_NOTICE,
+                      },
+                    },
+                  ]),
               ...(stopRequest?.type !== "run_interrupt_request"
                 ? []
                 : [
@@ -362,7 +410,7 @@ export const layer: Layer.Layer<
                         rootNode,
                         providerThread,
                         reason: stopRequest.message,
-                        completedAt: capturedAt,
+                        completedAt: endedAt,
                       }),
                     },
                   ]),
@@ -378,7 +426,7 @@ export const layer: Layer.Layer<
                   ? {
                       ...runWithoutDelegatedCompletion,
                       status: settledStatus,
-                      completedAt: capturedAt,
+                      completedAt: endedAt,
                       checkpointId: checkpoint.id,
                     }
                   : { ...runWithoutDelegatedCompletion, checkpointId: checkpoint.id },
@@ -397,7 +445,7 @@ export const layer: Layer.Layer<
                       payload: {
                         ...rootNode,
                         status: settledStatus,
-                        completedAt: capturedAt,
+                        completedAt: endedAt,
                         checkpointScopeId: scope.id,
                       },
                     },

@@ -1,5 +1,6 @@
 import { deviceToolMaintenanceScript } from "./deviceToolMaintenance.ts";
 import { AGENT_DEVICE_VERSION, DEVICE_HUB_VERSION } from "./DeviceToolchain.ts";
+import { rawAsset } from "../rawAsset.ts";
 
 export const quoteRemoteArg = (value: string) => `'${value.replaceAll("'", "'\"'\"'")}'`;
 
@@ -10,13 +11,15 @@ if [ -z "$ANDROID_HOME" ]; then
   elif [ -d "$HOME/Android/Sdk" ]; then export ANDROID_HOME="$HOME/Android/Sdk"; fi
 fi
 if [ -n "$ANDROID_HOME" ]; then export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"; fi
-if [ -z "$JAVA_HOME" ] && ! command -v java >/dev/null 2>&1; then
-  for device_java_home in "$HOME/.local/opt/android-studio/jbr" /opt/android-studio/jbr /Applications/Android\\ Studio.app/Contents/jbr "$HOME/Applications/Android Studio.app/Contents/jbr"; do
+if [ -z "$JAVA_HOME" ] && ! java -version >/dev/null 2>&1; then
+  for device_java_home in "$HOME/.local/opt/android-studio/jbr" /opt/android-studio/jbr /Applications/Android\\ Studio.app/Contents/jbr/Contents/Home "$HOME/Applications/Android Studio.app/Contents/jbr/Contents/Home"; do
     if [ -x "$device_java_home/bin/java" ]; then export JAVA_HOME="$device_java_home"; break; fi
   done
 fi
 if [ -n "$JAVA_HOME" ]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 `;
+
+const sshDeviceSource = rawAsset("device/sshDevice.raw.cjs");
 
 /** Runs on the host and returns host-local paths. */
 export const remoteDeviceScript = (
@@ -30,6 +33,7 @@ const hubVersion = ${JSON.stringify(DEVICE_HUB_VERSION)};
 const agentVersion = ${JSON.stringify(AGENT_DEVICE_VERSION)};
 ` +
   deviceToolMaintenanceScript +
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   String.raw`
 const fs = require('node:fs');
 const path = require('node:path');
@@ -270,3 +274,6 @@ async function install(name, version, entry) {
   } finally { releaseHost(); }
 })().catch(error => { console.error(error.message); process.exitCode = 1; });
 `;
+=======
+  sshDeviceSource;
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c

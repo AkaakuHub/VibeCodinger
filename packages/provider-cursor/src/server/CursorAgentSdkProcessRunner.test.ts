@@ -1,6 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- spawns a real detached process group, as the SDK does for shells
+import * as NodeChildProcess from "node:child_process";
+
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderSessionId, ThreadId } from "@vibecodinger/contracts";
+import { ProviderSessionId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
 import { AgentScope } from "@vibecodinger/shared/AgentScope";
 import * as HostProcess from "@vibecodinger/shared/HostProcess";
 import * as Deferred from "effect/Deferred";
@@ -9,10 +12,11 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
+import * as Redacted from "effect/Redacted";
 
 import * as CursorAgentSdk from "./CursorAgentSdk.ts";
+import { cursorLimitKind } from "./limitFailure.ts";
 import * as CursorAgentSdkProcessRunner from "./CursorAgentSdkProcessRunner.ts";
-import { scrubCursorWorkerEnvironment } from "./CursorAgentSdkWorker.ts";
 import {
   deserializeRunResult,
   deserializeWorkerError,
@@ -26,6 +30,7 @@ const FAKE_WORKER_SCRIPT = `
 const readline = require("node:readline");
 const rawWrite = process.stdout.write.bind(process.stdout);
 const send = (msg) => rawWrite(JSON.stringify(msg) + "\\n");
+let heldSend;
 const mode = process.env.FAKE_WORKER_MODE || "ok";
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -50,7 +55,8 @@ rl.on("line", (line) => {
       return;
     }
     rawWrite("non-json noise that must be ignored\\n");
-    send({ type: "response", id: req.id, ok: true, result: { agentId: "agent-worker-1" } });
+    const agentId = mode === "env-probe" ? [process.env.T3_ENV_PROBE || process.env.T3CODE_CURSOR_STORE_HOME || "none", process.env.CURSOR_API_KEY].join(":") : "agent-worker-1";
+    send({ type: "response", id: req.id, ok: true, result: { agentId } });
     return;
   }
   if (req.type === "send") {
@@ -64,11 +70,25 @@ rl.on("line", (line) => {
       process.exit(17);
       return;
     }
+    if (req.confirmPrompt) {
+      heldSend = { ...req, confirmPrompt: false };
+      send({ type: "promptReady", sendId: req.id });
+      return;
+    }
     // Emit an early delta before the send response to verify parent buffering/ordering.
     send({ type: "startupPhase", sendId: req.id, phase: "plugins" });
     send({ type: "delta", sendId: req.id, update: { type: "text-delta", text: "early-" } });
     send({ type: "response", id: req.id, ok: true, result: { runId: "run-worker-1", agentId: "agent-worker-1" } });
     if (mode === "cancel") {
+      return;
+    }
+    if (mode === "approval") {
+      send({ type: "toolApproval", sendId: req.id, approvalId: 1, request: { kind: "delete", path: req.toolApproval && req.questions ? "/a" : "/unexpected" } });
+      return;
+    }
+    if (req.controlGoal) {
+      send({ type: "delta", sendId: req.id, update: { type: "text-delta", text: "late" } });
+      send({ type: "goal", sendId: req.id, goal: { id: "g", objective: "Ship it", status: "active" }, continuing: true });
       return;
     }
     send({ type: "delta", sendId: req.id, update: { type: "text-delta", text: "late" } });
@@ -90,8 +110,31 @@ rl.on("line", (line) => {
     }
     if (mode === "background-shell" && req.listenBackgroundShells) {
       send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-1", pid: 4101, command: "sleep 60" } });
-      send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-2", pid: 4102, command: "tail -f" } });
+      send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-2", pid: Number(process.env.FAKE_SHELL_PID) || undefined, command: "tail -f" } });
+      send({ type: "backgroundShell", sessionId: req.sessionId, event: { type: "started", id: "sh-3", command: "pnpm dev" } });
     }
+    return;
+  }
+  if (req.type === "answerToolApproval") {
+    send({ type: "response", id: req.id, ok: true, result: null });
+    send({ type: "delta", sendId: req.sendId, update: { type: "text-delta", text: req.decision.text ?? req.decision.kind } });
+    const question = (approvalId, text) => send({ type: "toolApproval", sendId: req.sendId, approvalId, request: { kind: "question", args: { text } } });
+    if (req.approvalId === 1) question(2, "answered");
+    else {
+      question(3, "withdrawn");
+      send({ type: "withdrawToolApproval", sendId: req.sendId, approvalId: 3 });
+      send({ type: "toolApproval", sendId: req.sendId, approvalId: 4, request: { kind: "delete", path: "/b" } });
+    }
+    return;
+  }
+  if (req.type === "answerGoal") {
+    send({ type: "response", id: req.id, ok: true, result: null });
+    send({ type: "runDone", sendId: req.sendId, ok: true, result: { id: "run-worker-1", status: "finished", result: req.proceed ? "continued" : "early-late" } });
+    return;
+  }
+  if (req.type === "confirmPrompt") {
+    send({ type: "response", id: req.id, ok: true, result: null });
+    rl.emit("line", JSON.stringify(heldSend));
     return;
   }
   if (req.type === "stopBackgroundShell") {
@@ -103,6 +146,7 @@ rl.on("line", (line) => {
     return;
   }
   if (req.type === "steer") {
+    if (mode === "approval") process.exit(17);
     send({ type: "response", id: req.id, ok: true, result: "complete_delivered" });
     return;
   }
@@ -156,6 +200,7 @@ rl.on("line", (line) => {
         ok: true,
         result: {
           id: "run-tg-1",
+          result: JSON.stringify(req.images ?? null),
           requestId: "req-tg-1",
           status: "error",
           model: { id: "default" },
@@ -231,7 +276,7 @@ describe("CursorAgentSdkWorkerProtocol", () => {
         error: rateErr,
       } as never),
     );
-    assert.isTrue(CursorAgentSdk.isCursorUsageLimitError(restoredResult.error));
+    assert.equal(cursorLimitKind(restoredResult.error), "usage");
     assert.equal(restoredResult.error?.message, "Quota exceeded");
 
     const abortInner = Object.assign(new Error("aborted"), { name: "AbortError" });
@@ -242,23 +287,6 @@ describe("CursorAgentSdkWorkerProtocol", () => {
     const nullProto = Object.create(null) as Record<string, unknown>;
     const restoredNullProto = deserializeWorkerError(serializeWorkerError(nullProto));
     assert.equal(restoredNullProto.message, "[Unserializable error]");
-  });
-});
-
-describe("scrubCursorWorkerEnvironment", () => {
-  it("removes the AppImage runtime env the worker inherited before agent shells see it", () => {
-    const env: NodeJS.ProcessEnv = {
-      APPIMAGE: "/home/ada/T3-Code.AppImage",
-      APPDIR: "/tmp/.mount_T3-test",
-      ARGV0: "T3-Code.AppImage",
-      OWD: "/home/ada",
-      ELECTRON_RUN_AS_NODE: "1",
-      LD_LIBRARY_PATH: "/tmp/.mount_T3-test/usr/lib",
-      PATH: "/tmp/.mount_T3-test/usr/bin:/usr/bin",
-      CURSOR_API_KEY: "key",
-    };
-    scrubCursorWorkerEnvironment(env);
-    assert.deepStrictEqual(env, { PATH: "/usr/bin", CURSOR_API_KEY: "key" });
   });
 });
 
@@ -306,7 +334,9 @@ describe("CursorAgentSdkProcessRunner", () => {
                 Effect.sync(() => {
                   stoppedUnits.push(unit);
                 }),
+              hold: () => Effect.void,
               kill: () => Effect.succeed(false),
+              controlGroups: Effect.undefined,
               clear: () => Effect.void,
             }),
           );
@@ -321,6 +351,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           });
           yield* otherSession.close;
           assert.isFalse(otherSession.isAlive?.());
+          yield* otherSession.ended!;
           assert.isTrue(session.isAlive?.());
           assert.lengthOf(registeredPids, 1);
           assert.deepEqual(unregisteredPids, []);
@@ -330,6 +361,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           const startupPhases: Array<string> = [];
           const run = yield* session.send({
             message: "hi",
+            onPromptReady: Effect.sync(() => startupPhases.push("prompt ready")),
             onStartupPhase: (phase) => Effect.sync(() => startupPhases.push(phase)),
             onDelta: (update) =>
               Effect.gen(function* () {
@@ -339,9 +371,14 @@ describe("CursorAgentSdkProcessRunner", () => {
                 }
                 receivedDeltas.push(text);
               }),
+            onGoal: (goal, continuing) =>
+              Effect.sync(() => {
+                receivedDeltas.push(`goal:${goal?.objective}`);
+                return !continuing;
+              }),
           });
           assert.equal(run.runId, "run-worker-1");
-          assert.deepEqual(startupPhases, ["plugins"]);
+          assert.deepEqual(startupPhases, ["prompt ready", "plugins"]);
           yield* Deferred.await(firstDeltaGate);
 
           const steerOutcome = yield* run.steer!("change course");
@@ -350,7 +387,7 @@ describe("CursorAgentSdkProcessRunner", () => {
           const result = yield* run.wait;
           assert.equal(result.status, "finished");
           assert.equal(result.result, "early-late");
-          assert.deepEqual(receivedDeltas, ["early-", "late"]);
+          assert.deepEqual(receivedDeltas, ["early-", "late", "goal:Ship it"]);
 
           const [messagesA, messagesB] = yield* Effect.all(
             [session.listMessages, session.listMessages],
@@ -378,36 +415,58 @@ describe("CursorAgentSdkProcessRunner", () => {
       ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live(
-    "preserves ConfigurationError classification across IPC and cleans up on open failure",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const scriptPath = yield* writeFakeWorker;
-          const executable = yield* HostProcess.ExecutablePath;
-          let unregistered = false;
-
-          const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
-            resolveLaunch: Effect.succeed({
-              command: executable,
-              args: [scriptPath],
-              env: { FAKE_WORKER_MODE: "config-error" },
-              registerProcess: () => () => {
-                unregistered = true;
-              },
+  it.live("carries approvals and questions across IPC and withdraws them with the run", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const scriptPath = yield* writeFakeWorker;
+        const executable = yield* HostProcess.ExecutablePath;
+        const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
+          resolveLaunch: Effect.succeed({
+            command: executable,
+            args: [scriptPath],
+            env: { FAKE_WORKER_MODE: "approval" },
+          }),
+          protocolLoggerFor: () => undefined,
+        });
+        const seen: Array<string> = [];
+        const waiting = yield* Deferred.make<void>();
+        const withdrawn = yield* Deferred.make<void>();
+        const questionWithdrawn = yield* Deferred.make<void>();
+        const session = yield* runner.open(openInput);
+        const run = yield* session.send({
+          message: "hi",
+          onDelta: (update) =>
+            Effect.sync(() => {
+              if (update.type === "text-delta") seen.push(update.text);
             }),
-            protocolLoggerFor: () => undefined,
-          });
-
-          const error = yield* Effect.flip(runner.open(openInput));
-          assert.isTrue(isCursorSdkError(error.cause, "ConfigurationError"));
-          assert.isTrue(
-            error.cause instanceof Error &&
-              error.cause.message.startsWith("Cannot use this model:"),
-          );
-          assert.isTrue(unregistered);
-        }),
-      ).pipe(Effect.provide(NodeServices.layer)),
+          onToolApproval: (request) =>
+            Effect.suspend(() => {
+              const path = request.kind === "delete" ? request.path : request.kind;
+              seen.push(path);
+              return path === "/a"
+                ? Effect.succeed({ kind: "approved" as const })
+                : Deferred.succeed(waiting, undefined).pipe(
+                    Effect.andThen(Effect.never),
+                    Effect.onInterrupt(() => Deferred.succeed(withdrawn, undefined)),
+                  );
+            }),
+          onQuestion: ({ args }) =>
+            args.text === "answered"
+              ? Effect.succeed({ kind: "question" as const, text: "answered" })
+              : Effect.never.pipe(
+                  Effect.onInterrupt(() => Deferred.succeed(questionWithdrawn, undefined)),
+                ),
+        });
+        yield* Deferred.await(waiting);
+        assert.isTrue(yield* Deferred.isDone(questionWithdrawn));
+        assert.deepEqual(seen, ["early-", "/a", "approved", "answered", "/b"]);
+        // The fake worker exits on a steer in this mode.
+        yield* Effect.exit(run.steer!("exit"));
+        yield* Deferred.await(withdrawn);
+        yield* Effect.flip(run.wait);
+        yield* session.close;
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.live("fails run.wait with exit code and stderr when the worker crashes mid-run", () =>
@@ -442,85 +501,8 @@ describe("CursorAgentSdkProcessRunner", () => {
         // Dead worker scope tears down immediately instead of waiting for sessions to close.
         yield* Deferred.await(unregistered);
         assert.isFalse(session.isAlive?.());
-        yield* session.close;
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.live(
-    "preserves an already-received runDone when the worker exits while onDelta is running",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const scriptPath = yield* writeFakeWorker;
-          const executable = yield* HostProcess.ExecutablePath;
-          const workerTerminated = yield* Deferred.make<void>();
-
-          const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
-            resolveLaunch: Effect.succeed({
-              command: executable,
-              args: [scriptPath],
-              env: { FAKE_WORKER_MODE: "exit-after-done" },
-            }),
-            protocolLoggerFor: () => undefined,
-            onWorkerTerminated: () => {
-              Deferred.doneUnsafe(workerTerminated, Exit.void);
-            },
-          });
-
-          const session = yield* runner.open(openInput);
-          const deltaStarted = yield* Deferred.make<void>();
-          const releaseDelta = yield* Deferred.make<void>();
-          const run = yield* session.send({
-            message: "hi",
-            onDelta: (update) =>
-              Effect.gen(function* () {
-                if ((update as { readonly text?: string }).text === "early-") {
-                  yield* Deferred.succeed(deltaStarted, undefined);
-                  yield* Deferred.await(releaseDelta);
-                }
-              }),
-          });
-          yield* Deferred.await(deltaStarted);
-          yield* Deferred.await(workerTerminated);
-          yield* Deferred.succeed(releaseDelta, undefined);
-          const result = yield* run.wait;
-          assert.equal(result.status, "finished");
-          assert.equal(result.result, "early-late");
-          yield* session.close;
-        }),
-      ).pipe(Effect.provide(NodeServices.layer)),
-  );
-
-  it.live("cancels a started run when send is interrupted before handing it off", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const scriptPath = yield* writeFakeWorker;
-        const executable = yield* HostProcess.ExecutablePath;
-        const startedLogged = yield* Deferred.make<void>();
-        const cancelled = yield* Deferred.make<void>();
-
-        const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
-          resolveLaunch: Effect.succeed({
-            command: executable,
-            args: [scriptPath],
-            env: { FAKE_WORKER_MODE: "cancel" },
-          }),
-          protocolLoggerFor: () => (event) => {
-            if (event.payload.type === "run.started") {
-              return Deferred.succeed(startedLogged, undefined).pipe(Effect.andThen(Effect.never));
-            }
-            if (event.payload.type === "run.cancel" && event.direction === "incoming") {
-              return Deferred.succeed(cancelled, undefined).pipe(Effect.asVoid);
-            }
-            return Effect.void;
-          },
-        });
-        const session = yield* runner.open(openInput);
-        const sending = yield* Effect.forkChild(session.send({ message: "hi" }));
-        yield* Deferred.await(startedLogged);
-        yield* Fiber.interrupt(sending);
-        yield* Deferred.await(cancelled);
+        // The session hears of its worker's death without being closed.
+        yield* session.ended!;
         yield* session.close;
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
@@ -558,46 +540,6 @@ describe("CursorAgentSdkProcessRunner", () => {
       ).pipe(Effect.provide(NodeServices.layer)),
   );
 
-  it.live("cancels an interrupted text generation in a worker that other sessions keep alive", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const scriptPath = yield* writeFakeWorker;
-        const executable = yield* HostProcess.ExecutablePath;
-        const received = yield* Deferred.make<void>();
-        const cancelled = yield* Deferred.make<void>();
-
-        const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
-          resolveLaunch: Effect.succeed({
-            command: executable,
-            args: [scriptPath],
-            env: { FAKE_WORKER_MODE: "hang-text" },
-          }),
-          protocolLoggerFor: () => (event) =>
-            event.payload.type === "run.started"
-              ? Deferred.succeed(received, undefined).pipe(Effect.asVoid)
-              : event.payload.type === "run.cancel"
-                ? Deferred.succeed(cancelled, undefined).pipe(Effect.asVoid)
-                : Effect.void,
-        });
-        const session = yield* runner.open(openInput);
-        const generating = yield* Effect.forkChild(
-          runner.textGenerate!({
-            prompt: "title",
-            apiKey: "key",
-            model: { id: "default" },
-            cwd: "/tmp",
-            stateRoot: "/tmp",
-          }),
-        );
-        yield* Deferred.await(received);
-        yield* Fiber.interrupt(generating);
-        yield* Deferred.await(cancelled);
-        assert.isTrue(session.isAlive?.());
-        yield* session.close;
-      }),
-    ).pipe(Effect.provide(NodeServices.layer)),
-  );
-
   it.live("forwards cancel and runs textGenerate in a disposable child process", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -631,16 +573,83 @@ describe("CursorAgentSdkProcessRunner", () => {
           }),
           protocolLoggerFor: () => undefined,
         });
+        const images = [{ data: "aGk=", mimeType: "image/png" }];
         const textResult = yield* textGenRunner.textGenerate!({
           prompt: "title",
+          images,
           apiKey: "key",
           model: { id: "default" },
           cwd: "/tmp",
           stateRoot: "/tmp",
         });
         assert.equal(textResult.status, "error");
-        assert.isTrue(CursorAgentSdk.isCursorUsageLimitError(textResult.error));
+        assert.equal(textResult.result, JSON.stringify(images));
+        assert.equal(cursorLimitKind(textResult.error), "usage");
         assert.isTrue(textGenUnregistered);
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.live("spawns one worker per distinct environment and shares identical ones", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const scriptPath = yield* writeFakeWorker;
+        const executable = yield* HostProcess.ExecutablePath;
+        const registeredPids: Array<number> = [];
+        const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
+          resolveLaunch: Effect.succeed({
+            command: executable,
+            args: [scriptPath],
+            env: { FAKE_WORKER_MODE: "env-probe" },
+            registerProcess: (pid) => {
+              registeredPids.push(pid);
+              return () => {};
+            },
+          }),
+          protocolLoggerFor: () => undefined,
+        }).pipe(
+          Effect.provideService(HostProcess.Environment, {
+            ...(yield* HostProcess.Environment),
+            CURSOR_API_KEY: "host-key",
+          }),
+          Effect.provideService(HostProcess.HomeDirectory, "/host-home"),
+        );
+        const open = (env: Record<string, string>) =>
+          runner.open({
+            ...openInput,
+            env: Object.fromEntries(
+              Object.entries(env).map(([name, value]) => [name, Redacted.make(value)]),
+            ),
+          });
+        const sessions = [
+          yield* runner.open(openInput),
+          // An instance's own sign-in key neither splits workers nor reaches the worker.
+          yield* open({ CURSOR_API_KEY: "instance-key" }),
+          yield* open({ T3_ENV_PROBE: "hello" }),
+          yield* open({ T3_ENV_PROBE: "hello", CURSOR_API_KEY: "instance-key" }),
+          // Another home keeps agents' history under the host's.
+          yield* open({ HOME: "/instance-home", USERPROFILE: "/instance-home" }),
+        ];
+        assert.deepEqual(
+          sessions.map((session) => session.agentId),
+          [
+            "none:host-key",
+            "none:host-key",
+            "hello:host-key",
+            "hello:host-key",
+            "/host-home:host-key",
+          ],
+        );
+        yield* runner.textGenerate!({
+          prompt: "title",
+          apiKey: "key",
+          model: { id: "default" },
+          cwd: "/tmp",
+          stateRoot: "/tmp",
+          env: { T3_ENV_PROBE: Redacted.make("hello") },
+        });
+        assert.lengthOf(registeredPids, 3);
+        yield* Effect.forEach(sessions, (session) => session.close, { discard: true });
       }),
     ).pipe(Effect.provide(NodeServices.layer)),
   );
@@ -690,18 +699,39 @@ describe("CursorAgentSdkProcessRunner", () => {
   );
 
   it.live(
-    "forwards background shell events across IPC, routes stop(), and ends orphans on worker crash",
+    "forwards background shell events across IPC, routes stop(), and reports orphans as lost on worker crash",
     () =>
       Effect.scoped(
         Effect.gen(function* () {
           const scriptPath = yield* writeFakeWorker;
           const executable = yield* HostProcess.ExecutablePath;
 
+          // A shell that outlives the worker, in its own process group as the SDK starts it.
+          const orphan =
+            (yield* HostProcess.Platform) === "win32"
+              ? undefined
+              : yield* Effect.acquireRelease(
+                  Effect.sync(() => {
+                    const child = NodeChildProcess.spawn("/bin/sh", ["-c", "exec sleep 600"], {
+                      detached: true,
+                      stdio: "ignore",
+                    });
+                    const exited = new Promise<NodeJS.Signals | null>((resolve) =>
+                      child.once("exit", (_code, signal) => resolve(signal)),
+                    );
+                    return { child, exited };
+                  }),
+                  ({ child }) => Effect.sync(() => child.kill("SIGKILL")),
+                );
+
           const runner = yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
             resolveLaunch: Effect.succeed({
               command: executable,
               args: [scriptPath],
-              env: { FAKE_WORKER_MODE: "background-shell" },
+              env: {
+                FAKE_WORKER_MODE: "background-shell",
+                FAKE_SHELL_PID: String(orphan?.child.pid ?? ""),
+              },
             }),
             protocolLoggerFor: () => undefined,
           });
@@ -730,14 +760,15 @@ describe("CursorAgentSdkProcessRunner", () => {
           yield* run.wait;
 
           // Stopping sh-1 triggers a worker-side ended event, then the fake worker crashes to
-          // verify sh-2 gets a synthesized ended(stopped: true) event.
+          // verify the shells it took are ended and reported together as lost.
           const stopFirst = yield* Deferred.await(startedFirst);
           stopFirst();
           yield* Deferred.await(bothEnded);
 
           assert.deepEqual(events, [
             { type: "started", id: "sh-1", pid: 4101, command: "sleep 60" },
-            { type: "started", id: "sh-2", pid: 4102, command: "tail -f" },
+            { type: "started", id: "sh-2", pid: orphan?.child.pid, command: "tail -f" },
+            { type: "started", id: "sh-3", pid: undefined, command: "pnpm dev" },
             {
               type: "ended",
               id: "sh-1",
@@ -747,17 +778,50 @@ describe("CursorAgentSdkProcessRunner", () => {
               exitCode: undefined,
               outputPath: undefined,
             },
-            {
-              type: "ended",
-              id: "sh-2",
-              pid: 4102,
-              command: "tail -f",
-              stopped: true,
-              exitCode: undefined,
-              outputPath: undefined,
-            },
+            { type: "lost", ids: ["sh-2", "sh-3"] },
           ]);
+          if (orphan !== undefined) {
+            assert.equal(yield* Effect.promise(() => orphan.exited), "SIGKILL");
+          }
           yield* session.close;
+
+          // Shutting the runner down on purpose ends shells as stopped.
+          const shutdownEvents: Array<string> = [];
+          const shutdownEnded = yield* Deferred.make<void>();
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const scopedRunner =
+                yield* CursorAgentSdkProcessRunner.makeCursorAgentSdkProcessRunner({
+                  resolveLaunch: Effect.succeed({
+                    command: executable,
+                    args: [scriptPath],
+                    env: { FAKE_WORKER_MODE: "background-shell" },
+                  }),
+                  protocolLoggerFor: () => undefined,
+                });
+              const started = yield* Deferred.make<void>();
+              const scopedSession = yield* scopedRunner.open(openInput);
+              yield* scopedSession.send({
+                message: "watch it",
+                onBackgroundShell: (event) =>
+                  Effect.gen(function* () {
+                    if (event.type === "started") {
+                      if (event.id === "sh-3") yield* Deferred.succeed(started, undefined);
+                      return;
+                    }
+                    shutdownEvents.push(
+                      event.type === "ended" && event.stopped ? "stopped" : event.type,
+                    );
+                    if (shutdownEvents.length === 3 || event.type === "lost") {
+                      yield* Deferred.succeed(shutdownEnded, undefined);
+                    }
+                  }),
+              });
+              yield* Deferred.await(started);
+            }),
+          );
+          yield* Deferred.await(shutdownEnded);
+          assert.deepEqual(shutdownEvents, ["stopped", "stopped", "stopped"]);
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
   );

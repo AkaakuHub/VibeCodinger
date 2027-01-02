@@ -1,219 +1,22 @@
 import { page, userEvent } from "vite-plus/test/browser";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
 
-import { render } from "../../../test/render";
-import { Sidebar, SidebarProvider, SidebarRail, SidebarTrigger, useSidebar } from "./sidebar";
+import { act, render } from "../../../test/render";
+import { SharedTooltipProvider, SharedTooltipTrigger } from "./shared-tooltip";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from "./sidebar";
 
-function CollapseFromInside() {
-  const { setOpen } = useSidebar();
-  return (
-    <button type="button" onClick={() => setOpen(false)}>
-      Collapse
-    </button>
-  );
+function SidebarLayoutProbe() {
+  return <p>{useSidebar().isMobile ? "Narrow layout" : "Wide layout"}</p>;
 }
-
-function Harness(props: { readonly onResize?: (width: number) => void }) {
-  return (
-    <SidebarProvider defaultOpen>
-      <Sidebar
-        collapsible="offcanvas"
-        resizable={{
-          collapseOnResize: true,
-          minWidth: 200,
-          maxWidth: 600,
-          ...(props.onResize ? { onResize: props.onResize } : {}),
-        }}
-      >
-        <CollapseFromInside />
-        <SidebarRail />
-      </Sidebar>
-      <SidebarTrigger />
-    </SidebarProvider>
-  );
-}
-
-describe("Sidebar", () => {
-  it("hands focus to the outside trigger when it collapses around the focused control", async () => {
-    await page.viewport(1280, 800);
-    await using screen = await render(<Harness />, { router: false /* no routes involved */ });
-
-    await userEvent.click(screen.getByRole("button", { name: "Collapse" }));
-
-    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
-    await vi.waitFor(() => expect(sidebar.inert).toBe(true));
-    const trigger = screen.container.querySelector('[data-slot="sidebar-trigger"]');
-    await vi.waitFor(() => expect(document.activeElement).toBe(trigger));
-  });
-
-  it("abandons a rail drag when the sidebar collapses mid-drag", async () => {
-    await page.viewport(1280, 800);
-    const onResize = vi.fn();
-    await using screen = await render(<Harness onResize={onResize} />, {
-      router: false /* no routes involved */,
-    });
-    const rail = screen.container.querySelector<HTMLElement>('[data-sidebar="rail"]')!;
-    const { left, top } = rail.getBoundingClientRect();
-    const pointer = { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientY: top + 10 };
-    const dragTo = (clientX: number) => {
-      rail.dispatchEvent(new PointerEvent("pointerdown", { ...pointer, clientX: left }));
-      rail.dispatchEvent(new PointerEvent("pointermove", { ...pointer, clientX }));
-    };
-    // A completed drag commits, so the abandoned one below is a real drag too.
-    dragTo(left + 40);
-    rail.dispatchEvent(new PointerEvent("pointerup", { ...pointer, clientX: left + 40 }));
-    expect(onResize).toHaveBeenCalledTimes(1);
-
-    dragTo(left + 80);
-    await userEvent.click(
-      screen.container.querySelector<HTMLElement>('[data-slot="sidebar-trigger"]')!,
-    );
-    rail.dispatchEvent(new PointerEvent("pointerup", { ...pointer, clientX: left + 80 }));
-
-    expect(onResize).toHaveBeenCalledTimes(1);
-  });
-  it("commits drag hiding and edge restoration only on release, with reversal before release", async () => {
-    await page.viewport(1280, 800);
-    const onResize = vi.fn();
-    await using screen = await render(<Harness onResize={onResize} />, {
-      router: false /* no routes involved */,
-    });
-    const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
-    const wrapper = sidebar.closest<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
-    wrapper.dataset.panelAnimations = "true";
-    wrapper.style.setProperty("--panel-animation-duration", "1s");
-    const container = sidebar.querySelector<HTMLElement>('[data-slot="sidebar-container"]')!;
-    const rail = sidebar.querySelector<HTMLElement>('[data-sidebar="rail"]')!;
-    const pointer = {
-      bubbles: true,
-      cancelable: true,
-      pointerId: 1,
-      button: 0,
-      pointerType: "mouse",
-    };
-    const dispatch = (target: HTMLElement, type: string, clientX: number) =>
-      target.dispatchEvent(new PointerEvent(type, { ...pointer, clientX }));
-    dispatch(rail, "pointerdown", 255);
-    dispatch(rail, "pointermove", 50);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().width,
-      ).toBe(200),
-    );
-    expect(
-      sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().left,
-    ).toBe(0);
-    dispatch(rail, "pointermove", 48);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().right,
-      ).toBe(0),
-    );
-    expect(sidebar.dataset.state).toBe("expanded");
-    expect(onResize).not.toHaveBeenCalled();
-    dispatch(rail, "pointermove", 280);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().left,
-      ).toBe(0),
-    );
-    dispatch(rail, "pointerup", 280);
-    expect(onResize).toHaveBeenLastCalledWith(281);
-    expect(sidebar.dataset.state).toBe("expanded");
-    dispatch(rail, "pointerdown", 280);
-    dispatch(rail, "pointermove", 0);
-    await vi.waitFor(() => expect(container.getBoundingClientRect().right).toBe(0));
-    dispatch(rail, "pointerup", 0);
-    await vi.waitFor(() => expect(sidebar.dataset.state).toBe("collapsed"));
-    expect(container.getBoundingClientRect().right).toBe(0);
-    expect(onResize).toHaveBeenLastCalledWith(200);
-    expect(sidebar.inert).toBe(true);
-    const handle = screen.container.querySelector<HTMLElement>(
-      '[data-slot="sidebar-restore-handle"]',
-    )!;
-    const edge = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-restore-edge"]')!;
-    await userEvent.hover(edge);
-    const bounds = edge.getBoundingClientRect();
-    const startX = bounds.right - 1;
-    const endX = startX + 258;
-    const y = bounds.top + bounds.height / 2;
-    expect(handle.contains(document.elementFromPoint(startX, y))).toBe(true);
-    expect(edge.contains(document.elementFromPoint(2, y))).toBe(false);
-    dispatch(handle, "pointerdown", startX);
-    dispatch(handle, "pointermove", endX);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-gap"]')!.getBoundingClientRect().width,
-      ).toBe(258),
-    );
-    expect(sidebar.dataset.state).toBe("collapsed");
-    expect(
-      sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().left,
-    ).toBe(0);
-    dispatch(handle, "pointermove", startX);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().right,
-      ).toBe(0),
-    );
-    expect(sidebar.querySelector('[data-slot="sidebar-gap"]')!.getBoundingClientRect().width).toBe(
-      0,
-    );
-    dispatch(handle, "pointerup", startX);
-    expect(sidebar.dataset.state).toBe("collapsed");
-    expect(onResize).toHaveBeenCalledTimes(2);
-    dispatch(handle, "pointerdown", startX);
-    dispatch(handle, "pointermove", endX);
-    await vi.waitFor(() =>
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().left,
-      ).toBe(0),
-    );
-    dispatch(handle, "pointerup", endX);
-    await vi.waitFor(() => expect(sidebar.dataset.state).toBe("expanded"));
-    expect(container.getBoundingClientRect().left).toBe(0);
-    expect(onResize).toHaveBeenLastCalledWith(258);
-    expect(sidebar.inert).toBe(false);
-  });
-
-  it.each(["pointercancel", "lostpointercapture", "blur"])(
-    "abandons hide intent on %s",
-    async (eventType) => {
-      await page.viewport(1280, 800);
-      const onResize = vi.fn();
-      await using screen = await render(<Harness onResize={onResize} />, {
-        router: false /* no routes involved */,
-      });
-      const rail = screen.container.querySelector<HTMLElement>('[data-sidebar="rail"]')!;
-      const sidebar = screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!;
-      const pointer = {
-        bubbles: true,
-        cancelable: true,
-        pointerId: 1,
-        button: 0,
-        pointerType: "mouse",
-        clientX: 255,
-      };
-      rail.dispatchEvent(new PointerEvent("pointerdown", pointer));
-      rail.dispatchEvent(new PointerEvent("pointermove", { ...pointer, clientX: 0 }));
-      await vi.waitFor(() =>
-        expect(
-          sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().right,
-        ).toBe(0),
-      );
-      if (eventType === "blur") window.dispatchEvent(new Event("blur"));
-      else rail.dispatchEvent(new PointerEvent(eventType, { ...pointer, clientX: 0 }));
-      rail.dispatchEvent(new PointerEvent("pointerup", { ...pointer, clientX: 0 }));
-      expect(sidebar.dataset.state).toBe("expanded");
-      expect(onResize).not.toHaveBeenCalled();
-      expect(
-        sidebar.querySelector('[data-slot="sidebar-container"]')!.getBoundingClientRect().left,
-      ).toBe(0);
-    },
-  );
-});
 
 it("restores collapsed and expanded desktop state after remounting", async () => {
   await page.viewport(1280, 800);
@@ -244,80 +47,117 @@ it("restores collapsed and expanded desktop state after remounting", async () =>
   localStorage.removeItem(storageKey);
 });
 
-it("keeps the mobile sheet closed and leaves the saved desktop state alone", async () => {
-  await page.viewport(390, 844);
-  const storageKey = "sidebar_mobile_persistence_test";
-  localStorage.setItem(storageKey, "false");
-  {
-    await using screen = await render(
-      <SidebarProvider storageKey={storageKey}>
-        <SidebarTrigger />
-      </SidebarProvider>,
-      { router: false /* no routes involved */ },
-    );
-    const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
-    await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
-    await userEvent.click(trigger);
-    await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
-    expect(localStorage.getItem(storageKey)).toBe("false");
-  }
-  await using screen = await render(
-    <SidebarProvider storageKey={storageKey}>
-      <SidebarTrigger />
-    </SidebarProvider>,
-    { router: false /* no routes involved */ },
-  );
-  await expect
-    .element(screen.getByRole("button", { name: "Toggle Sidebar" }))
-    .toHaveAttribute("aria-pressed", "false");
-  localStorage.removeItem(storageKey);
-});
-
-function MobileSheetMountedProbe() {
-  const { mobileSheetMounted } = useSidebar();
-  return <output aria-label="Sheet mounted">{String(mobileSheetMounted)}</output>;
-}
-
-it("keeps closed mobile sheet contents mounted and reports the sheet only while it shows", async () => {
-  await page.viewport(390, 844);
+it("does not reopen the narrow sidebar after the window was widened", async () => {
+  await page.viewport(504, 892);
   await using screen = await render(
     <SidebarProvider>
-      <Sidebar>
-        <span>Sheet contents</span>
-      </Sidebar>
       <SidebarTrigger />
-      <MobileSheetMountedProbe />
+      <SidebarLayoutProbe />
     </SidebarProvider>,
     { router: false /* no routes involved */ },
   );
-  const sheetMounted = screen.getByLabelText("Sheet mounted");
-  // Window shortcuts registered by sidebar children only work while they stay mounted.
-  expect(document.querySelector('[data-mobile="true"]')?.textContent).toContain("Sheet contents");
-  await expect.element(sheetMounted).toHaveTextContent("false");
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
+  await userEvent.click(trigger);
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "true");
 
-  await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-  await expect.element(sheetMounted).toHaveTextContent("true");
-
-  await userEvent.keyboard("{Escape}");
-  await expect.element(sheetMounted).toHaveTextContent("false");
-  expect(document.querySelector('[data-mobile="true"]')?.textContent).toContain("Sheet contents");
+  await page.viewport(1440, 900);
+  await expect.element(screen.getByText("Wide layout")).toBeVisible();
+  await page.viewport(504, 892);
+  await expect.element(screen.getByText("Narrow layout")).toBeVisible();
+  await expect.element(trigger).toHaveAttribute("aria-pressed", "false");
 });
 
-it("opens the mobile sheet without a transition while panel animations are off", async () => {
-  await page.viewport(390, 844);
-  await using screen = await render(
-    <div data-panel-animations="false">
-      <SidebarProvider>
-        <Sidebar>
-          <span>Sheet contents</span>
-        </Sidebar>
-        <SidebarTrigger />
-      </SidebarProvider>
-    </div>,
+async function renderResizableSidebar() {
+  await page.viewport(1280, 800);
+  const onResize = vi.fn();
+  const onReset = vi.fn();
+  const screen = await render(
+    <SidebarProvider data-panel-animations="false">
+      <Sidebar resizable={{ collapseOnResize: true, minWidth: 208, maxWidth: 520, onResize }}>
+        <SidebarRail onDoubleClick={onReset} />
+      </Sidebar>
+    </SidebarProvider>,
     { router: false /* no routes involved */ },
   );
-  await userEvent.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
-  const popup = document.querySelector<HTMLElement>('[data-mobile="true"][data-sidebar="sidebar"]');
-  expect(popup).not.toBeNull();
-  expect(getComputedStyle(popup!).transitionDuration).toBe("0s");
+  const rail = screen.container.querySelector<HTMLElement>('[data-slot="sidebar-rail"]')!;
+  // Synthetic pointer events have no browser pointer to capture.
+  rail.setPointerCapture = () => {};
+  const pointer = (type: string, clientX: number) =>
+    act(() => rail.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientX })));
+  return {
+    onResize,
+    onReset,
+    rail,
+    pointer,
+    sidebar: screen.container.querySelector<HTMLElement>('[data-slot="sidebar"]')!,
+    [Symbol.asyncDispose]: () => screen[Symbol.asyncDispose](),
+  };
+}
+
+it("keeps the dragged width when a resize is interrupted, unless it was about to collapse", async () => {
+  await using h = await renderResizableSidebar();
+  const interruptions = [
+    () => act(() => window.dispatchEvent(new Event("blur"))),
+    () => h.pointer("pointercancel", 0),
+  ];
+  for (const interrupt of interruptions) {
+    h.onResize.mockClear();
+    const start = h.sidebar.querySelector('[data-slot="sidebar-container"]')!.clientWidth;
+    await h.pointer("pointerdown", 300);
+    await h.pointer("pointermove", 340);
+    await interrupt();
+    expect(h.onResize).toHaveBeenCalledOnce();
+    expect(h.onResize.mock.lastCall![0]).toBeCloseTo(start + 40, -1);
+
+    h.onResize.mockClear();
+    await h.pointer("pointerdown", 300);
+    await h.pointer("pointermove", 0);
+    await interrupt();
+    expect(h.onResize).not.toHaveBeenCalled();
+    expect(h.sidebar.dataset.state).toBe("expanded");
+  }
+});
+
+it("resets the width on a double-click, but not on one that ended a drag", async () => {
+  await using h = await renderResizableSidebar();
+  const doubleClick = () =>
+    act(() => h.rail.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })));
+
+  await h.pointer("pointerdown", 300);
+  await h.pointer("pointermove", 340);
+  await h.pointer("pointerup", 340);
+  await doubleClick();
+  expect(h.onReset).not.toHaveBeenCalled();
+
+  h.onResize.mockClear();
+  await h.pointer("pointerdown", 340);
+  await h.pointer("pointerup", 340);
+  await doubleClick();
+  expect(h.onReset).toHaveBeenCalledOnce();
+  expect(h.onResize).not.toHaveBeenCalled();
+});
+
+it("closes a sidebar row's tooltip as soon as the sidebar scrolls", async () => {
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <div className="flex h-48 w-64 flex-col">
+        <SidebarContent>
+          <SharedTooltipTrigger label="Thread details" render={<button type="button" />}>
+            Thread
+          </SharedTooltipTrigger>
+          <div className="h-96 shrink-0" />
+        </SidebarContent>
+      </div>
+    </SharedTooltipProvider>,
+  );
+  const row = screen.getByRole("button", { name: "Thread" });
+  await userEvent.hover(row);
+  await expect.element(page.getByText("Thread details")).toBeVisible();
+
+  // One pixel keeps the pointer over the row, so only the scroll can close it.
+  const viewport = row.element().closest('[data-slot="scroll-area-viewport"]')!;
+  viewport.scrollTop = 1;
+  await vi.waitFor(() => expect(viewport.scrollTop).toBe(1));
+  await expect.element(page.getByText("Thread details")).not.toBeInTheDocument();
 });

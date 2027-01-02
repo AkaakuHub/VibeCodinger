@@ -12,15 +12,24 @@ import * as DpopSigner from "../features/cloud/dpopSigner";
 import * as NativeWebSocket from "../native/nativeWebSocket";
 import * as Persistence from "../persistence/layer";
 import { disposeOnFoundationReplace, type FoundationHotModule } from "./foundation-fast-refresh";
-import { whenProtectedDataAvailable } from "./protectedData";
+import { liveFetch } from "./liveFetch";
+import { isProtectedDataAvailableSync, whenProtectedDataAvailable } from "./protectedData";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 const layerHttpClient = layerRemoteHttpClient(fetch);
 const layerSecureRandom = Layer.succeed(
   SecureRandom.SecureRandom,
   SecureRandom.make((size) => getRandomValues(new Uint8Array(size))),
 );
+=======
+function configuredRelayUrl(): string {
+  return resolveCloudPublicConfig().relay.url ?? "http://relay.invalid";
+}
+
+const layerHttpClient = layerRemoteHttpClient(liveFetch);
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
 type RuntimeLayerSource =
   | typeof ManagedRelay.layer
@@ -42,7 +51,13 @@ const layerRuntime = Layer.mergeAll(
   Layer.provideMerge(layerSecureRandom),
   // These layers read the keychain and the database while they build, and a
   // failed build is kept for the life of the process.
-  Layer.provide(Layer.effectDiscard(Effect.promise(whenProtectedDataAvailable))),
+  Layer.provide(
+    Layer.effectDiscard(
+      Effect.suspend(() =>
+        isProtectedDataAvailableSync() ? Effect.void : Effect.promise(whenProtectedDataAvailable),
+      ),
+    ),
+  ),
 );
 
 export const runtime: ManagedRuntime.ManagedRuntime<

@@ -2,6 +2,7 @@ import {
   createMcpApprovalCodeCommand,
   createPeerPairingCodeCommand,
 } from "@vibecodinger/client-runtime/state/peerPairingCode";
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import {
   runAtomCommand,
   squashAtomCommandFailure,
@@ -11,6 +12,11 @@ import type {
   AuthPairingCredentialResult,
   EnvironmentId,
 } from "@vibecodinger/contracts";
+=======
+import { runAtomCommand, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import type { AuthMcpClientAccess, AuthPairingCredentialResult } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 import * as Result from "effect/Result";
 
 import { connectionAtomRuntime } from "../connection/runtime";

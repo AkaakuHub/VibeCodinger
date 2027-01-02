@@ -1,8 +1,18 @@
-import type { OrchestrationV2TurnItem } from "@vibecodinger/contracts";
+import type { OrchestrationV2TurnItem } from "@vibecodinger/contracts/orchestrationV2";
+import { splitsSurrogatePair } from "@vibecodinger/shared/assistantCitations";
 import { parseGrepOutput } from "@vibecodinger/shared/grepOutput";
 import { HTML_RENDER_TOOL_NAME } from "@vibecodinger/shared/htmlRender";
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import { resolveVibeCodingerMcpToolId } from "@vibecodinger/shared/vibeCodingerMcpToolPresentation";
 import { formatReadToolLabel, formatSearchToolLabel } from "@vibecodinger/shared/toolActivity";
+=======
+import { resolveT3McpToolId } from "@vibecodinger/shared/t3McpToolPresentation";
+import {
+  commandDescription,
+  formatReadToolLabel,
+  formatSearchToolLabel,
+} from "@vibecodinger/shared/toolActivity";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 import {
   MAX_TOOL_OUTPUT_IMAGES,
   readToolOutputImage,
@@ -32,6 +42,14 @@ export function openCodeToolOutput(
 // Search results stay on the timeline wire, so keep their text a preview.
 const SEARCH_PREVIEW_MAX_CHARS = 8_000;
 
+const searchPreview = (output: string) =>
+  output.slice(
+    0,
+    splitsSurrogatePair(output, SEARCH_PREVIEW_MAX_CHARS)
+      ? SEARCH_PREVIEW_MAX_CHARS - 1
+      : SEARCH_PREVIEW_MAX_CHARS,
+  );
+
 type ToolItemBase = Omit<
   Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
   "type" | "toolName" | "input" | "output"
@@ -40,8 +58,15 @@ type ToolItemBase = Omit<
 function openCodeToolProjectionKind(
   toolName: string,
 ): "command_execution" | "file_change" | "file_search" | "web_search" | "dynamic_tool" {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   if (toolName.startsWith("mcp__") || resolveVibeCodingerMcpToolId(toolName) !== null)
     return "dynamic_tool";
+=======
+  if (toolName.startsWith("mcp__") || resolveT3McpToolId(toolName) !== null) return "dynamic_tool";
+  // OpenCode 2 registers the user's MCP servers as `t3u-<digest>-<server>`, so their tool names
+  // say nothing about what the tool does.
+  if (toolName.startsWith("t3u-")) return "dynamic_tool";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   const normalized = toolName.toLowerCase();
   if (normalized === "todowrite") {
     return "dynamic_tool";
@@ -86,6 +111,79 @@ function recordText(input: Record<string, unknown>, ...keys: ReadonlyArray<strin
   return undefined;
 }
 
+// OpenCode 1's apply_patch and OpenCode 2's patch take only patch text, not paths.
+function patchChanges(metadata: unknown) {
+  const files = (metadata as { readonly files?: unknown } | null | undefined)?.files;
+  return (Array.isArray(files) ? files : []).flatMap((file: unknown) => {
+    const operation = recordString(file, "type", "status")?.trim();
+    const path = recordString(file, "filePath", "file")?.trim();
+    if (operation === undefined || path === undefined) return [];
+    const movePath = recordString(file, "movePath")?.trim();
+    return [movePath ? { operation, path: movePath, oldPath: path } : { operation, path }];
+  });
+}
+
+function singlePatchPath(input: Record<string, unknown>) {
+  const patch = recordText(input, "patchText");
+  if (!patch || /^\*\*\* Move to:/m.test(patch)) return undefined;
+  const [first, second] = patch.matchAll(/^\*\*\* (?:Update|Add|Delete) File:(.*)/gm);
+  if (second) return undefined;
+  return first?.[1]?.trim() || undefined;
+}
+
+function openCodeFileOperation(status: string | undefined) {
+  switch (status) {
+    case "added":
+      return "create" as const;
+    case "modified":
+      return "edit" as const;
+    case "deleted":
+      return "delete" as const;
+  }
+}
+
+// For calls without a file status, as in OpenCode 1. There an `edit` without `oldString` may create
+// or overwrite the file, so it stays unknown.
+function statuslessFileOperation(
+  toolName: string,
+  input: Record<string, unknown>,
+  completedMetadata: unknown,
+) {
+  if (toolName === "edit") return recordText(input, "oldString") ? "edit" : undefined;
+  if (toolName !== "write") return undefined;
+  const exists = (completedMetadata as { readonly exists?: unknown } | null | undefined)?.exists;
+  return typeof exists === "boolean" ? (exists ? "edit" : "create") : undefined;
+}
+
+// OpenCode 2 reports each file's unified patch and line counts under metadata.files.
+function openCodeFilePatches(metadata: unknown) {
+  const files = (metadata as { readonly files?: unknown } | null | undefined)?.files;
+  const patches: Array<string> = [];
+  let additions: number | undefined;
+  let deletions: number | undefined;
+  const count = (total: number | undefined, file: unknown, key: string) => {
+    const value = recordNumber(file, key);
+    return value !== undefined && Number.isSafeInteger(value) && value >= 0
+      ? (total ?? 0) + value
+      : total;
+  };
+  for (const file of Array.isArray(files) ? files : []) {
+    const patch = recordString(file, "patch");
+    if (patch === undefined) continue;
+    patches.push(patch.endsWith("\n") ? patch : `${patch}\n`);
+    additions = count(additions, file, "additions");
+    deletions = count(deletions, file, "deletions");
+  }
+  const single = Array.isArray(files) && files.length === 1 ? files[0] : undefined;
+  return {
+    diffStr: patches.length === 0 ? undefined : patches.join(""),
+    additions,
+    deletions,
+    path: recordString(single, "file"),
+    operation: openCodeFileOperation(recordString(single, "status")),
+  };
+}
+
 function recordNumber(input: unknown, ...keys: ReadonlyArray<string>): number | undefined {
   if (typeof input !== "object" || input === null) return undefined;
   for (const key of keys) {
@@ -117,13 +215,13 @@ function nativeReadOutput(output: string): string {
   return envelope === null ? output : envelope[1] + body.slice(envelope[0].length);
 }
 
-/** OpenCode's shell tool succeeds when the command exits non-zero. */
+/** OpenCode's shell tool succeeds when the command exits non-zero, or when OpenCode 2 times it out. */
 export function openCodeCommandFailed(toolName: string, completedMetadata: unknown): boolean {
+  if (openCodeToolProjectionKind(toolName) !== "command_execution") return false;
   const exitCode = recordNumber(completedMetadata, "exit", "exitCode");
   return (
-    openCodeToolProjectionKind(toolName) === "command_execution" &&
-    exitCode !== undefined &&
-    exitCode !== 0
+    (exitCode !== undefined && exitCode !== 0) ||
+    (completedMetadata as { readonly timeout?: unknown } | null | undefined)?.timeout === true
   );
 }
 
@@ -285,6 +383,7 @@ export function openCodeToolTurnItem(
         ...base,
         type: "command_execution",
         input: recordString(input, "command", "cmd") ?? stableJson(input),
+        ...commandDescription(input),
         ...(output === undefined ? {} : { output }),
         ...(exitCode === undefined ? {} : { exitCode }),
       };
@@ -292,34 +391,65 @@ export function openCodeToolTurnItem(
     case "file_change": {
       const oldStr = recordText(input, "oldString", "oldText");
       const newStr = recordText(input, "newString", "content", "newText");
+      const filePatches = openCodeFilePatches(tool.completedMetadata);
       const diffStr =
         recordString(tool.completedMetadata, "diff", "patch") ??
+        filePatches.diffStr ??
         (base.status === "failed" && output?.trim() ? output : undefined);
+      const isPatch = tool.name === "apply_patch" || tool.name === "patch";
+      const files = isPatch ? patchChanges(tool.completedMetadata) : [];
+      // Clients read the diff of a lone add or delete change as raw file contents.
+      const lone = files.length === 1 && ["add", "delete"].includes(files[0]?.operation ?? "");
+      const changes = lone ? [] : files;
+      const operation = lone
+        ? files[0]?.operation === "add"
+          ? "create"
+          : "delete"
+        : (filePatches.operation ??
+          statuslessFileOperation(tool.name, input, tool.completedMetadata));
       return {
         ...base,
         type: "file_change",
-        fileName: recordString(input, "filePath", "path", "file") ?? tool.name,
+        fileName:
+          recordString(input, "filePath", "path", "file") ??
+          files[0]?.path ??
+          filePatches.path ??
+          (isPatch && (base.status === "running" || base.status === "failed")
+            ? singlePatchPath(input)
+            : undefined) ??
+          tool.name,
         ...(oldStr === undefined ? {} : { oldStr }),
         ...(newStr === undefined ? {} : { newStr }),
         ...(diffStr === undefined ? {} : { diffStr }),
+        ...(filePatches.additions === undefined ? {} : { additions: filePatches.additions }),
+        ...(filePatches.deletions === undefined ? {} : { deletions: filePatches.deletions }),
+        ...(operation === undefined || changes.length > 1 ? {} : { operation }),
+        ...(changes.length === 0 ? {} : { changes }),
       };
     }
     case "file_search": {
-      const pattern = recordString(input, "pattern", "query", "path", "filePath");
-      const searchRoot = (recordString(input, "path", "filePath") ?? pattern)?.trim();
+      const query = recordString(input, "pattern", "query");
+      const path = recordString(input, "path", "filePath");
+      const pattern = query ?? path;
+      const searchRoot = (path ?? pattern)?.trim();
+      // Glob lists paths, and a filename like `rules:12:strict.ts` reads as a grep match.
+      const isListing = tool.name.toLowerCase().includes("glob");
       return {
         ...base,
         title:
-          formatSearchToolLabel({ input, ...(pattern === undefined ? {} : { pattern }) }) ??
-          base.title,
+          formatSearchToolLabel(
+            isListing && query !== undefined
+              ? { globPattern: query, path }
+              : { input, ...(pattern === undefined ? {} : { pattern }) },
+          ) ?? base.title,
         type: "file_search",
         ...(pattern === undefined ? {} : { pattern }),
         ...(!output?.trim() || searchRoot === undefined
           ? {}
           : {
               results: [
-                ...(parseGrepOutput(output, searchRoot) ?? [
-                  { fileName: searchRoot, preview: output.slice(0, SEARCH_PREVIEW_MAX_CHARS) },
+                ...((isListing ? undefined : parseGrepOutput(output, searchRoot)) ?? [
+                  { fileName: searchRoot, preview: searchPreview(output) },
                 ]),
               ],
             }),
@@ -338,7 +468,7 @@ export function openCodeToolTurnItem(
               results: [
                 {
                   ...(url === undefined ? {} : { url }),
-                  snippet: output.slice(0, SEARCH_PREVIEW_MAX_CHARS),
+                  snippet: searchPreview(output),
                 },
               ],
             }),

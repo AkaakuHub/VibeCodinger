@@ -1,17 +1,16 @@
+import type { OrchestrationProjectShell } from "@vibecodinger/contracts/orchestrationProject";
 import type {
   OrchestrationV2ThreadShell,
   OrchestrationV2TurnItemStatus,
-  OrchestrationProjectShell,
-  ServerProvider,
-  ProviderDriverKind,
-  ProviderInstanceId,
   OrchestrationV2Subagent,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProvider } from "@vibecodinger/contracts/server";
 import {
   resolveSubagentMetadata,
-  subagentDetailPreview,
+  subagentCardPreview,
 } from "@vibecodinger/client-runtime/state/subagent-display";
-import { readSelectedEffortValue } from "@vibecodinger/client-runtime/state/thread-execution";
+import { formatSelectedEffort } from "@vibecodinger/client-runtime/state/thread-execution";
 import { resolveSelectableModel } from "@vibecodinger/shared/model";
 import { getTraitsSpeedDisplay, TraitsSpeedIcon } from "./TraitsSpeed";
 import { useGT, useMessages } from "gt-react";
@@ -41,6 +40,8 @@ export function SubagentTooltipContent(props: {
   providers?: ReadonlyArray<ServerProvider> | undefined;
   driver?: ProviderDriverKind | undefined;
   elapsed?: ReactNode;
+  /** Leaves out the status and timer when they may be out of date. */
+  hideActivity?: boolean;
   parentThread?: Pick<OrchestrationV2ThreadShell, "projectId" | "worktreePath"> | undefined;
   childThread?:
     | Pick<OrchestrationV2ThreadShell, "branch" | "worktreePath" | "modelSelection">
@@ -60,12 +61,18 @@ export function SubagentTooltipContent(props: {
     modelLabel,
     modelSlug,
     workspace: metadata,
-  } = resolveSubagentMetadata({ ...props, modelSelection: childSelection }, messages);
+  } = resolveSubagentMetadata(
+    {
+      ...props,
+      modelSelection: props.model?.trim() ? props.modelSelection : childSelection,
+    },
+    messages,
+  );
   const hasProjectRow =
     props.parentThread !== undefined &&
     props.childProject !== undefined &&
     props.childProject.id !== props.parentThread.projectId;
-  const preview = subagentDetailPreview(props);
+  const preview = subagentCardPreview(props);
   const providerModel = props.provider?.models.find((candidate) => candidate.slug === modelSlug);
   const childModel = props.provider
     ? (resolveSelectableModel(
@@ -79,7 +86,7 @@ export function SubagentTooltipContent(props: {
     childModel === modelSlug && childSelection?.instanceId === props.providerInstanceId
       ? childSelection
       : undefined;
-  const effort = readSelectedEffortValue(
+  const effort = formatSelectedEffort(
     matchingSelection,
     providerModel?.capabilities?.optionDescriptors,
   );
@@ -163,40 +170,42 @@ export function SubagentTooltipContent(props: {
           ) : null}
         </span>
       </div>
-      <div className="flex min-w-0 items-center justify-between gap-4">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
-            working
-              ? "text-info"
-              : failed
-                ? "text-error"
-                : props.status === "completed"
-                  ? "text-success"
-                  : "text-muted-foreground",
-          )}
-        >
-          <StatusIcon aria-hidden className="size-3 shrink-0" />
-          {props.status === "idle"
-            ? gt("idle", { $context: "subagent status" })
-            : props.status === "pending"
-              ? gt("pending", { $context: "subagent status" })
-              : props.status === "running"
-                ? gt("running", { $context: "subagent status" })
-                : props.status === "waiting"
-                  ? gt("waiting", { $context: "subagent status" })
+      {props.hideActivity ? null : (
+        <div className="flex min-w-0 items-center justify-between gap-4">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1 rounded-sm font-medium capitalize",
+              working
+                ? "text-info"
+                : failed
+                  ? "text-error"
                   : props.status === "completed"
-                    ? gt("completed", { $context: "subagent status" })
-                    : props.status === "failed"
-                      ? gt("failed", { $context: "subagent status" })
-                      : props.status === "cancelled"
-                        ? gt("cancelled", { $context: "subagent status" })
-                        : props.status === "interrupted"
-                          ? gt("interrupted", { $context: "subagent status" })
-                          : (props.status as string).replaceAll("_", " ")}
-        </span>
-        {props.elapsed}
-      </div>
+                    ? "text-success"
+                    : "text-muted-foreground",
+            )}
+          >
+            <StatusIcon aria-hidden className="size-3 shrink-0" />
+            {props.status === "idle"
+              ? gt({ context: "subagent status" })`idle`
+              : props.status === "pending"
+                ? gt({ context: "subagent status" })`pending`
+                : props.status === "running"
+                  ? gt({ context: "subagent status" })`running`
+                  : props.status === "waiting"
+                    ? gt({ context: "subagent status" })`waiting`
+                    : props.status === "completed"
+                      ? gt({ context: "subagent status" })`completed`
+                      : props.status === "failed"
+                        ? gt({ context: "subagent status" })`failed`
+                        : props.status === "cancelled"
+                          ? gt({ context: "subagent status" })`cancelled`
+                          : props.status === "interrupted"
+                            ? gt({ context: "subagent status" })`interrupted`
+                            : (props.status as string).replaceAll("_", " ")}
+          </span>
+          {props.elapsed}
+        </div>
+      )}
       {metadata.map(({ label, value }, index) => {
         const Icon =
           props.childThread?.branch && !(hasProjectRow && index === 0) ? GitBranchIcon : FolderIcon;

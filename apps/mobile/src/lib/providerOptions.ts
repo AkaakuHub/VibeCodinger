@@ -1,11 +1,12 @@
+import { replaceDescriptorCurrentValue } from "@vibecodinger/client-runtime/model-traits";
 import type {
   ModelCapabilities,
-  ModelSelection,
-  ProviderInstanceId,
   ProviderOptionDescriptor,
   ProviderOptionSelection,
-  ServerProviderModel,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/model";
+import type { ModelSelection } from "@vibecodinger/contracts/modelSelection";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
+import type { ServerProviderModel } from "@vibecodinger/contracts/server";
 import {
   buildProviderOptionSelectionsFromDescriptors,
   getProviderOptionDescriptors,
@@ -59,14 +60,9 @@ export function applyProviderOptionSelection(
     return null;
   }
 
-  const nextDescriptors = descriptors.map((candidate) =>
-    candidate.id === descriptor.id
-      ? {
-          ...candidate,
-          currentValue: change.value,
-        }
-      : candidate,
-  ) as ReadonlyArray<ProviderOptionDescriptor>;
-
-  return buildProviderOptionSelectionsFromDescriptors(nextDescriptors) ?? [];
+  return (
+    buildProviderOptionSelectionsFromDescriptors(
+      replaceDescriptorCurrentValue(descriptors, change.id, change.value),
+    ) ?? []
+  );
 }

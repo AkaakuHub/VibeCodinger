@@ -9,6 +9,7 @@ function completed(input: unknown, output?: unknown): VibeCodingerToolSummaryCal
   return { input, output, outcome: "completed" };
 }
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b:packages/client-runtime/src/vibeCodingerToolSummary.test.ts
 describe("summarizeVibeCodingerToolCalls", () => {
   it("reads provider result envelopes without treating JSON in the message as result data", () => {
     const result = { messageId: "message-1", threadId: "actual-thread" };
@@ -112,6 +113,9 @@ describe("summarizeVibeCodingerToolCalls", () => {
     );
   });
 
+=======
+describe("summarizeT3ToolCalls", () => {
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c:packages/client-runtime/src/t3ToolSummary.test.ts
   it("excludes failed and unfinished sends even if the provider reports completed", () => {
     const calls: VibeCodingerToolSummaryCall[] = [
       completed({ threadId: "success" }, { messageId: "ok", threadId: "success" }),
@@ -122,11 +126,18 @@ describe("summarizeVibeCodingerToolCalls", () => {
       completed({ threadId: "failed" }, [
         { type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure" }) },
       ]),
+      completed(
+        { threadId: "failed" },
+        {
+          structuredContent: {},
+          content: [{ type: "text", text: JSON.stringify({ _tag: "OrchestratorMcpFailure" }) }],
+        },
+      ),
       { input: { threadId: "cancelled" }, output: undefined, outcome: "unfinished" },
     ];
     expect(summarizeVibeCodingerToolCalls("thread-send", calls)).toEqual({
       label: "Sent 1 message to 1 thread",
-      failedCount: 2,
+      failedCount: 3,
     });
     expect(summarizeVibeCodingerToolCalls("thread-send", [calls[1]!])).toEqual({
       label: "Tried to send 1 message to 1 thread",

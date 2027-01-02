@@ -1,9 +1,9 @@
 import type {
   AuthClientMetadataDeviceType,
   AuthClientPresentationMetadata,
-  ClientOs,
-  DesktopBridge,
-} from "@vibecodinger/contracts";
+} from "@vibecodinger/contracts/auth";
+import type { ClientOs } from "@vibecodinger/contracts/baseSchemas";
+import type { DesktopBridge } from "@vibecodinger/contracts/ipc";
 
 export interface BrowserIdentity {
   readonly userAgent: string;
@@ -55,7 +55,7 @@ function browserFamily(userAgent: string): string {
   return "other";
 }
 
-function browserDeviceType(identity: BrowserIdentity): AuthClientMetadataDeviceType {
+export function browserDeviceType(identity: BrowserIdentity): AuthClientMetadataDeviceType {
   const userAgent = identity.userAgent;
   if (userAgent.trim() === "") return "unknown";
   if (

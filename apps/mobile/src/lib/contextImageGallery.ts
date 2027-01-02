@@ -1,4 +1,5 @@
-import type { ComposerContextRecord, EnvironmentId } from "@vibecodinger/contracts";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { ComposerContextRecord } from "@vibecodinger/contracts/composerContext";
 import { imageMimeType } from "@vibecodinger/shared/image";
 import type { FilePreviewItem } from "../components/ui/FilePreviewModal.types";
 import { composerImageGallery } from "./composerImageGallery";

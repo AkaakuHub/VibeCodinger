@@ -1,13 +1,20 @@
+import { toServerClock } from "@vibecodinger/client-runtime/clock";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@vibecodinger/client-runtime/state/thread-execution";
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import {
   isOrchestrationV2WorkActive,
   type EnvironmentId,
   type ThreadId,
 } from "@vibecodinger/contracts";
 import { T, useGT, useMessages, Var } from "gt-react-native";
+=======
+import type { EnvironmentId, ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@vibecodinger/contracts/orchestrationV2";
+import { useGT, useMessages } from "gt-react-native";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 import { useState } from "react";
 import { View } from "react-native";
 
@@ -22,6 +29,7 @@ export function ProviderSubagentBar(props: {
   readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
+  readonly environmentId: EnvironmentId;
   readonly status: ProviderSubagentStatus | null;
   readonly onOpenParent: (() => void) | null;
   /** Set for providers whose children VibeCodinger reads on demand instead of streaming. */
@@ -30,9 +38,13 @@ export function ProviderSubagentBar(props: {
   const gt = useGT();
   const messages = useMessages();
   const [inspecting, setInspecting] = useState(false);
-  const live = props.status !== null && isOrchestrationV2WorkActive(props.status.status);
-  const nowMs = useVisibleSecondClock(live);
-  const statusLabel = formatProviderSubagentStatus(props.status, nowMs, messages);
+  const { status } = props;
+  const live = status !== null && isOrchestrationV2WorkActive(status.status);
+  const nowMs = toServerClock(props.environmentId, useVisibleSecondClock(live));
+  const visibleStatus = formatProviderSubagentStatus(status, nowMs, messages);
+  const statusLabel = live
+    ? formatProviderSubagentStatus({ ...status, startedAt: null }, 0, messages)
+    : visibleStatus;
   const modelDescription =
     props.effortLabel === null ? props.modelLabel : `${props.modelLabel}, ${props.effortLabel}`;
 
@@ -40,10 +52,7 @@ export function ProviderSubagentBar(props: {
     <ReadOnlyComposerBar>
       <View
         accessible
-        accessibilityLabel={gt(
-          "{modelDescription} subagent, {statusLabel}. It runs on its own and cannot take messages.",
-          { modelDescription, statusLabel },
-        )}
+        accessibilityLabel={gt`${{ modelDescription }} subagent, ${{ statusLabel }}. It runs on its own and cannot take messages.`}
         className="min-w-0 flex-1 gap-0.5"
       >
         <View className="min-w-0 flex-row items-center gap-1.5">
@@ -71,20 +80,18 @@ export function ProviderSubagentBar(props: {
           className="font-sans text-xs text-foreground-secondary"
           style={{ fontVariant: ["tabular-nums"] }}
         >
-          <T>
-            <Var>{statusLabel}</Var> · Runs on its own
-          </T>
+          {visibleStatus}
         </Text>
       </View>
       {props.inspect ? (
         <Button
-          label={gt("Work", { $context: "noun, opens the subagent's work log" })}
+          label={gt({ context: "noun, opens the subagent's work log" })`Work`}
           tone="secondary"
           onPress={() => setInspecting(true)}
         />
       ) : null}
       {props.onOpenParent ? (
-        <Button label={gt("Open parent")} tone="secondary" onPress={props.onOpenParent} />
+        <Button label={gt`Open parent`} tone="secondary" onPress={props.onOpenParent} />
       ) : null}
       {props.inspect && inspecting ? (
         <NativeChildWorkSheet {...props.inspect} onClose={() => setInspecting(false)} />

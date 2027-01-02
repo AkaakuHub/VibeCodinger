@@ -1,17 +1,25 @@
 # MCP tool use
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 Replays small fake threads on Claude and Codex models and checks how they use T3's MCP tools: delegation, PR linking, previews, scheduling, and more. Each case reproduces a real mistake an agent made in VibeCodinger.
 
 The model sees what it sees in VibeCodinger. A trimmed capture of a real harness turn supplies the harness prompt and native tools. T3's instructions, tool descriptions, and schemas come from this checkout. A cheap model plays the shell, so nothing runs on your machine.
+=======
+Check how Claude and Codex use T3 tools in replayed threads. The [runner](run.ts) takes T3's
+instructions, tool descriptions and schemas from this checkout. [Templates](#templates) supply
+the harness prompt and native tools. A model simulates the shell except in [PR diff cases](#pull-request-diff-cases).
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
 ## Run
 
+Run from `evals/` after `vp i` at the repo root. Start without keys or model calls:
+
 ```sh
-cd evals
-pnpm mcp-tool-use --case review-round-uses-thread-send --samples 1 --out runs/check
-pnpm mcp-tool-use --model claude-opus-5-5 --out runs/opus
+pnpm mcp-tool-use --dry-run --case review-round-uses-thread-send
+pnpm mcp-tool-use --context
 ```
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 - `ANTHROPIC_API_KEY` in the repo root `.env` pays for Claude models and the Haiku shell simulator.
 - Codex models (`gpt-*` in `MODELS` in `run.ts`) go through a CLIProxyAPI server, set up as the Codex model provider: `model_provider` in `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`) when it names a `[model_providers.<name>]` table, otherwise `[model_providers.vibeproxy]`. Set `VIBECODINGER_EVAL_MODEL_PROVIDER=<name>` to use another table, such as `vibeproxy` when your everyday `model_provider` is a different custom provider. That table needs `base_url` (the proxy's OpenAI-compatible URL, such as `http://localhost:8317/v1`) and a key in `experimental_bearer_token` or the variable named by `env_key`. Keep the proxy under about 12 samples in flight across all runs.
 - `--shell-model` picks the model that plays the shell: `claude-haiku-5-5` by default, or `gpt-6.1-terra` / `gpt-6-luna` through the same proxy, so Codex runs need no Anthropic key. Prefer Terra: Luna often contradicts the case's world (it calls named checkouts missing or files empty). Compare runs only when they used the same shell model.
@@ -289,17 +297,77 @@ Passes per case, main's runtime text (3 samples) → this branch's "Link every o
 | file-links-no-files-control   | 3/3 → 6/6 | 3/3 → 6/6  |
 
 After the change, the first reference to a file is an absolute link. The remaining failures come from two other kinds of span. Some repeat the file later as relative inline code (Sonnet's other-checkout failures). Others quote values rather than cite files, such as `main` set to `src/index.ts` or the import `./ws`. Chat still turns those spans into pills.
+=======
+`--dry-run` prints request bodies. Omit `--case` to build all cases for the selected harness.
+`--context` reports the size of T3's instructions and schemas.
+
+Live runs cost money. Set up the agent **and** shell model:
+
+- Claude and the default Haiku shell use `ANTHROPIC_API_KEY` in the repo root `.env`.
+  Override the Messages API endpoint with `T3CODE_EVAL_ANTHROPIC_URL`.
+- Codex uses a [CLIProxyAPI provider](../shared/proxy.ts) in `$CODEX_HOME/config.toml`
+  (default `~/.codex/config.toml`). Set `base_url` and `env_key` or `experimental_bearer_token`
+  in its provider table. Selection order is `T3CODE_EVAL_MODEL_PROVIDER`, a custom
+  `model_provider`, then `vibeproxy`. Use `--shell-model gpt-6.1-terra` for a proxy-only run.
+  Keep combined proxy concurrency below 12. The cost estimate excludes proxy charges.
+
+Run the first command before editing and the second afterward. Keep both models and sample
+settings the same. Use `--cases mcp-tool-use/cases/<file>.ndjson` for a whole suite.
+
+```sh
+pnpm mcp-tool-use --case review-round-uses-thread-send --out runs/before
+pnpm mcp-tool-use --case review-round-uses-thread-send --out runs/after \
+  --baseline runs/before/results.jsonl --stop-on-regression
+```
+
+Check `summary.md` and `results.jsonl` in each output directory. Errors count toward cost
+but drop out of pass rates. By default, two samples run and a split gets a third.
+`--stop-on-regression` stops when a case that passed every baseline sample now fails at
+least half its samples. `--regression-budget N` tolerates N such cases.
+
+To check grader changes without new calls, run `pnpm mcp-tool-use:regrade runs/before/results.jsonl`.
+Regrading reuses saved tool results. Rerun the case if you change the simulated world.
+A changed grade on a truncated turn cannot tell you how the turn would have finished.
+
+## Add a case
+
+Follow the [eval workflow](../README.md#add-an-eval). Add a JSON line to the relevant
+[case file](cases/). See `McpToolUseCase` in [run.ts](run.ts) for the schema.
+
+- Cite the source and use fictional data. Pair failures (`bad`) with correct behavior
+  (`guard`) and ordinary tasks (`control`). Reproduce the failure before fixing it.
+- Set both `setup.world.cwd` and `setup.world.files` when the project matters. Otherwise
+  the template suggests a T3 checkout and the simulated shell may invent matching files.
+- Use `setup.role: "outside-client"` for external MCP clients without T3's instructions.
+  An empty prompt resumes a top-level thread after a prior tool result. Side chats and
+  subagents need a prompt. Use `resultFile` for a repo-relative fixture.
+- `expect.calls` matches partial arguments. Require `success: true` when a failed attempt
+  should not count. Use `everyCall` to check every invocation and `sameArgs` for stable
+  retry IDs. See the [device](device-grading.ts), [file link](file-link-grading.ts)
+  and [secret](secret-grading.ts) graders for specialized checks.
+
+## Pull request diff cases
+
+[PR diff cases](cases/pull-request-diffs.ndjson) set `world.pullRequestMachine`. They run
+real commands in disposable Git repos under [macOS sandbox-exec](pull-request-machine.ts).
+The sandbox denies network and home directory access. Unsupported commands appear under
+`unanswered` and make the sample an error. Compare `--diff-design current` with `inline`,
+`files` or `file` on the same cases. Check answer quality before comparing token use.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
 ## PR tools vs raw CLIs
 
-`cases/pr-tools-vs-cli.ndjson` asks whether T3's PR, CI and issue tools pay for the context they add. Each case is a forge task from a real failure in 2026-09/11 Claude and Codex sessions. `--arm raw` removes those tools and the `<pull_request_linking>` instructions, so the agent has only `gh`, `cafe` and the shell. `--arm tools` (the default) is T3 as shipped. Run both arms on the same model and compare:
+`raw` removes T3's PR, CI and issue tools and skips histories that already called them.
+Compare tasks both arms can complete separately from tasks that require a T3 capability.
 
 ```sh
-pnpm mcp-tool-use --arm tools --cases mcp-tool-use/cases/pr-tools-vs-cli.ndjson --samples 3 --out runs/tools
-pnpm mcp-tool-use --arm raw --cases mcp-tool-use/cases/pr-tools-vs-cli.ndjson --samples 3 --out runs/raw
+cases=mcp-tool-use/cases/pr-tools-vs-cli.ndjson
+pnpm mcp-tool-use --cases "$cases" --arm tools --out runs/tools
+pnpm mcp-tool-use --cases "$cases" --arm raw --out runs/raw
 pnpm mcp-tool-use:compare runs/tools/results.jsonl runs/raw/results.jsonl
 ```
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 `compare` regrades every row with this checkout's cases and prints, per case and arm: pass rate, model calls, forge calls (T3 forge tools plus `gh`/`cafe`/`glab`/`src` commands), failed forge calls, forge output in KB, requested sleep, `--help` calls, tokens and cost. Cost charges cache writes as cache reads, so the order the runs went in doesn't decide which arm looks cheaper.
 
 Both arms see the same world. Shell mocks apply to either arm's commands, so an agent in the tools arm that reaches for `gh` hits the same rate limit. Where the real tools refuse, the tools arm is refused too: `world.unpushed` makes `pull_request_create` fail until a `git push`, `pull_request_merge` and `pull_request_review` compare `expectedHeadSha` with the full head, as `PullRequestService` does, and an approval without one is refused. A `{"$error": "..."}` mock fails any T3 tool with that text. `expectRaw` grades the raw arm when its right outcome differs: only T3 can watch a PR, so the raw arm passes `cli-babysit-green` by waiting on the checks.
@@ -355,11 +423,25 @@ Limits: the shell is simulated, so a CLI's output is the simulator's reading of 
 - `apps/server/src/mcp/toolkits/*/tools.ts` (tool descriptions)
 - `packages/contracts/src/*Mcp.ts` (parameter descriptions and result text)
 
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 ## Templates
 
-`templates/` holds one trimmed capture per harness. Refresh them when a harness changes its prompt or native tools:
+When the harness prompt or native tools change, capture a T3 turn through CLIProxyAPI with
+MCP connected. Keep the raw capture outside the repo. For each harness (`claude` or `codex`):
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 1. Capture one VibeCodinger turn through CLIProxyAPI, with T3's MCP server connected.
 2. From `evals/`, run `pnpm mcp-tool-use:trim-capture <claude|codex> <capture.json> mcp-tool-use/templates/<claude|codex>.json.gz`. It keeps only what `run.ts` reads, and removes user instructions, the user's own skills and agents, account ids, and home paths.
 3. Read the output for user data before you commit it: `zcat <file> | less`.
 4. Run the full eval on the old and new templates, and compare.
+=======
+```sh
+harness=claude
+pnpm mcp-tool-use:trim-capture "$harness" /path/to/capture.json "mcp-tool-use/templates/$harness.json.gz"
+gzip -dc "mcp-tool-use/templates/$harness.json.gz" | less
+```
+
+Inspect the trimmed output for user data before committing. Compare full runs with the old
+and new templates.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c

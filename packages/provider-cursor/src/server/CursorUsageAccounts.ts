@@ -1,4 +1,4 @@
-import type { ProviderInstanceId } from "@vibecodinger/contracts";
+import type { ProviderInstanceId } from "@vibecodinger/contracts/providerInstance";
 import * as ProviderHost from "@vibecodinger/provider-core/server/ProviderHost";
 import type { ProviderUsageScan } from "@vibecodinger/provider-core/server/usage";
 import { writeFileStringAtomically } from "@vibecodinger/shared/atomicWrite";
@@ -137,7 +137,7 @@ const make = Effect.gen(function* () {
       checkedAccount = true;
       if (result.missing || result.error !== null || result.accountKey === null) {
         // A large account's full history can outlast the read deadlines; try a narrower range.
-        span = Math.max(CURSOR_MIN_FETCH_SPAN_MS, (range.untilMs - range.sinceMs) / 2);
+        span = Math.max(CURSOR_MIN_FETCH_SPAN_MS, Math.floor((range.untilMs - range.sinceMs) / 2));
         fetchSpans.set(credentialKey, span);
         if (widened) {
           // The span before widening just worked: keep going with it instead of failing.
@@ -263,6 +263,7 @@ const make = Effect.gen(function* () {
         ? { status: "ok" }
         : { status: "partial", message: failureMessage }),
       ...(refreshing ? { refreshing: true } : {}),
+      accountHistory: { instanceIds: [], sinceMs: cache.sinceMs, untilMs: cache.untilMs },
     } satisfies ProviderUsageScan;
   });
 
@@ -302,7 +303,23 @@ const make = Effect.gen(function* () {
             byAccount.set(source.dir, source);
           }
         }
-        return [...byAccount.values()];
+        return [...byAccount.values()].map((source) =>
+          source.accountHistory === undefined
+            ? source
+            : {
+                ...source,
+                accountHistory: {
+                  ...source.accountHistory,
+                  instanceIds: instances.flatMap(({ instanceId }, index) => {
+                    const apiKey = apiKeys[index];
+                    return apiKey !== undefined &&
+                      sources[uniqueApiKeys.indexOf(apiKey)]?.dir === source.dir
+                      ? [instanceId]
+                      : [];
+                  }),
+                },
+              },
+        );
       }
       return [];
     },

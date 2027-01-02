@@ -1,20 +1,24 @@
 import type {
   AgentMessage,
-  AgentOptions,
-  InteractionUpdate,
   RunResult,
   SDKUserMessage,
-  SendOptions,
   SteerAckOutcome,
+  ToolApprovalDecision,
+  ToolApprovalRequest,
 } from "@cursor/sdk";
-import type { OrchestrationV2ProviderSession, ThreadId } from "@vibecodinger/contracts";
+import type { ThreadId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2ProviderSession } from "@vibecodinger/contracts/orchestrationV2";
 
 import type {
   CursorAgentSdkOpenInput,
+  CursorAgentSdkSendInput,
   CursorAgentSdkProtocolLogEvent,
   CursorAgentSdkTextGenerateInput,
+  CursorAgentSdkUpdate,
   CursorContextUsage,
 } from "./CursorAgentSdk.ts";
+import type { CursorClearedGoal, CursorNativeGoal } from "./nativeGoal.ts";
+import type { CursorQuestionReply, CursorQuestionRequest } from "./questions.ts";
 import { type CursorSdkErrorKind, getCursorSdkErrorKind, tagCursorSdkError } from "./sdk.ts";
 
 export type SerializedBackgroundShellEvent =
@@ -41,7 +45,19 @@ export interface SerializedWorkerError {
   readonly code?: string;
   readonly status?: number;
   readonly sdkErrorKind?: CursorSdkErrorKind;
+  /** Names from the SDK's InlineMcpServersBlockedError, which lists the servers a team MCP policy rejected. */
+  readonly servers?: ReadonlyArray<string>;
   readonly cause?: SerializedWorkerError;
+}
+
+function serializeBlockedMcpServers(value: unknown): ReadonlyArray<string> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const names = value.flatMap((server: unknown) => {
+    const name =
+      typeof server === "object" && server !== null ? safeGetProperty(server, "name") : undefined;
+    return typeof name === "string" ? [name] : [];
+  });
+  return names.length === 0 ? undefined : names;
 }
 
 export interface SerializedRunnerFailure {
@@ -53,6 +69,10 @@ export type SerializedRunResult = Omit<RunResult, "error"> & {
   readonly error?: SerializedWorkerError | undefined;
 };
 
+/** What a run asks the user, over the channel approvals opened. */
+export type CursorRunRequest = ToolApprovalRequest | CursorQuestionRequest;
+export type CursorRunReply = ToolApprovalDecision | CursorQuestionReply;
+
 export type CursorWorkerRequest =
   | {
       readonly id: number;
@@ -60,7 +80,8 @@ export type CursorWorkerRequest =
       readonly operation: CursorAgentSdkOpenInput["operation"];
       readonly agentId?: string;
       readonly storeCwd?: string;
-      readonly options: AgentOptions;
+      readonly forkFrom?: CursorAgentSdkOpenInput["forkFrom"];
+      readonly options: CursorAgentSdkOpenInput["options"];
       readonly threadId: ThreadId;
       readonly providerSessionId: OrchestrationV2ProviderSession["id"];
     }
@@ -69,10 +90,39 @@ export type CursorWorkerRequest =
       readonly type: "send";
       readonly sessionId: number;
       readonly message: string | SDKUserMessage;
-      readonly options?: Omit<SendOptions, "onDelta">;
+      readonly options?: CursorAgentSdkSendInput<never>["options"];
       readonly summarize?: boolean;
       readonly resume?: boolean;
+      readonly requestContext?: CursorAgentSdkSendInput<never>["requestContext"];
       readonly listenBackgroundShells?: boolean;
+      /** Hold the prepared prompt until `confirmPrompt` answers `promptReady`. */
+      readonly confirmPrompt?: boolean;
+      readonly controlGoal?: boolean;
+      readonly toolApproval?: boolean;
+      readonly questions?: boolean;
+    }
+  | {
+      readonly id: number;
+      readonly type: "answerToolApproval";
+      readonly sendId: number;
+      readonly approvalId: number;
+      readonly decision: CursorRunReply;
+    }
+  | {
+      readonly id: number;
+      readonly type: "answerGoal";
+      readonly sendId: number;
+      readonly proceed: boolean;
+    }
+  | {
+      readonly id: number;
+      readonly type: "readGoal" | "clearGoal";
+      readonly sessionId: number;
+    }
+  | {
+      readonly id: number;
+      readonly type: "confirmPrompt";
+      readonly sendId: number;
     }
   | {
       readonly id: number;
@@ -85,6 +135,7 @@ export type CursorWorkerRequest =
       readonly type: "steer";
       readonly sendId: number;
       readonly text: string;
+      readonly images?: SDKUserMessage["images"] | undefined;
     }
   | {
       readonly id: number;
@@ -111,12 +162,14 @@ export type CursorWorkerRequest =
       readonly id: number;
       readonly type: "rewindAfterRun";
       readonly sessionId: number;
-      readonly runId: string;
+      readonly runId: string | null;
     }
   | {
       readonly id: number;
       readonly type: "closeSession";
       readonly sessionId: number;
+      /** Also deletes the copy a fork made, when the caller gave up before taking it. */
+      readonly discard?: boolean;
     }
   | {
       readonly id: number;
@@ -134,11 +187,13 @@ export type CursorWorkerRequest =
     } & CursorAgentSdkTextGenerateInput);
 
 export type CursorWorkerResponsePayload =
-  | { readonly agentId: string }
+  | { readonly agentId: string; readonly editsRequestContext?: boolean }
   | { readonly runId: string; readonly agentId: string }
   | SteerAckOutcome
   | ReadonlyArray<AgentMessage>
   | CursorContextUsage
+  | CursorNativeGoal
+  | CursorClearedGoal
   | SerializedRunResult
   | boolean
   | null;
@@ -159,7 +214,30 @@ export type CursorWorkerMessage =
   | {
       readonly type: "delta";
       readonly sendId: number;
-      readonly update: InteractionUpdate;
+      readonly update: CursorAgentSdkUpdate;
+    }
+  | {
+      readonly type: "toolApproval";
+      readonly sendId: number;
+      readonly approvalId: number;
+      readonly request: CursorRunRequest;
+    }
+  | {
+      /** The run no longer waits for this request. */
+      readonly type: "withdrawToolApproval";
+      readonly sendId: number;
+      readonly approvalId: number;
+    }
+  | {
+      readonly type: "goal";
+      readonly sendId: number;
+      readonly goal: CursorNativeGoal | null;
+      /** Waits for `answerGoal`. */
+      readonly continuing: boolean;
+    }
+  | {
+      readonly type: "promptReady";
+      readonly sendId: number;
     }
   | {
       readonly type: "startupPhase";
@@ -224,6 +302,7 @@ export function serializeWorkerError(
     const rawStack = safeGetProperty(cause, "stack");
     const rawCode = safeGetProperty(cause, "code");
     const rawStatus = safeGetProperty(cause, "status");
+    const servers = serializeBlockedMcpServers(safeGetProperty(cause, "servers"));
     const rawCause = depth < MAX_ERROR_CAUSE_DEPTH ? safeGetProperty(cause, "cause") : undefined;
     let sdkErrorKind: CursorSdkErrorKind | undefined;
     try {
@@ -238,6 +317,7 @@ export function serializeWorkerError(
       ...(typeof rawCode === "string" ? { code: rawCode } : {}),
       ...(typeof rawStatus === "number" ? { status: rawStatus } : {}),
       ...(sdkErrorKind === undefined ? {} : { sdkErrorKind }),
+      ...(servers === undefined ? {} : { servers }),
       ...(rawCause === undefined ? {} : { cause: serializeWorkerError(rawCause, depth + 1, seen) }),
     };
   }
@@ -266,6 +346,13 @@ export function deserializeWorkerError(serialized: SerializedWorkerError): Error
   }
   if (serialized.sdkErrorKind !== undefined) {
     tagCursorSdkError(error, serialized.sdkErrorKind);
+  }
+  if (serialized.servers !== undefined) {
+    Reflect.set(
+      error,
+      "servers",
+      serialized.servers.map((name) => ({ name })),
+    );
   }
   return error;
 }

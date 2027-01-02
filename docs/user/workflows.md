@@ -1,8 +1,12 @@
 # Workflows
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 A workflow is a TypeScript script that chains agents, plain code, schedules, webhooks, issue and pull request events, and questions to you into one durable run that survives server restarts. Each step's result is saved when it succeeds, so restarts pick up where the run left off and failures do not lose earlier work. Workflows are an early feature: start runs from the `vibecodinger` CLI or a trigger, and follow them in the app.
 
 Use a **scheduled task** for a single prompt on a timer or webhook; use a **workflow** for multi-stage pipelines (e.g., triage → fix → approval → release).
+=======
+For one prompt use a [scheduled task](./project-settings.md#scheduled-tasks-and-webhooks). Workflows run TypeScript on your server and save completed steps across restarts. Only install workflows you trust.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
 ## Enable workflows
 
@@ -36,7 +40,17 @@ export default workflow(
 );
 ```
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 Start it with `vibecodinger workflow start release --input '{"name":"v1.4"}' --key v1.4`, then answer its question in the app. `T3`, `Effect`, `Schema` and `Option` are provided; a workflow file imports nothing from T3 or Effect. Name files with letters, digits, `-`, `_` and `.`; other names are skipped with a warning.
+=======
+- `T3`, `Effect`, `Schema`, and `Option` are globals—no imports needed.
+- Filenames may use letters, digits, `-`, `_`, and `.`. Dot-files and subfolders are ignored (put shared helpers in a subfolder; edits to them reload the workflows that import them).
+- **Versioning**: Keep older workflow versions defined while they have unfinished runs; bump `version` to deploy new steps alongside active runs.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
+
+## Wait for delegated work
+
+Give `T3.agent` a `returns` schema and ask the agent to call `t3_submit_output` when the result arrives. Otherwise the first turn's last message ends the step. Set `quiet` longer than the expected wait to avoid early reminders. Include waiting and corrections in `timeout`.
 
 ## CLI commands
 
@@ -54,7 +68,20 @@ vibecodinger workflow store list
 vibecodinger workflow store set <key> '<json>'
 ```
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 Every start needs a `--key`: starting twice with the same key returns the same run — even after a version bump — so retries do not duplicate work. Use `signal` with `--run` and `--wait` to answer a question or wake a run, or with `--workflow` and `--channel` to wake whichever run waits on that channel. A signal for a question that is no longer open is kept for a later wait rather than refused, so check `vibecodinger workflow questions` first. Use `store` to read or change state kept between runs.
+=======
+- `--key` deduplicates starts across retries and version bumps.
+- `signal` answers an open question or wakes a channel wait (signals sent before a channel wait are buffered for 7 days by default).
+- `withdraw` cancels an open question so `ask` returns `None`.
+- `store` reads/writes shared state persisted between runs.
+
+## Concurrency limits
+
+- **Whole-workflow cap**: Set `concurrency: 4` in workflow options.
+- **Step pools**: Wrap a section in `within("builders", { limit: 4 }, ...)` (`limit: 1` acts as a lock). Waiting runs show as **Queued** in FIFO order; resumed runs re-acquire their pools first.
+- Avoid nesting `within` on the same pool name (or a workflow's own concurrency pool), and avoid holding a lock across `invoke` if the child needs the same pool. Step names starting with `@pool:` are reserved.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
 ## Triggers
 
@@ -62,10 +89,11 @@ Every start needs a `--key`: starting twice with the same key returns the same r
 - **Webhooks:** `vibecodinger workflow hooks` prints each hook's path; prepend your server's address. The path contains the hook's secret, so share it only with the sender. A sender's retry that repeats its delivery header (such as GitHub's `X-GitHub-Delivery`) starts no second run, and bodies over 1 MiB are refused. A hook starts at most 60 runs a minute; requests past that get `429` and can be sent again a minute later. Organization policies blocking webhook tasks block workflow webhooks too.
 - **Issues and pull requests:** workflows can start on new issues or pull requests and read, comment on, or update them via **Settings → Source control & issues** — no webhook needed. T3 Code checks roughly once a minute, and only items opened after the workflow was first loaded start runs.
 
-## Follow runs, agent threads, and failures
+## Follow runs and answer questions
 
-Open **Open workflows** from the command palette (web/desktop) to filter **Needs you**, **Running**, or **All**, inspect agent threads, answer questions, resume, or cancel runs.
+Keep the original server online and Workflows enabled. In the command palette choose **Open workflows → Needs you**. Select the run, press a choice number and Enter. **All runs** shows steps, agent threads and failures.
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 ### Agent threads
 
 Each `agent` step runs in an ordinary thread, left out of thread lists (including `vibecodinger thread list`). Open it from the run to watch it live, read its transcript, or send follow-up messages; the thread links back to the run.
@@ -86,3 +114,6 @@ Cancelling a run stops its active agent turns and cancels child runs it invoked.
 - Runs live on the server that started them and only advance while it is running; use an always-on machine for schedules or webhooks you cannot miss.
 - Keep older workflow versions defined until their unfinished runs end or are cancelled.
 - Signals sent to a `channel` before a run waits on it are kept for 7 days by default.
+=======
+Failed code steps retry after 5, 20 and 80 minutes. If the server stops unexpectedly twice in a row, each time within two minutes of starting, every run in the middle of a step pauses. Choose **Resume** to retry now or restart a failed agent step. Cancel permanently stops active turns and child runs.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c

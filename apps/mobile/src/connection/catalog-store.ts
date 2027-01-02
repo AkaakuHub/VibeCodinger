@@ -3,17 +3,21 @@ import {
   type ConnectionCatalogDocument as ConnectionCatalogDocumentType,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
 } from "@vibecodinger/client-runtime/platform";
-import { ConnectionTransientError } from "@vibecodinger/client-runtime/connection";
+import { ConnectionTransientError, Wakeups } from "@vibecodinger/client-runtime/connection";
+import type { BackgroundActivity } from "@vibecodinger/client-runtime/rpc";
 import * as Effect from "effect/Effect";
 import { msg } from "gt-react-native";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import { m } from "../i18n/messages";
+import { translatableDetail } from "@vibecodinger/client-runtime/errors";
+import { CONNECTION_CATALOG_KEY } from "../lib/launchReads";
 import * as MobileSecureStorage from "../persistence/mobile-secure-storage";
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 export const CONNECTION_CATALOG_KEY = "vibecodinger.connection-catalog.v1";
 
 const CATALOG_ERROR_MESSAGES = {
@@ -22,12 +26,32 @@ const CATALOG_ERROR_MESSAGES = {
   load: msg("Could not load the local connection catalog: {cause}"),
   save: msg("Could not save the local connection catalog: {cause}"),
   delete: msg("Could not delete the local connection catalog: {cause}"),
+=======
+export const LEGACY_CONNECTIONS_KEY = "t3code.connections";
+// Each save writes the whole catalog, and a launch can renew every machine's credential at once.
+const SAVE_DELAY = "1 second";
+const SAVE_RETRY_DELAY = "30 seconds";
+
+const CATALOG_ERROR_MESSAGES = {
+  decode: ({ cause }: { cause: string }) =>
+    msg`Could not decode the local connection catalog: ${{ cause }}`,
+  encode: ({ cause }: { cause: string }) =>
+    msg`Could not encode the local connection catalog: ${{ cause }}`,
+  load: ({ cause }: { cause: string }) =>
+    msg`Could not load the local connection catalog: ${{ cause }}`,
+  save: ({ cause }: { cause: string }) =>
+    msg`Could not save the local connection catalog: ${{ cause }}`,
+  delete: ({ cause }: { cause: string }) =>
+    msg`Could not delete the local connection catalog: ${{ cause }}`,
+  migrate: ({ cause }: { cause: string }) =>
+    msg`Could not migrate the local connection catalog: ${{ cause }}`,
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 };
 
 function catalogError(operation: keyof typeof CATALOG_ERROR_MESSAGES, cause: unknown) {
   return new ConnectionTransientError({
     reason: "remote-unavailable",
-    detail: m(CATALOG_ERROR_MESSAGES[operation], { cause: String(cause) }),
+    ...translatableDetail(CATALOG_ERROR_MESSAGES[operation]({ cause: String(cause) })),
   });
 }
 
@@ -51,12 +75,20 @@ const encodeCatalog = Effect.fn("mobile.connectionStorage.encodeCatalog")(functi
 
 interface CatalogStore {
   readonly read: Effect.Effect<ConnectionCatalogDocumentType, ConnectionTransientError>;
+  /** Ends once the change is saved. */
   readonly update: (
     transform: (catalog: ConnectionCatalogDocumentType) => ConnectionCatalogDocumentType,
   ) => Effect.Effect<void, ConnectionTransientError>;
+  /**
+   * Ends once readers see the change, and saves it soon after together with others. Only for what
+   * the app can get again, such as a renewed credential: a crash before the save loses it.
+   */
+  readonly updateSoon: CatalogStore["update"];
 }
 
-export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(function* () {
+export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(function* (
+  appState?: BackgroundActivity.AppStateSource,
+) {
   const storage = yield* MobileSecureStorage.MobileSecureStorage;
   const getItem = (key: string) =>
     storage.getItem(key).pipe(Effect.mapError((cause) => catalogError("load", cause)));
@@ -66,6 +98,11 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
     storage.removeItem(key).pipe(Effect.mapError((cause) => catalogError("delete", cause)));
   const state = yield* Ref.make<Option.Option<ConnectionCatalogDocumentType>>(Option.none());
   const lock = yield* Semaphore.make(1);
+  // Taken after `lock`, never before it. Every save writes the newest catalog, so one that was
+  // delayed cannot bring back a credential that was removed meanwhile.
+  const saveLock = yield* Semaphore.make(1);
+  let unsaved = false;
+  const saveRequests = yield* Queue.sliding<void>(1);
 
   const loadUnlocked = Effect.fn("mobile.connectionStorage.loadCatalog")(function* () {
     const cached = yield* Ref.get(state);
@@ -91,18 +128,82 @@ export const make = Effect.fn("mobile.connectionStorage.makeCatalogStore")(funct
   });
 
   const read = lock.withPermits(1)(loadUnlocked());
+  const save = Effect.fnUntraced(function* (catalog: ConnectionCatalogDocumentType) {
+    yield* setItem(CONNECTION_CATALOG_KEY, yield* encodeCatalog(catalog));
+    yield* Ref.set(state, Option.some(catalog));
+    unsaved = false;
+  }, Effect.uninterruptible);
   const update: CatalogStore["update"] = Effect.fn("mobile.connectionStorage.updateCatalog")(
     function* (transform) {
       yield* lock.withPermits(1)(
-        Effect.gen(function* () {
-          const next = transform(yield* loadUnlocked());
-          const encoded = yield* encodeCatalog(next);
-          yield* setItem(CONNECTION_CATALOG_KEY, encoded);
-          yield* Ref.set(state, Option.some(next));
-        }),
+        loadUnlocked().pipe(
+          Effect.flatMap((catalog) => saveLock.withPermits(1)(save(transform(catalog)))),
+        ),
       );
     },
   );
 
-  return { read, update } satisfies CatalogStore;
+  const updateSoon: CatalogStore["updateSoon"] = Effect.fn(
+    "mobile.connectionStorage.updateCatalogSoon",
+  )(function* (transform) {
+    yield* lock.withPermits(1)(
+      Effect.gen(function* () {
+        const current = yield* loadUnlocked();
+        const next = transform(current);
+        if (next === current) return;
+        yield* Ref.set(state, Option.some(next));
+        unsaved = true;
+        Queue.offerUnsafe(saveRequests, undefined);
+      }),
+    );
+  });
+
+  // Whether the save worked. Readers go on meanwhile, as it holds only `saveLock`.
+  const flush = saveLock
+    .withPermits(1)(
+      Effect.suspend(() => {
+        // In one step, as this does not hold `lock`: a change in between would count as saved.
+        const catalog = Ref.getUnsafe(state);
+        if (!unsaved || Option.isNone(catalog)) return Effect.void;
+        // A change during the save asks for the next one.
+        unsaved = false;
+        return encodeCatalog(catalog.value).pipe(
+          Effect.flatMap((encoded) => setItem(CONNECTION_CATALOG_KEY, encoded)),
+          Effect.tapError(() => Effect.sync(() => (unsaved = true))),
+        );
+      }),
+    )
+    .pipe(
+      Effect.as(true),
+      Effect.catch((error) =>
+        Effect.logWarning("Could not save the connection catalog.", error).pipe(Effect.as(false)),
+      ),
+      Effect.uninterruptible,
+      Effect.withSpan("mobile.connectionStorage.flushCatalog"),
+    );
+  const appMoves = Effect.callback<void>((resume) => {
+    const stop = appState?.onChange(() => {
+      stop?.();
+      resume(Effect.void);
+    });
+    return Effect.sync(() => stop?.());
+  });
+  // A Keychain that was locked opens when the user comes back.
+  const retryFlush = Effect.raceFirst(appMoves, Queue.take(saveRequests)).pipe(
+    Effect.timeoutOption(SAVE_RETRY_DELAY),
+    Effect.andThen(flush),
+  );
+  yield* Effect.addFinalizer(() => flush);
+  yield* Queue.take(saveRequests).pipe(
+    // A closed app may never come back, and Android stops its timers.
+    Effect.andThen(Wakeups.awaitAppClosed(appState).pipe(Effect.timeoutOption(SAVE_DELAY))),
+    Effect.andThen(flush),
+    Effect.flatMap((saved) =>
+      saved ? Effect.void : Effect.repeat(retryFlush, { until: (retried) => retried }),
+    ),
+    Effect.forever,
+    Effect.forkScoped,
+  );
+
+  return { read, update, updateSoon } satisfies CatalogStore;
 });

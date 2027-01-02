@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@vibecodinger/client-runtime/device/hub-access";
-import type { PreviewStreamHostSetup } from "@vibecodinger/contracts";
+import type { PreviewStreamHostSetup } from "@vibecodinger/contracts/preview";
 import type {
   PreviewStreamControl,
   PreviewStreamDownload,

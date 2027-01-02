@@ -1,4 +1,5 @@
 import { managedCapabilityDenial } from "@vibecodinger/client-runtime/contract-labels";
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 import {
   runAtomCommand,
   squashAtomCommandFailure,
@@ -11,8 +12,14 @@ import {
   type WorktreeLayoutCommand,
 } from "@vibecodinger/contracts";
 import { msg } from "gt-react";
+=======
+import { runAtomCommand, squashAtomCommandFailure } from "@vibecodinger/client-runtime/state/runtime";
+import { AuthFilesystemReadScope, AuthTerminalOperateScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@vibecodinger/contracts/baseSchemas";
+import type { WorktreeLayoutCommand } from "@vibecodinger/contracts/workspaceFolders";
+import { getMessages, msg } from "gt-react";
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 
-import { m } from "./i18n/messages";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { filesystemEnvironment } from "./state/filesystem";
 import { environmentPresentations } from "./state/presentation";
@@ -93,6 +100,7 @@ export async function ensureWorktreeLayoutApproved(input: {
   readonly projectId: ProjectId;
   readonly projectTitle: string;
 }): Promise<WorktreeLayoutApprovalOutcome> {
+  const m = await getMessages();
   const { environmentId, projectId } = input;
   if (!readEnvironmentScope(environmentId, AuthFilesystemReadScope)) return { status: "proceed" };
   const read = await runAtomCommand(

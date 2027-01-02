@@ -1,4 +1,4 @@
-import type { PullRequestChangeBreakdown } from "@vibecodinger/contracts";
+import type { PullRequestChangeBreakdown } from "@vibecodinger/contracts/pullRequest";
 import { summarizeChangedFiles } from "@vibecodinger/shared/changedFileKind";
 import type { ProviderFileStats } from "@vibecodinger/source-control-core/server/PullRequestProvider";
 

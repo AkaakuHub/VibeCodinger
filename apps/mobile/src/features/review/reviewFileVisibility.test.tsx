@@ -1,3 +1,5 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vite-plus/test";
 
@@ -38,6 +40,9 @@ function files(diff: string): ReadonlyArray<ReviewRenderableFile> {
 function visibility(
   current: ReadonlyArray<ReviewRenderableFile>,
   section: ReadonlyArray<ReviewRenderableFile> = current,
+  opening: { readonly startsFolded: boolean; readonly openedPath?: string } = {
+    startsFolded: false,
+  },
 ) {
   let result: ReturnType<typeof useReviewFileVisibility> | undefined;
   function Probe({ report }: { report: (value: typeof result) => void }) {
@@ -49,6 +54,7 @@ function visibility(
         sectionFiles: section,
         cachedExpandedFileIds: stored.expanded,
         cachedViewedFileIds: stored.viewed,
+        ...opening,
       }),
     );
     return null;
@@ -70,40 +76,44 @@ it("keeps files the reader left open expanded when the section's diff changes", 
   expect(collapsedPaths).not.toContain("b.ts");
 });
 
-it("folds only the selected entry when a file becomes a symlink", () => {
-  stored.expanded = undefined;
-  const current = files(
-    "diff --git a/a.ts b/a.ts\ndeleted file mode 100644\n--- a/a.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-old\n" +
-      "diff --git a/a.ts b/a.ts\nnew file mode 120000\n--- /dev/null\n+++ b/a.ts\n@@ -0,0 +1 @@\n+b.ts\n\\ No newline at end of file\n",
-  );
-  expect(current).toHaveLength(2);
-  visibility(current).toggleExpandedFile(current[0]!.id);
-  expect(visibility(current).collapsedFileIds).toEqual([current[0]!.id]);
-});
+it.each([true, false])(
+  "opens the file a link names after other files were toggled (starts folded: %s)",
+  (startsFolded) => {
+    stored.expanded = undefined;
+    const current = files(patch("a.ts", "one") + patch("b.ts", "two") + patch("c.ts", "three"));
+    const [, b, c] = current;
+    const first = visibility(current, current, { startsFolded, openedPath: "a.ts" });
+    first.toggleExpandedFile(startsFolded ? b!.id : c!.id);
 
-it("keeps the marks of files a repository filter hides", () => {
-  stored.expanded = undefined;
-  stored.viewed = undefined;
-  const all = files(
-    patch("web/a.ts", "one") + patch("api/b.ts", "two") + patch("api/c.ts", "three"),
-  );
-  const [webFile, apiFile, otherApiFile] = all;
-  visibility(all).toggleViewedFile(webFile!.id);
+    const second = visibility(current, current, { startsFolded, openedPath: "c.ts" });
+    expect(second.expandedFileIds).toContain(c!.id);
+  },
+);
 
-  const apiOnly = all.slice(1);
-  visibility(apiOnly).toggleViewedFile(apiFile!.id);
-  visibility(apiOnly).toggleExpandedFile(otherApiFile!.id);
+it("lets the reader fold the file a link opened", () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  stored.expanded = ["0:a.ts"];
+  const current = files(patch("a.ts", "one") + patch("b.ts", "two"));
+  const [a, b] = current;
+  let result: ReturnType<typeof useReviewFileVisibility>;
+  function Probe() {
+    result = useReviewFileVisibility({
+      threadKey: "thread",
+      sectionId: "turn:3",
+      files: current,
+      sectionFiles: current,
+      cachedExpandedFileIds: stored.expanded,
+      cachedViewedFileIds: undefined,
+      startsFolded: true,
+      openedPath: "b.ts",
+    });
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  expect(result!.expandedFileIds).toEqual([a!.id, b!.id]);
 
-  expect(visibility(all).viewedFileIds).toEqual([webFile!.id, apiFile!.id]);
-  expect(visibility(all).collapsedFileIds).toEqual(all.map((file) => file.id));
-  visibility(apiOnly).toggleViewedFile(apiFile!.id);
-  expect(visibility(all).viewedFileIds).toEqual([webFile!.id]);
-
-  stored.expanded = undefined;
-  visibility(apiOnly, all).toggleExpandedFile(apiFile!.id);
-  expect(visibility(all).collapsedFileIds).toEqual([apiFile!.id]);
-  stored.expanded = undefined;
-  stored.viewed = undefined;
-  visibility(apiOnly, all).toggleViewedFile(otherApiFile!.id);
-  expect(visibility(all).collapsedFileIds).toEqual([otherApiFile!.id]);
+  act(() => result.toggleExpandedFile(b!.id));
+  expect(result!.expandedFileIds).toEqual([a!.id]);
+  act(() => root.unmount());
 });

@@ -1,10 +1,10 @@
-// @effect-diagnostics nodeBuiltinImport:off -- GNOME's per-user installation is a native adapter boundary.
-// @effect-diagnostics globalTimers:off -- Bound calls into the user's desktop session.
+// oxlint-disable effecttsgo/node-builtin-import -- GNOME's per-user installation is a native adapter boundary.
+// oxlint-disable effecttsgo/global-timers -- Bound calls into the user's desktop session.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { Message, sessionBus, type MessageBus, type MessageLike } from "dbus-next";
 import * as Schema from "effect/Schema";
-import type { DesktopCaptureExtensionState } from "@vibecodinger/contracts";
+import type { DesktopCaptureExtensionState } from "@vibecodinger/contracts/ipc";
 
 import { GNOME_CAPTURE_FILES, GNOME_CAPTURE_UUID } from "./gnomeCaptureBundle.ts";
 
@@ -179,17 +179,26 @@ export class GnomeCaptureSetup {
           message:
             "Install the bundled extension to capture the active window without a picker. No download or administrator password is needed.",
         };
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
       if (installed && (!info.state || (info.version && installed.version > info.version.value)))
         return {
           status: "restart-required",
           message:
             "Installed. Save your work, sign out of GNOME and sign back in, then return here to enable the extension. Restarting VibeCodinger alone is not enough.",
         };
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
       if ((installed?.version ?? info.version?.value ?? 0) < bundled.version)
         return {
           status: "update-required",
           message:
             "A newer extension is bundled with this app. Install it, then sign out and back in to load the update.",
+        };
+      if (installed && (!info.state || (info.version && installed.version > info.version.value)))
+        return {
+          status: "restart-required",
+          message:
+            "Installed. Save your work, sign out of GNOME and sign back in, then return here to enable the extension. Restarting T3 Code alone is not enough.",
         };
       if (!properties.UserExtensionsEnabled.value)
         return {

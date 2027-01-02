@@ -1,5 +1,6 @@
 import type { ThreadActivitySnapshot } from "@vibecodinger/client-runtime/state/thread-activity-announcement";
-import type { RunId, OrchestrationV2RunStatus } from "@vibecodinger/contracts";
+import type { RunId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2RunStatus } from "@vibecodinger/contracts/orchestrationV2";
 
 export interface ThreadActivityInput {
   readonly approvalRequestId: string | null;

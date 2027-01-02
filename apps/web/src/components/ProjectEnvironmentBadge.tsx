@@ -1,9 +1,18 @@
-import type { EnvironmentId, EnvironmentMachineKind } from "@vibecodinger/contracts";
-import { useGT } from "gt-react";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@vibecodinger/contracts/environment";
+import { T, useGT } from "gt-react";
 
 import type { SidebarProjectSnapshot } from "~/sidebarProjectGrouping";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
+
+export function ProjectOfflineLabel() {
+  return (
+    <span className="shrink-0 text-xs text-muted-foreground">
+      <T>Offline</T>
+    </span>
+  );
+}
 
 export function ProjectEnvironmentBadge(props: {
   readonly group: Pick<SidebarProjectSnapshot, "memberProjects">;
@@ -15,7 +24,7 @@ export function ProjectEnvironmentBadge(props: {
     .filter((member) => member.environmentId !== props.primaryEnvironmentId)
     .map((member) => ({
       ...member,
-      environmentLabel: member.environmentLabel ?? gt("Remote", { $context: "machine location" }),
+      environmentLabel: member.environmentLabel ?? gt({ context: "machine location" })`Remote`,
     }))
     .sort((a, b) => a.environmentLabel.localeCompare(b.environmentLabel));
   const first = remoteMembers[0];
@@ -25,7 +34,7 @@ export function ProjectEnvironmentBadge(props: {
     .filter((label, index, all) => all.indexOf(label) === index)
     .join(", ");
   const alsoHere = remoteMembers.length < props.group.memberProjects.length;
-  const description = alsoHere ? gt("Also on {labels}", { labels }) : gt("On {labels}", { labels });
+  const description = alsoHere ? gt`Also on ${{ labels }}` : gt`On ${{ labels }}`;
   return (
     <SharedTooltipTrigger
       render={

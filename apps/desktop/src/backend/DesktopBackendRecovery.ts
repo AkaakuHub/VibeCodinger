@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Secure record opens require O_NOFOLLOW and fstat.
+// oxlint-disable effecttsgo/node-builtin-import -- Secure record opens require O_NOFOLLOW and fstat.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
@@ -15,9 +15,13 @@ import {
   type MacProcessAuditToken,
 } from "./MacProcessAuditToken.ts";
 import { linuxProcessIdentity } from "./LinuxProcessIdentity.ts";
+import { ownsPrivateFile, recoveryDirectory } from "./DesktopBackendRecoveryDirectory.ts";
 
 const exec = NodeUtil.promisify(NodeChildProcess.execFile);
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 const directoryName = "vibecodinger-backend-recovery";
+=======
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
 const maxRecordBytes = 512;
 const isDarwin = NodeProcess.platform === "darwin";
 // Darwin sys/fcntl.h. Node accepts these open flags but does not export them. Linux has no
@@ -74,10 +78,6 @@ function decodeRecord(raw: string): RecordReadResult {
 
 const isErrorCode = (error: unknown, code: string) =>
   (error as NodeJS.ErrnoException)?.code === code;
-
-function ownsPrivateFile(info: { uid: number; mode: number }): boolean {
-  return info.uid === NodeProcess.getuid?.() && (info.mode & 0o077) === 0;
-}
 
 async function readRecord(path: string): Promise<RecordReadResult> {
   const file = await NodeFSP.open(
@@ -195,8 +195,12 @@ export function make(input: {
   readonly onRecovery: (pid: number) => void;
   readonly onError: (operation: string, error: unknown) => void;
 }) {
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
   // Use Application Support even when the VibeCodinger home or the app lives on removable storage.
   const directory = NodePath.join(input.appDataDirectory, directoryName);
+=======
+  const directory = recoveryDirectory(input.appDataDirectory);
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
   const scope = async () => {
     const appImage = isDarwin ? undefined : NodeProcess.env.APPIMAGE?.trim();
     const [home, executable, installation] = await Promise.all([
@@ -210,12 +214,6 @@ export function make(input: {
       .digest("hex");
     return { prefix, executable };
   };
-  const privateDirectory = async () => {
-    const info = await NodeFSP.lstat(directory);
-    if (!info.isDirectory() || !ownsPrivateFile(info)) {
-      throw new Error("Backend recovery records must be in an owner-only directory");
-    }
-  };
 
   return {
     /** Returns the record path, which the launcher removes after observing the backend exit. */
@@ -226,23 +224,36 @@ export function make(input: {
           readBootId(),
           scope(),
         ]);
+        // A token and executable alone do not prove this desktop actually spawned this process.
+        const unverified = (reason: string) =>
+          new Error(`Could not verify desktop ownership of the backend: ${reason}`);
         const launcher = native.read(input.launcherPid);
         const backend = native.read(backendPid);
-        // A token and executable alone do not prove this desktop actually spawned this process.
-        if (
-          launcher === undefined ||
-          backend === undefined ||
-          native.parent(backendPid) !== input.launcherPid ||
-          native.executable(backendPid) !== executable ||
-          native.read(backendPid) !== backend
-        ) {
-          throw new Error("Could not verify desktop ownership of the backend");
+        if (launcher === undefined) throw unverified("the launcher's identity is unreadable");
+        if (backend === undefined) throw unverified("the backend's identity is unreadable");
+        const parent = native.parent(backendPid);
+        if (parent !== input.launcherPid) {
+          throw unverified(`its parent is ${parent ?? "unreadable"}, not ${input.launcherPid}`);
         }
-        await NodeFSP.mkdir(directory, { mode: 0o700 }).catch((error) => {
+        const backendExecutable = native.executable(backendPid);
+        if (backendExecutable !== executable) {
+          throw unverified(
+            `it runs ${backendExecutable ?? "an unreadable executable"}, not ${executable}`,
+          );
+        }
+        const reread = native.read(backendPid);
+        if (reread !== backend) {
+          throw unverified(
+            reread === undefined
+              ? "its identity became unreadable while it was checked"
+              : "its identity changed while it was checked",
+          );
+        }
+        await NodeFSP.mkdir(directory.path, { mode: 0o700 }).catch((error) => {
           if (!isErrorCode(error, "EEXIST")) throw error;
         });
-        await privateDirectory();
-        const path = NodePath.join(directory, `${prefix}.${NodeCrypto.randomUUID()}.json`);
+        await directory.verify();
+        const path = NodePath.join(directory.path, `${prefix}.${NodeCrypto.randomUUID()}.json`);
         const writePath = isDarwin ? path : `${path}.partial`;
         // Take the lock at creation so recovery can distinguish a partial write from a crash.
         {
@@ -267,9 +278,9 @@ export function make(input: {
     },
     async recover(signal: AbortSignal = new AbortController().signal): Promise<void> {
       try {
-        await privateDirectory();
+        await directory.verify();
         const { prefix } = await scope();
-        const records = (await NodeFSP.readdir(directory)).filter(
+        const records = (await NodeFSP.readdir(directory.path)).filter(
           (name) => name.startsWith(`${prefix}.`) && observedFileName.test(name),
         );
         if (records.length === 0) return;
@@ -277,7 +288,7 @@ export function make(input: {
         const [bootId, native] = await Promise.all([readBootId(), loadProcessIdentity()]);
         await Promise.all(
           records.map(async (name) => {
-            const path = NodePath.join(directory, name);
+            const path = NodePath.join(directory.path, name);
             try {
               const record = await readRecord(path);
               if (

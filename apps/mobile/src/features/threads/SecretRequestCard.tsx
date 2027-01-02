@@ -4,9 +4,10 @@ import {
   secretRequestFailureMessage,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestPrivacyLabel,
   secretRequestPrivacyNote,
   secretRequestReference,
-  secretRequestSources,
+  configuredSecretSources,
   secretRequestValue,
   type SecretRequestItem,
   type SecretRequestReply,
@@ -16,19 +17,26 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@vibecodinger/client-runtime/state/runtime";
+import { hasFeatureFlag } from "@vibecodinger/client-runtime/state/server";
+import { AuthProvidersManageScope } from "@vibecodinger/contracts/auth";
+import type { EnvironmentId } from "@vibecodinger/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@vibecodinger/contracts/orchestrationV2";
+import type { SecretProviderId } from "@vibecodinger/contracts/secretReference";
+import type { ServerSettings } from "@vibecodinger/contracts/settings";
 import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-} from "@vibecodinger/contracts";
+  POP_DIRECTIONAL_ISOLATE,
+  textDirection,
+  textDirectionIsolate,
+  withTextDirectionMark,
+} from "@vibecodinger/shared/textDirection";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
-import { useRef, useState } from "react";
-import { View, type ColorValue } from "react-native";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Pressable, View, type ColorValue } from "react-native";
 
 import { SymbolView, type AppSymbolName } from "../../components/ui/AppSymbol";
 import { AppText as Text, AppTextInput as TextInput } from "../../components/ui/AppText";
+import * as Dialog from "../../components/ui/Dialog";
 import { SecretTextInput } from "../../components/ui/SecretTextInput";
 import type { SecretTextInputHandle } from "../../components/ui/SecretTextInput.types";
 import { serverEnvironment } from "../../state/server";
@@ -40,7 +48,23 @@ import { Chip } from "../../components/ui/Chip";
 
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
+type FillSecret = (value: string, consume: () => boolean) => boolean;
+const pendingRequests = new Map<string, Set<FillSecret>>();
+
+/** Web's paste fill: the newest pending card in the thread with an empty secret field takes the key. */
+export function fillPendingSecretRequest(
+  environmentId: EnvironmentId,
+  threadId: string,
+  value: string,
+  /** Takes the key out of the draft; false leaves the field empty. */
+  consume: () => boolean,
+) {
+  const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
+  return requests ? [...requests].reverse().some((fill) => fill(value, consume)) : false;
+}
+
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 export function SecretRequestCard(props: {
   readonly environmentId: EnvironmentId;
@@ -70,7 +94,7 @@ export function SecretRequestCard(props: {
     <View className="mb-3 min-h-9 flex-row items-center gap-2 px-1">
       <SymbolView name={icon} size={13} tintColor={props.iconColor} type="monochrome" />
       <Text className="flex-1 font-sans text-sm text-foreground-muted" numberOfLines={2}>
-        {item.label} · {display.label}
+        {`${textDirectionIsolate(item.label)}${item.label}${POP_DIRECTIONAL_ISOLATE} · ${display.label}`}
       </Text>
     </View>
   );
@@ -92,23 +116,62 @@ function PendingSecretRequestForm(props: {
   });
   const inputs = secretRequestInputs(item, m);
   const multiple = item.fields !== undefined;
-  const config = useAtomValue(serverEnvironment.configValueAtom(props.environmentId));
+  const configAtom = serverEnvironment.configValueAtom(props.environmentId);
+  const supportsReferences = useAtomValue(
+    configAtom,
+    (config) =>
+      hasFeatureFlag(config, "secretProviders") && config?.secretRequestReferences === true,
+  );
+  const secretProviders = useAtomValue(
+    configAtom,
+    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
+  );
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
   // A reference answers one value, so a card with fields is always typed.
   const sources =
-    multiple || !canUseReferences
+    multiple || !canUseReferences || !supportsReferences
       ? NO_SOURCES
-      : secretRequestSources(config, config?.settings.secretProviders ?? {}, m);
+      : configuredSecretSources(secretProviders, m);
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
-  const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+  const [values, renderValues] = useState<Readonly<Record<string, string>>>({});
+  // Two pastes, or typing and a paste, can share a frame; the later one must see the earlier one.
+  const latestValues = useRef(values);
+  const setValues = (next: typeof values) => {
+    latestValues.current = next;
+    renderValues(next);
+  };
   const [reference, setReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Submit then a tap can both run before a re-render; this guard is synchronous.
   const inFlight = useRef(false);
   const inputRefs = useRef<Array<SecretTextInputHandle | null>>([]);
+  const fill = useEffectEvent((value: string, consume: () => boolean) => {
+    if (inFlight.current || source !== null) return false;
+    const input = inputs.find(
+      (candidate) =>
+        candidate.secret && !secretRequestValue(latestValues.current, candidate.key).trim(),
+    );
+    if (!input) return false;
+    if (consume()) {
+      setError(null);
+      setValues({ ...latestValues.current, [input.key]: value });
+    }
+    return true;
+  });
+  const requestKey = `${props.environmentId}\u0000${item.threadId}`;
+  // oxlint-disable-next-line vibecodinger/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  useEffect(() => {
+    const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
+    const take: FillSecret = (value, consume) => fill(value, consume);
+    pendingRequests.set(requestKey, requests.add(take));
+    return () => {
+      requests.delete(take);
+      if (!requests.size) pendingRequests.delete(requestKey);
+    };
+  }, [requestKey]);
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
@@ -151,17 +214,31 @@ function PendingSecretRequestForm(props: {
   return (
     <View className="mb-3 gap-3 rounded-[20px] border border-border bg-card-alt p-4">
       <View className="gap-1">
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
         <Text className="font-vc-bold text-base text-foreground">{item.label}</Text>
+=======
+        <Text
+          className="font-t3-bold text-base text-foreground"
+          numberOfLines={1}
+          style={{ writingDirection: textDirection(item.label) }}
+        >
+          {withTextDirectionMark(item.label)}
+        </Text>
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
         {item.reason.trim() ? (
-          <Text className="font-sans text-sm leading-5 text-foreground-muted" selectable>
-            {item.reason}
+          <Text
+            className="font-sans text-sm leading-5 text-foreground-muted"
+            selectable
+            style={{ writingDirection: textDirection(item.reason) }}
+          >
+            {withTextDirectionMark(item.reason)}
           </Text>
         ) : null}
       </View>
       {link !== null ? (
         <View className="gap-1.5">
           <Button
-            label={gt("Open {host}", { host: link.host })}
+            label={gt`Open ${{ host: link.host }}`}
             tone="secondary"
             fullWidth
             onPress={() => void tryOpenExternalUrl(link.href, "secret-request")}
@@ -177,7 +254,7 @@ function PendingSecretRequestForm(props: {
       {sources.length > 0 ? (
         <View className="flex-row flex-wrap gap-2">
           <Chip
-            label={gt("Value", { $context: "noun, enter the secret value directly" })}
+            label={gt({ context: "noun, enter the secret value directly" })`Value`}
             size="small"
             selected={source === null}
             disabled={submitting}
@@ -215,7 +292,7 @@ function PendingSecretRequestForm(props: {
               }}
               placeholder={input.placeholder}
               value={secretRequestValue(values, input.key)}
-              onChangeText={(value) => setValues((current) => ({ ...current, [input.key]: value }))}
+              onChangeText={(value) => setValues({ ...latestValues.current, [input.key]: value })}
               editable={!submitting}
               returnKeyType={last ? "done" : "next"}
               onSubmitEditing={(value) =>
@@ -227,7 +304,16 @@ function PendingSecretRequestForm(props: {
           );
           return multiple ? (
             <View key={input.key} className="gap-1.5">
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
               <Text className="font-vc-medium text-sm text-foreground-muted">{input.label}</Text>
+=======
+              <Text
+                className="font-t3-medium text-sm text-foreground-muted"
+                style={{ writingDirection: input.labelDirection }}
+              >
+                {withTextDirectionMark(input.label, input.labelDirection)}
+              </Text>
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
               {field}
             </View>
           ) : (
@@ -237,10 +323,7 @@ function PendingSecretRequestForm(props: {
       ) : (
         <TextInput
           key={source.id}
-          accessibilityLabel={gt("{label} reference in {source}", {
-            label: item.label,
-            source: source.label,
-          })}
+          accessibilityLabel={gt`${{ label: item.label }} reference in ${{ source: source.label }}`}
           placeholder={source.referencePlaceholder}
           value={reference}
           onChangeText={(next) => {
@@ -268,26 +351,32 @@ function PendingSecretRequestForm(props: {
         </Text>
       ) : null}
       <Button
-        label={gt("Save securely")}
+        label={gt`Save securely`}
         tone="primary"
         fullWidth
         disabled={submitting || !canSave}
         onPress={() => save(values)}
       />
       <View className="flex-row items-center justify-between gap-2">
-        <View className="flex-1 flex-row items-center gap-1.5">
+        <Pressable
+          accessibilityRole="button"
+          className="min-h-11 flex-1 flex-row items-center gap-1.5"
+          onPress={() =>
+            Dialog.alert(withTextDirectionMark(item.label), secretRequestPrivacyNote(item, m))
+          }
+        >
           <SymbolView
             name={PRIVATE_SYMBOL}
             size={13}
             tintColor={props.iconColor}
             type="monochrome"
           />
-          <Text className="flex-1 font-sans text-xs text-foreground-muted">
-            {secretRequestPrivacyNote(item, m)}
+          <Text className="flex-1 font-sans text-xs text-foreground-muted" numberOfLines={1}>
+            {secretRequestPrivacyLabel(item, m)}
           </Text>
-        </View>
+        </Pressable>
         <Button
-          label={gt("Decline", { $context: "verb, refuses the secret request" })}
+          label={gt({ context: "verb, refuses the secret request" })`Decline`}
           tone="text"
           disabled={submitting}
           onPress={() => void send({ type: "decline" })}

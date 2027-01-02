@@ -1,7 +1,10 @@
 # Dev container
 
-`.devcontainer/` provides a Linux development environment matching CI, with `vp`, Rust, and the GitHub CLI installed and workspace dependencies prepared before you attach. Open the repo in VS Code ("Reopen in Container") or create a GitHub Codespace.
+Run `vp run dev` inside the [container](../../.devcontainer/devcontainer.json).
+Use the printed pairing URL through the forwarded web port. If Codespaces rejects it,
+set `T3CODE_DEV_ALLOWED_ORIGINS` to the forwarded origin and restart.
 
+<<<<<<< f5654742a1f8d8ffaa19add8b539d84ca415475b
 ## What works
 
 - `vp run dev` (open the printed pairing URL through the forwarded web port; in browser Codespaces, pass the forwarded origin via `VIBECODINGER_DEV_ALLOWED_ORIGINS` if rejected).
@@ -23,3 +26,8 @@ Codespaces prebuilds bake in `onCreateCommand` and `updateContentCommand` automa
 ```bash
 devcontainer build --workspace-folder . --push true --image-name <registry>/t3code-devcontainer:latest
 ```
+=======
+State lives in the workspace's `.t3`. Named volumes hold dependencies and the pnpm store,
+so the host and prebuild snapshots miss them. Use the host for windowed Electron and native
+mobile builds. The image omits Tailscale.
+>>>>>>> 7fd2eee897f0b42544169cbcd08cb6ac2aa29a6c
